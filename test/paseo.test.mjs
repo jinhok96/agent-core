@@ -20,7 +20,7 @@ function setup(t) {
   };
   const compose = (options = {}) => composePlugins(REPO, readProfile(profile), options);
   const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
-  const env = { ...rest, PATH: `${join(REPO, "test/fake-cargo")}:${rest.PATH}` };
+  const env = { ...rest, PATH: [join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), rest.PATH].join(":") };
   const apply = () => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), "apply", "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
   return { dir, profile, put, compose, apply, share: join(dir, ".local/share/agent-core") };
 }
@@ -74,6 +74,16 @@ test("데이터 위치와 플러그인 설정은 프로필 위에 기기 설정�
   const { DATA, SETTINGS, SMALL_MODEL } = await import(join(share, "paseo/file-preview/server/core/config.ts"));
   assert.deepEqual([DATA, SETTINGS, SMALL_MODEL], [{ "a/b": "~/new", "a/c": "/c" }, { remoteHost: "device" }, "haiku"]);
   assert.ok(existsSync(join(dir, ".claude/settings.json")));
+});
+
+test("세션 안내는 core 의 것 뒤에 프로필의 것을 붙여 플러그인 폴더 옆에 설치한다", (t) => {
+  const { put, apply, share } = setup(t);
+  const core = readFileSync(join(REPO, "paseo/AGENT-GUIDE.md"), "utf8");
+  assert.equal(apply().status, 0);
+  assert.equal(readFileSync(join(share, "paseo/AGENT-GUIDE.md"), "utf8"), core);
+  put("profile/paseo/AGENT-GUIDE.md", "## Acme 화면\n");
+  assert.equal(apply().status, 0);
+  assert.equal(readFileSync(join(share, "paseo/AGENT-GUIDE.md"), "utf8"), `${core.trimEnd()}\n\n## Acme 화면\n`);
 });
 
 test("build 는 바뀐 플러그인만 돌리고, 실패하면 다음 apply 가 다시 돌린다", (t) => {
