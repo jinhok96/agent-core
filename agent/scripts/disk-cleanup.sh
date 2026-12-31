@@ -8,7 +8,7 @@
 #   - 원격에 없는 커밋이 없다
 #   - 그 안에서 실행 중인 프로세스가 없다
 # 머지 여부와 별개로, paseo 워크트리는 에이전트가 모두 보관됐고 그 상위 세션도 살아 있지 않으면 미커밋·미푸시·사용 중 조건만 보고 지운다
-# (아래 「paseo 워크트리」 단계). 도는 프로세스는 끄지 않는다.
+# (아래 「paseo 워크트리」 단계). 도는 프로세스는 버려진 헤드리스 크롬(바로 아래 단계) 말고는 끄지 않는다.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 shopt -s nullglob
 here=$(cd "$(dirname "$0")" && pwd)
@@ -44,6 +44,19 @@ if [ -n "$windows" ]; then
   busy=$(read_json busy <<<"$procs")
   [ -n "$busy" ] || { echo "프로세스 목록을 읽지 못해 아무것도 지우지 않음"; exit 1; }
 else
+  # 스크립트가 --remote-debugging-port 로 띄운 헤드리스 크롬은 스크립트가 닫지 않고 끝나면 혼자 남아 메모리를 붙잡고, 그만큼 스왑이 디스크를 쓴다.
+  # 띄운 프로세스가 없고(부모가 1) 하루가 넘었고 포트에 접속한 곳이 없는 것만 끈다. lsof 가 읽지 못하면 LISTEN 도 안 나와 남는다.
+  # agent-browser 의 크롬은 명령 사이에 접속이 없어도 쓰는 중이라 뺀다. 버려진 크롬의 작업 폴더를 쓰는 중으로 잡지 않게 워크트리보다 먼저 한다.
+  orphans=0
+  while read -r pid ppid etime command; do
+    [[ $ppid == 1 && $etime == *-* && $command == *--remote-debugging-port=* && $command != *agent-browser* ]] || continue
+    [[ $command == *chrome-headless-shell* || $command == *--headless* ]] || continue
+    tcp=$(lsof -nP -a -p "$pid" -iTCP -FT 2>/dev/null)
+    [[ $tcp == *TST=LISTEN* && $tcp != *TST=ESTABLISHED* ]] || continue
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    kill "$pid" && orphans=$((orphans + 1)) && echo "헤드리스 크롬 종료($etime): $cwd"
+  done < <(ps -axww -o pid=,ppid=,etime=,command=)
+  [ $orphans -gt 0 ] && sleep 3
   busy=$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
 fi
 
