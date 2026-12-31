@@ -79,6 +79,8 @@ test("로그인 셸로 돌린다", async () => {
   put(join(cwd, "여기.txt"), "");
   const [file, args] = await system.loginShell(`ls; printf '%s|' "$0" 'a  b'`);
   assert.match(await system.run(file, args, { cwd }), /^여기\.txt\n.*\|a {2}b\|$/);
+  const odd = String.raw`한 줄 'a\b' "c\\d" \\e *? $HOME` + "\n둘째 줄\\";
+  assert.equal(await system.run(...(await system.loginShell(`cat <<'끝'\n${odd}\n끝`))), `${odd}\n`);
   if (!WINDOWS) return;
   assert.match(file, /\\bin\\bash\.exe$/);
   assert.equal(await system.run(...(await system.loginShell("gh pr list"))), "wrapper pr list\n");

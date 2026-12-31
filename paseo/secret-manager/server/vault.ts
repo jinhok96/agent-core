@@ -1,18 +1,23 @@
 import { execFile, spawn } from "node:child_process";
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { rename, WINDOWS } from "./core/system";
+import { protect, unprotect } from "./windows";
 
 const run = promisify(execFile);
 
 /** 진입점이 맨 먼저 openVault 로 정한다. */
 export let vaultDir = "";
 let VAULT_PATH = "";
+/** Windows 의 마스터 키. DPAPI 로 암호화해 이 Windows 사용자만 풀 수 있다. */
+let KEY_PATH = "";
 export function openVault(dir: string) {
   vaultDir = dir;
   VAULT_PATH = join(dir, "vault.enc");
+  KEY_PATH = join(dir, "vault.key");
 }
 const KEYCHAIN_SERVICE = "paseo-secret-manager";
 const KEYCHAIN_ACCOUNT = "vault-key";
@@ -60,24 +65,58 @@ function saveKeychainKey(key: Buffer) {
   });
 }
 
-/** 마스터 키는 macOS Keychain 에 둔다. 금고 파일이 있는데 키가 없으면 새 키를 만들지 않는다(기존 값을 못 읽게 됨). */
+/** 마지막으로 푼 키. 푸는 데 1초쯤 걸려 vault.key 의 내용이 그대로면 다시 쓴다. */
+let opened: { sealed: string; key: Buffer } | null = null;
+
+/**
+ * 파일이 없을 때만 null 이다. 있는데 읽거나 풀지 못하면 던져서 새 키로 덮어쓰지 않게 한다.
+ * 파일은 매번 읽는다. 도는 중에 지워진 키로 금고를 쓰면 다음에 열 수 없다.
+ */
+async function windowsKey(): Promise<Buffer | null> {
+  let sealed: string;
+  try {
+    sealed = await readFile(KEY_PATH, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+  if (opened?.sealed === sealed) return opened.key;
+  try {
+    opened = { sealed, key: await unprotect(Buffer.from(sealed, "base64")) };
+    return opened.key;
+  } catch (error) {
+    throw new Error(`${KEY_PATH} 의 키를 풀지 못해 금고를 열 수 없습니다(${(error as Error).message}). 다른 Windows 사용자나 컴퓨터에서 만든 키는 풀리지 않습니다`);
+  }
+}
+
+async function saveWindowsKey(key: Buffer) {
+  const sealed = await protect(key);
+  await mkdir(vaultDir, { recursive: true });
+  // 그사이 다른 프로세스가 만든 키를 덮어쓰지 않는다.
+  await writeFile(KEY_PATH, sealed.toString("base64"), { flag: "wx" });
+}
+
+/** 마스터 키는 macOS Keychain 이나 Windows 의 vault.key 에 둔다. 금고 파일이 있는데 키가 없으면 새 키를 만들지 않는다(기존 값을 못 읽게 됨). */
 async function masterKey(): Promise<Buffer> {
   if (cachedKey) return cachedKey;
-  let key = await keychainKey();
+  const [place, name] = WINDOWS ? [vaultDir, "vault.key"] : ["Keychain", KEYCHAIN_SERVICE];
+  let key = await (WINDOWS ? windowsKey() : keychainKey());
   if (!key) {
-    if (existsSync(VAULT_PATH)) throw new Error(`Keychain 에 ${KEYCHAIN_SERVICE} 키가 없어 ${VAULT_PATH} 를 열 수 없습니다`);
+    if (existsSync(VAULT_PATH)) throw new Error(`${place} 에 ${name} 키가 없어 ${VAULT_PATH} 를 열 수 없습니다`);
     key = randomBytes(32);
-    await saveKeychainKey(key);
+    await (WINDOWS ? saveWindowsKey(key) : saveKeychainKey(key));
   }
-  if (key.length !== 32) throw new Error(`Keychain 의 ${KEYCHAIN_SERVICE} 키 길이가 맞지 않습니다`);
-  cachedKey = key;
+  if (key.length !== 32) throw new Error(`${place} 의 ${name} 키 길이가 맞지 않습니다`);
+  if (!WINDOWS) cachedKey = key;
   return key;
 }
 
 async function load(): Promise<Secret[]> {
   if (!existsSync(VAULT_PATH)) return [];
+  // 키를 기다리는 동안 다른 프로세스가 저장한 것을 놓치지 않게 금고는 나중에 읽는다.
+  const key = await masterKey();
   const file = JSON.parse(await readFile(VAULT_PATH, "utf8")) as EncryptedFile;
-  const decipher = createDecipheriv("aes-256-gcm", await masterKey(), Buffer.from(file.iv, "base64"));
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(file.iv, "base64"));
   decipher.setAuthTag(Buffer.from(file.tag, "base64"));
   const plain = Buffer.concat([decipher.update(Buffer.from(file.data, "base64")), decipher.final()]);
   return (JSON.parse(plain.toString("utf8")) as { secrets: Secret[] }).secrets;

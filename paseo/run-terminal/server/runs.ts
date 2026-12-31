@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Place, Run } from "../shared/contracts.ts";
-import { openPty, type Pty } from "./pty.ts";
+import { openPty, type OpenPty, type Pty } from "./pty.ts";
 
 /** 다시 붙을 때 보여 줄 출력. 넘치면 앞에서부터 버린다. */
 const KEEP = 1_000_000;
@@ -32,7 +32,7 @@ export function createRuns() {
   };
   return {
     list: (): Run[] => [...runs.values()].map(view),
-    start(input: { place: Place; command: string; cwd: string; workspaceId: string | null; cols: number; rows: number }): Run {
+    start(input: { place: Place; command: string; cwd: string; workspaceId: string | null; cols: number; rows: number }, open: OpenPty = openPty): Run {
       for (const old of [...runs.values()]) {
         if (!samePlace(old.place, input.place)) continue;
         // 두 화면에서 같이 눌러도 한 번만 돈다.
@@ -52,7 +52,7 @@ export function createRuns() {
         output: "",
         exit: null,
         listeners: new Set(),
-        pty: openPty(
+        pty: open(
           {
             ...input,
             // 세션이 모두 보관되면 dispatch-board 가 남은 서버를 끌 때 이 값으로 주인을 찾는다.

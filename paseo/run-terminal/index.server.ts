@@ -1,13 +1,17 @@
+import { release } from "node:os";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { commandOf } from "./shared/command";
 import { closeRun, resizeRun, runsList, searchResults, startRun, stopRun, terminalAsset, watchRun, writeRun } from "./shared/contracts";
+import { WINDOWS } from "./server/core/system";
+import { openPty } from "./server/pty";
+import { windowsPty } from "./server/pty-windows";
 import { createRuns } from "./server/runs";
 import { TERMINAL_ASSET } from "./server/terminal-asset";
 
 export default function contribute(server: PluginServerContext) {
   const runs = createRuns();
   server.handle(searchResults, () => ({ items: [] }));
-  server.handle(terminalAsset, async () => TERMINAL_ASSET);
+  server.handle(terminalAsset, async () => ({ ...TERMINAL_ASSET, conptyBuild: WINDOWS ? Number(release().split(".")[2]) : null }));
   server.handle(runsList, async (_input, { push, signal }) => {
     const send = () => void push({ runs: runs.list() }).catch(() => {});
     const off = runs.onChange(send);
@@ -18,7 +22,8 @@ export default function contribute(server: PluginServerContext) {
   server.handle(startRun, async ({ place, cols, rows }, { paseo }) => {
     const agent = (await paseo.agents.ref(place.agentId).refresh())?.agent;
     if (!agent) throw new Error("세션을 찾지 못했습니다.");
-    return runs.start({ place, command: commandOf(place.code), cwd: agent.cwd, workspaceId: agent.workspaceId ?? null, cols, rows });
+    const command = commandOf(place.code);
+    return runs.start({ place, command, cwd: agent.cwd, workspaceId: agent.workspaceId ?? null, cols, rows }, WINDOWS ? await windowsPty(server, command) : openPty);
   });
   server.handle(writeRun, async ({ id, data }) => {
     runs.write(id, data);

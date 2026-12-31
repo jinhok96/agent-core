@@ -24,6 +24,9 @@ const paint = (t: FrameTheme) => {
   terminal.options.theme = { ...ANSI, background: t.background, foreground: t.foreground, cursor: t.foreground, cursorAccent: t.background, selectionBackground: t.selection };
   terminal.options.minimumContrastRatio = isLight(t.background) ? 4.5 : 1;
 };
+// ConPTY 는 화면을 스스로 다시 그린다. xterm 이 접힌 줄을 따로 맞추면 폭을 바꿀 때 글이 겹친다.
+const conptyBuild = Number(document.body.dataset.conpty);
+if (conptyBuild) terminal.options.windowsPty = { backend: "conpty", buildNumber: conptyBuild };
 const fit = new FitAddon();
 terminal.loadAddon(fit);
 terminal.loadAddon(new WebLinksAddon((_event, url) => post({ type: "open", url })));

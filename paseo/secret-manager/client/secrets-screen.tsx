@@ -11,7 +11,12 @@ const QUERY_KEY = ["secret-manager", "list"];
 const GLOBAL = "global";
 
 function baseName(path: string) {
-  return path.split("/").filter(Boolean).pop() ?? path;
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
+/** 홈 폴더를 ~ 로 줄인다. */
+function shortPath(path: string) {
+  return path.replace(/^(?:\/Users\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/, "~");
 }
 
 function errorText(error: unknown) {
@@ -253,8 +258,8 @@ function Editor({ theme, compact, draft, projects, onClose }: { theme: PluginThe
   );
 }
 
-const about = (vaultDir: string) =>
-  `값은 ${vaultDir.replace(/^\/Users\/[^/]+/, "~")} 에 암호화해 두고, 키는 macOS Keychain 에 둡니다. 에이전트는 이름과 설명만 보고 secrets_run 으로 값을 환경변수에 넣어 명령을 실행하며, 출력에 섞인 값은 가려집니다.`;
+const about = (vaultDir: string, windows: boolean) =>
+  `값은 ${shortPath(vaultDir)} 에 암호화해 두고, 키는 ${windows ? "이 Windows 사용자만 풀 수 있게 암호화해 같은 폴더의 vault.key" : "macOS Keychain"} 에 둡니다. 에이전트는 이름과 설명만 보고 secrets_run 으로 값을 환경변수에 넣어 명령을 실행하며, 출력에 섞인 값은 가려집니다.`;
 
 /** 시크릿 관리: 전역·프로젝트별 카드에 시크릿을 나열하고, 값 보기·복사·편집을 한다. */
 export function SecretsScreen({ theme, layout }: PluginScreenProps) {
@@ -286,7 +291,7 @@ export function SecretsScreen({ theme, layout }: PluginScreenProps) {
         <View style={{ width: "100%", maxWidth: 720, alignSelf: "center" }}>
           {groups.map((group) => (
             <View key={group.scope ?? GLOBAL} style={{ marginBottom: SPACE[6] }}>
-              <SectionHeader theme={theme} title={group.scope ? baseName(group.scope) : "전역"} meta={group.scope?.replace(/^\/Users\/[^/]+/, "~")} />
+              <SectionHeader theme={theme} title={group.scope ? baseName(group.scope) : "전역"} meta={group.scope ? shortPath(group.scope) : undefined} />
               <SettingsCard>
                 {group.items.map((secret) => (
                   <SecretRow
@@ -302,7 +307,7 @@ export function SecretsScreen({ theme, layout }: PluginScreenProps) {
               </SettingsCard>
             </View>
           ))}
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: font(theme).meta, marginTop: SPACE[6], marginHorizontal: CARD_RAIL }}>{query.data ? about(query.data.vaultDir) : null}</Text>
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: font(theme).meta, marginTop: SPACE[6], marginHorizontal: CARD_RAIL }}>{query.data ? about(query.data.vaultDir, query.data.windows) : null}</Text>
         </View>
       </ScrollView>
       {draft ? <Editor theme={theme} compact={compact} draft={draft} projects={projects} onClose={() => setDraft(null)} /> : null}
