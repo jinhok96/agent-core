@@ -191,3 +191,8 @@ test("모든 스크립트가 문법에 맞는다", () => {
     assert.equal(result.status, 0, result.stderr);
   }
 });
+
+test("정리 스크립트는 PATH 를 다시 정해도 계정을 고르는 gh 래퍼를 먼저 찾는다", () => {
+  const line = readFileSync(join(SCRIPTS, "disk-cleanup.sh"), "utf8").match(/^export PATH=.*$/m)[0];
+  assert.equal(run("sh", ["-c", `${line}\ncommand -v gh`]).stdout.trim(), join(HOME, ".local/share/agent-core/bin/gh"));
+});
