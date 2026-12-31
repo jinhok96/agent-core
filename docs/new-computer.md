@@ -25,7 +25,7 @@ WSL 없이 Windows(x64)에 바로 설치합니다. ARM64 는 대상이 아닙니
 | [Rust](https://rustup.rs) 와 Visual Studio C++ Build Tools | `rustup` 설치 프로그램이 Build Tools 를 묻습니다. 없으면 훅과 `gh` 래퍼 빌드가 `link.exe` 를 찾지 못해 멈춥니다 |
 | 사용자 범위로 설치한 gh | 아래 설명 |
 | [Claude Code](https://code.claude.com/docs/en/setup) | 설치한 뒤 한 번 켜 로그인합니다 |
-| [Paseo](https://paseo.sh/download) 데스크톱 앱 | 켜서 로그인하고, 설정의 「통합」에서 「명령줄」(Paseo CLI)을 설치합니다. CLI 는 `%USERPROFILE%\.local\bin\paseo.cmd` 에 생기며 플러그인 등록에 씁니다 |
+| [Paseo](https://paseo.sh/download) 데스크톱 앱 | 설치할 때 **현재 사용자용**을 고릅니다(모든 사용자용은 자동 업데이트가 올리지 않습니다). 켜서 로그인하고, 설정의 「통합」에서 「명령줄」(Paseo CLI)을 설치합니다. CLI 는 `%USERPROFILE%\.local\bin\paseo.cmd` 에 생기며 플러그인 등록에 씁니다 |
 | [agent-browser](https://github.com/vercel-labs/agent-browser) | 같이 보는 브라우저 탭과 화면 확인 스크립트. `npm install -g agent-browser` 뒤 `agent-browser install` |
 
 `jq` 는 필요 없습니다. Docker 는 쓸 때만 설치합니다.
@@ -42,7 +42,7 @@ MSI 로 이미 설치했으면 `winget uninstall --id GitHub.cli` 로 지우고 
 
 ## 2. 설치
 
-도구를 설치한 뒤 새 터미널을 열고, Paseo 앱을 켠 채로 돌립니다. Windows 에서는 `gh auth login` 과 아래 명령을 **Git Bash** 에서 돌립니다(PowerShell 은 `~` 를 그대로 넘깁니다).
+도구를 설치한 뒤 새 터미널을 열고, Paseo 앱을 켠 채로 돌립니다. Windows 에서는 `gh auth login` 은 **PowerShell** 에서(Git Bash 의 기본 창에서는 gh 가 묻는 질문에 답하지 못할 수 있습니다), 아래 명령은 **Git Bash** 에서 돌립니다(PowerShell 은 `~` 를 그대로 넘깁니다). `bootstrap` 이 다시 로그인하라고 알릴 때도 PowerShell 에서 합니다.
 
 ```bash
 git clone https://github.com/<소유자>/agent-core.git ~/repos/agent-core

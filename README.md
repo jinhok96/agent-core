@@ -89,7 +89,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<라벨>.plist
 ```powershell
 schtasks /create /f /tn "<라벨>" /xml "$HOME\.local\share\agent-core\task-scheduler\<라벨>.xml"
 schtasks /run /tn "<라벨>"      # 한 번 바로 돌려 보기
-schtasks /query /tn "<라벨>"    # 상태 보기
+schtasks /query /tn "<라벨>" /v /fo list    # 마지막 실행 시간과 결과
 ```
 
 라벨은 `task-scheduler` 폴더의 파일 이름에서 `.xml` 을 뺀 것입니다(`<launchdPrefix>.routine-catchup`, `<launchdPrefix>.paseo-auto-update`).
