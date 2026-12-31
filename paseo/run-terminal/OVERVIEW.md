@@ -5,10 +5,10 @@
 - 진짜 터미널입니다. 비밀번호·y/n 같은 입력, Ctrl+C, 색, 스크롤이 되고 출력의 주소를 누르면 열립니다. 누르면 바로 입력할 수 있게 포커스가 갑니다. 높이는 출력에 맞춰 16줄까지 늘어납니다.
 - 도는 동안 단추가 「중지」로 바뀝니다. 중지는 Ctrl+C 를 보내고, 3초 뒤에도 살아 있으면 끕니다.
 - 끝나면 「끝남」·「중지함」·「실패 (종료 코드 N)」을 보이고, 「닫기」로 출력을 치웁니다. 「결과 보내기」는 명령·종료 코드·출력(끝 2만 자)을 그 세션 작성창에 첨부합니다. 메시지를 보내기 전에는 세션에 가지 않습니다. 「실행」을 다시 누르면 처음부터 다시 돕니다.
-- 사용자의 zsh 설정(`.zshrc`)으로 돌아 터미널에 붙여 넣은 것과 같습니다. 블록마다 새 셸이라 앞 블록의 `cd`·`export` 는 이어지지 않습니다.
+- 사용자의 zsh 설정(`.zshrc`)으로 돌아 터미널에 붙여 넣은 것과 같습니다. Windows 에서는 Git Bash 와 `.bashrc` 를 씁니다. 블록마다 새 셸이라 앞 블록의 `cd`·`export` 는 이어지지 않습니다.
 - `$ ` 가 붙은 예시는 명령 줄만 실행하고 출력 예시는 뺍니다.
 - 아직 쓰이고 있는 코드 블록, 셸이 아닌 블록, 파일 미리보기의 코드 블록에는 달지 않습니다.
 - 대화를 스크롤하거나 다른 탭·앱 재시작 뒤 돌아와도 출력이 남고 명령도 계속 돕니다. 이 플러그인을 리로드하거나 데몬이 꺼지면 명령도 꺼집니다. 워크스페이스를 보관하면 그 안의 실행을 끕니다.
 - 휴대폰 앱은 코드 블록이 든 메시지를 알 수 없어, 한 세션에 같은 명령이 여러 번 나오면 그 블록들에 같이 보입니다.
 
-코드: 「실행」은 Paseo `addCodeBlockRenderer` 로 달고(`client/run-block.tsx`), 터미널은 `HtmlFrame` 안의 xterm(`terminal/main.ts`, `npm run build` 로 `server/terminal-asset.ts` 를 만듦)입니다. Paseo 터미널 API 로 띄우면 워크스페이스에 터미널 탭이 따로 생겨, 서버가 python3 로 PTY 를 직접 엽니다(`server/pty.ts`).
+코드: 「실행」은 Paseo `addCodeBlockRenderer` 로 달고(`client/run-block.tsx`), 터미널은 `HtmlFrame` 안의 xterm(`terminal/main.ts`, `npm run build` 로 `server/terminal-asset.ts` 를 만듦)입니다. Paseo 터미널 API 로 띄우면 워크스페이스에 터미널 탭이 따로 생겨, 서버가 python3 로 PTY 를 직접 엽니다(`server/pty.ts`). Windows 에서는 `terminal/windows-pty.cjs` 를 따로 띄워 ConPTY 로 엽니다(`server/pty-windows.ts`). `@lydell/node-pty-win32-x64` 는 공식 `node-pty` 에서 Windows x64 파일만 담은 패키지라 다른 운영체제에는 깔리지 않습니다. 판을 올릴 때는 같은 판의 `node-pty` 와 파일이 같은지 견줍니다.

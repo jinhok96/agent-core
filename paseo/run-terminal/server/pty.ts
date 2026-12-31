@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 
 /*
@@ -67,10 +67,14 @@ export interface Pty {
   kill(): void;
 }
 
-export function openPty(
-  input: { command: string; cwd: string; cols: number; rows: number; env: Record<string, string> },
-  on: { data(text: string): void; exit(code: number): void },
-): Pty {
+interface PtyEvents {
+  data(text: string): void;
+  exit(code: number): void;
+}
+
+export type OpenPty = (input: { command: string; cwd: string; cols: number; rows: number; env: Record<string, string> }, on: PtyEvents) => Pty;
+
+export const openPty: OpenPty = (input, on) => {
   // 사용자가 터미널에 붙여 넣은 것과 같게 돌린다: 로그인·대화형 zsh(.zshrc 의 PATH·함수·별칭), 「#」 주석 허용.
   const shell = ["/bin/zsh", "-lic", 'setopt interactivecomments; eval "$1"', "zsh", input.command];
   const child = spawn("/usr/bin/python3", ["-I", "-c", HELPER, String(input.cols), String(input.rows), ...shell], {
@@ -78,6 +82,11 @@ export function openPty(
     env: { ...process.env, TERM: "xterm-256color", COLORTERM: "truecolor", LANG: process.env.LANG ?? "en_US.UTF-8", ...input.env },
     stdio: ["pipe", "pipe", "pipe"],
   });
+  return attach(child, on);
+};
+
+/** 가상 터미널을 연 도우미 프로세스와 잇는다. Windows 의 도우미(terminal/windows-pty.cjs)도 같은 메시지를 받는다. */
+export function attach(child: ChildProcessWithoutNullStreams, on: PtyEvents): Pty {
   const decoder = new StringDecoder("utf8");
   child.stdout.on("data", (chunk: Buffer) => on.data(decoder.write(chunk)));
   child.stderr.on("data", (chunk: Buffer) => on.data(chunk.toString("utf8").replace(/\n/g, "\r\n")));
