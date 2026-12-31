@@ -90,7 +90,7 @@ function editOrder(fn: (order: Order) => void) {
 /** dir 바로 아래 항목을 사이드바 순서로. */
 async function children(dir: string, order: Order) {
   const items = (await readdir(abs(dir), { withFileTypes: true }).catch(() => []))
-    .filter((item) => !item.name.startsWith(".") && (item.isDirectory() || (item.isFile() && item.name.endsWith(PAGE_EXT))))
+    .filter((item) => !item.name.startsWith(".") && !(WINDOWS && NOT_WINDOWS_NAME.test(item.name)) && (item.isDirectory() || (item.isFile() && item.name.endsWith(PAGE_EXT))))
     .map((item) => ({ name: item.name, folder: item.isDirectory() }));
   const rank = new Map((order[dir] ?? []).map((name, i) => [name, i]));
   return items.sort((a, b) => {
@@ -241,8 +241,9 @@ export async function renameEntry(path: string, name: string) {
   const to = posix.join(parentOf(from), cleanName(name) + ext);
   if (to === from) return from;
   // 대소문자만 바꾸는 경우 macOS 에서는 같은 파일로 보이므로, 같은 파일(inode)일 때만 겹침 검사를 건너뛴다.
-  const target = await stat(abs(to)).catch(() => null);
-  if (target && target.ino !== (await stat(abs(from))).ino) throw new Error("같은 이름이 이미 있습니다");
+  // Windows 의 파일 번호는 number 로 읽으면 뒷자리가 잘려 다른 파일과 같아질 수 있다.
+  const target = await stat(abs(to), { bigint: true }).catch(() => null);
+  if (target && target.ino !== (await stat(abs(from), { bigint: true })).ino) throw new Error("같은 이름이 이미 있습니다");
   await rename(abs(from), abs(to));
   await reorderAfter(from, to);
   return to;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdirSync, readFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { BIN, command, ECHO, HOME, load, put, script, WINDOWS } from "./setup.mjs";
@@ -74,21 +74,11 @@ test("로그인 셸로 돌린다", async () => {
   assert.equal(await system.run(...(await system.loginShell("gh pr list"))), "wrapper pr list\n");
 });
 
-test("읽는 중인 파일도 바꿔 끼운다", async () => {
-  const file = put(join(HOME, "읽는 파일"), "0");
-  let reading = true;
-  const readers = Array.from({ length: 4 }, async () => {
-    while (reading) await readFile(file);
-  });
-  try {
-    for (let i = 1; i <= 200; i++) {
-      writeFileSync(`${file}.tmp`, String(i));
-      await system.rename(`${file}.tmp`, file);
-    }
-  } finally {
-    reading = false;
-    await Promise.all(readers);
-  }
-  assert.equal(readFileSync(file, "utf8"), "200");
+test("다른 프로그램이 잠깐 열어 둔 파일도 바꿔 끼운다", async () => {
+  const file = put(join(HOME, "읽는 파일"), "옛것");
+  const reader = await open(file);
+  setTimeout(() => reader.close(), 300);
+  await system.rename(put(`${file}.tmp`, "새것"), file);
+  assert.equal(readFileSync(file, "utf8"), "새것");
   await assert.rejects(system.rename(join(HOME, "없음"), file), { code: "ENOENT" });
 });

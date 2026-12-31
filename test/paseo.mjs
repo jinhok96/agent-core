@@ -44,6 +44,7 @@ const jobs = sets.flatMap((profile) => {
 });
 
 /** 진입점이 홈 폴더를 읽고 써도 쓰는 사람의 것에 닿지 않게 한다. */
+const realEnv = { ...process.env };
 const HOME = join(OUT, "home");
 process.env.HOME = process.env.USERPROFILE = HOME;
 mkdirSync(HOME);
@@ -124,5 +125,5 @@ await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, as
 console.log(`플러그인 ${jobs.length}개 중 실패 ${failed.length}개`);
 
 const tests = readdirSync(join(REPO, "test/paseo")).filter((name) => name.endsWith(".test.mjs")).map((name) => join(REPO, "test/paseo", name));
-const { status } = spawnSync(process.execPath, ["--test", ...tests], { stdio: "inherit" });
-process.exit(failed.length || status ? 1 : 0);
+const { status } = spawnSync(process.execPath, ["--test", ...tests], { stdio: "inherit", env: realEnv });
+process.exit(failed.length || status !== 0 ? 1 : 0);

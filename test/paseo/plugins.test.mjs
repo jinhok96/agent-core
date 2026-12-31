@@ -105,13 +105,19 @@ test("notes: 만들고 고치고 옮기고 지웠다 되살리고, 바깥 변경
   assert.equal(readFileSync(join(notes.ROOT, page), "utf8"), "안건");
   await until(() => changed.has(page));
   page = await notes.renameEntry(page, "회의");
+  await notes.createEntry(folder, "page", "다른 회의");
+  await assert.rejects(notes.renameEntry(page, "다른 회의"), /이미 있습니다/);
+  await notes.trashEntry("업무/다른 회의.md");
   page = await notes.moveEntry(page, "");
   assert.equal(page, "회의.md");
   assert.deepEqual((await notes.search("안건")).map((hit) => hit.path), [page]);
   await notes.trashEntry(page);
   assert.deepEqual((await notes.listEntries()).map((entry) => entry.path), ["업무"]);
-  assert.equal(await notes.restoreTrash((await notes.listTrash())[0].name), page);
+  assert.equal(await notes.restoreTrash((await notes.listTrash()).find((item) => item.original === page).name), page);
   assert.equal((await notes.readPage(page)).text, "안건");
+  // 대소문자만 바꾸는 것은 같은 파일이라 막지 않는다.
+  page = await notes.renameEntry(page, "Memo");
+  assert.equal(await notes.renameEntry(page, "memo"), "memo.md");
 });
 
 test("notes: 메모장 밖이나 다른 파일로 읽히는 경로를 받지 않는다", async () => {

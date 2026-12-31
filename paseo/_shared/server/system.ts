@@ -50,7 +50,7 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv;
   /** 표준 입력으로 넘길 글. */
   input?: string;
-  /** 이 시간(ms)이 지나면 끄고 던진다. 기본 60초. */
+  /** 이 시간(ms)이 지나면 끄고 던진다. 기본 60초. Windows 에서만 하위 프로세스까지 끈다. */
   timeout?: number;
 }
 
