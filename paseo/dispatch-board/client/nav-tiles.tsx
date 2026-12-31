@@ -3,6 +3,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { useState, useSyncExternalStore, type ComponentType, type Ref } from "react";
 import { Dimensions, Platform, Pressable, Text, View } from "react-native";
 import { compactNav, setCompactNavHidden } from "./compact-nav";
+import { HostSwitchRow } from "./host-switch";
 import { font, Icon, RADIUS, SPACE, titleColor, WEIGHT } from "./ui";
 
 /*
@@ -46,6 +47,7 @@ export function NavTiles({ theme, newSessionRef, onNewSession, dismiss }: { them
   const rest = items.filter((item) => !(item.id in TILES));
   return (
     <View style={{ gap: SPACE[1] }}>
+      <HostSwitchRow theme={theme} dismiss={dismiss} />
       <View style={{ flexDirection: "row", gap: SPACE[1] }}>
         <Tile ref={newSessionRef} theme={theme} icon="Plus" label="새 세션" filled onPress={onNewSession} />
         {Object.entries(TILES).map(([id, label]) => {
