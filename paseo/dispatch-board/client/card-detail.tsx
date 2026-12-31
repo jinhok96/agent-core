@@ -313,7 +313,7 @@ export function CardDetail({
   const servers = useSessionServers(session);
   const isUnarchived = useIsUnarchived();
   const children = useChildRefs(card.sessionId ?? "", isUnarchived);
-  const projectName = cardProjectName(card, useUserProjects().data?.projects);
+  const projectName = cardProjectName(card, useUserProjects().data);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDone, setConfirmDone] = useState(false);
   const [linking, setLinking] = useState(startOpen);

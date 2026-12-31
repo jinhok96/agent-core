@@ -73,7 +73,7 @@ macOS·Linux·Windows 의 차이는 `server/core/system.ts`(원본 `_shared/serv
 ## 여러 호스트
 
 앱이 여러 호스트에 붙어 있으면 같은 플러그인이 호스트마다 따로 돕니다. 사이드바 맨 위의 「호스트 전환」(dispatch-board)으로 한 호스트를 고르면 Paseo 의 사이드바가 그 호스트로 고정되고,
-`client/core/pinned-host.ts`(원본 `_shared/client/pinned-host.ts`)가 다른 호스트의 것을 숨깁니다. 웹·데스크톱에서만 되고, 고정하지 않았거나 호스트가 하나면 아무것도 바뀌지 않습니다.
+`client/core/pinned-host.ts`(원본 `_shared/client/pinned-host.ts`)가 다른 호스트의 것을 숨깁니다. 고정하지 않았거나 호스트가 하나면 아무것도 바뀌지 않습니다. 휴대폰 앱에서는 연결돼 있고 워크스페이스가 있는 호스트만 고를 수 있습니다.
 
 - 사이드바나 화면 전체에 나오는 것(사이드바 항목·뷰, 떠다니는 버튼, 알림음)이 있는 플러그인은 진입점을 `export default (client) => whileShown(client, contribute)` 로 내보냅니다. Paseo 는 호스트가 없는 화면에서 사이드바 항목을 첫 호스트의 것으로 그리기 때문입니다.
 - `whileShown` 은 다른 호스트로 고정되면 `contribute` 가 돌려준 함수를 부르고 등록한 것을 모두 뺍니다. 돌아오면 같은 모듈에서 다시 부르므로 두 번 불러도 되게 씁니다.

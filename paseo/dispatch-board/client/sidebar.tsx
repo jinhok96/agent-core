@@ -109,7 +109,7 @@ function AgentBadges({ reference, hostId }: { reference: AgentRef; hostId: strin
   });
   const match = findPlanRow(usePlans().data?.plans, agent ?? { id: "", labels: {} });
   const card = useBoard().data?.cards.find((c) => c.sessionId === reference.id);
-  const userProjects = useUserProjects().data?.projects;
+  const userProjects = useUserProjects().data;
   const project = card ? cardProjectName(card, userProjects) : null;
   const { shown, rest } = shownPrs(usePrs(prUrlsOf(agent?.labels.pr)));
   return (

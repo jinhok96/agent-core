@@ -4,9 +4,9 @@ import { copyText, Icon, Modal, ScrollView, useToast } from "@getpaseo/plugin/cl
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
-import { clearAttention, completeWork, OTHER_PROJECT_LABEL, queueMessage, searchSessions, sessionSource, setCardProject, stopAutoResume, type BoardCard } from "../shared/contracts";
+import { clearAttention, completeWork, queueMessage, searchSessions, sessionSource, setCardProject, stopAutoResume, type BoardCard } from "../shared/contracts";
 import { usePrs } from "./data";
-import { cardProjectName, useUserProjects } from "./projects";
+import { cardProjectName, otherName, useUserProjects } from "./projects";
 import type { KanbanColumn } from "./kanban";
 import { formatAt, ResumeModal, useScheduleItems } from "./schedule-start";
 import { useSession, type SessionInfo } from "./session";
@@ -209,7 +209,7 @@ export function useSessionMenu(agentId: string, actions: SessionActions, close: 
 
 /** 「프로젝트」 묶음: 세션 카드의 프로젝트를 직접 바꾸거나 자동 판정으로 되돌린다. 세션 없는 메모 카드는 비운다. */
 function useProjectItems(card: BoardCard, close: () => void): MenuItem[] {
-  const projects = useUserProjects().data?.projects ?? [];
+  const projects = useUserProjects().data;
   const set = useRpc(setCardProject);
   const client = useQueryClient();
   const toast = useToast();
@@ -221,7 +221,7 @@ function useProjectItems(card: BoardCard, close: () => void): MenuItem[] {
       .catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)));
   };
   const current = cardProjectName(card, projects);
-  const items: MenuItem[] = [...projects, { id: null, name: OTHER_PROJECT_LABEL }].map((p) => ({
+  const items: MenuItem[] = [...(projects?.projects ?? []), { id: null, name: otherName(projects) }].map((p) => ({
     key: `project-${p.id ?? "other"}`,
     icon: current === p.name ? "Check" : "FolderKanban",
     label: p.name,

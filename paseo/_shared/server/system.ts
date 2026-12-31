@@ -40,6 +40,8 @@ export const PATH = [
 /** 이 프로세스의 환경에 PATH 와 extra 를 얹은, 자식 프로세스의 환경. */
 export function childEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PATH, ...extra };
+  // Git Bash 에서 뜬 프로세스가 물려받는 값. 로그인 셸이 PATH 대신 이것을 써서 맨 앞의 래퍼를 놓친다.
+  if (WINDOWS) delete env.ORIGINAL_PATH;
   // Windows 의 이름은 보통 Path 다. 펼친 객체에 둘이 함께 남으면 어느 쪽이 쓰일지 알 수 없다.
   if (WINDOWS) for (const key of Object.keys(env)) if (key !== "PATH" && key.toUpperCase() === "PATH") delete env[key];
   return env;

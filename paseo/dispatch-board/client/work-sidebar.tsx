@@ -716,7 +716,7 @@ const ItemRow = memo(function ItemRow({
   const isUnarchived = useIsUnarchived();
   const children = useChildRefs(agentId, isUnarchived);
   const subagents = useSubagents(agentId);
-  const projects = useUserProjects().data?.projects;
+  const projects = useUserProjects().data;
 
   const turn = group === "turn";
   const unread = Boolean(routine?.run.requiresAttention);

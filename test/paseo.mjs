@@ -60,7 +60,8 @@ const nothing = new Proxy(function () {}, {
 /** 화면 모듈 대역. esbuild 가 namespace 를 복사하지 않고 프로토타입으로 읽게 해 어떤 이름이든 내준다. */
 const screenModule = (os) => {
   const Platform = { OS: os, select: (by) => by[os] ?? (os === "web" ? undefined : by.native) ?? by.default };
-  return Object.create(new Proxy({ Platform }, { get: (known, key) => known[key] ?? nothing }));
+  // 휴대폰의 앱 저장소는 없는 것으로 둔다. 답하지 않는 대역이면 고정한 호스트를 기다리느라 진입점이 시작하지 않는다.
+  return Object.create(new Proxy({ Platform, TurboModuleRegistry: { get: () => null } }, { get: (known, key) => known[key] ?? nothing }));
 };
 const forScreen = (os) => (id) => (/^react|^@tanstack|\/client/.test(id) ? screenModule(os) : load(id));
 

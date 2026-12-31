@@ -112,6 +112,7 @@
 | `appNames` | 「브라우저 열기」 창에 보일 앱 이름표(`{ "<앱 폴더>": "<이름>" }`). 적은 차례로 놓습니다 |
 | `launchdPrefix` | 「자동 작업」에 보일 launchd·작업 스케줄러 작업 이름의 앞부분(기본은 launchd 는 모두, 작업 스케줄러는 `agent-core`) |
 | `usageReviewProject` | Paseo 사용 리뷰에서 만든 카드의 프로젝트 이름 |
+| `otherProjectName` | 프로젝트가 없는 세션 카드에 보일 이름(기본 `미분류`). 프로젝트 이름과 겹치지 않게 정합니다 |
 | `webhookRepos` | PR·배포 실행의 변화를 웹훅(`gh webhook forward`)으로 바로 받을 레포(`<소유자>/<레포>`). 적지 않은 레포는 주기적으로 읽습니다 |
 | `stories` | 플레이그라운드가 조립 예시를 찾을 디자인 시스템 레포: `name`(화면에 쓰는 이름)·`repo`(폴더)·`registry`(컴포넌트 폴더) |
 | `deploy.apps` | 앱별 배포 하나: `project`·`repo`·`image`(`{env}`·`{app}` 을 채움)·`probePath`·`workflows`(개발 배포·운영 빌드·운영 배포)·`apps`(개발·운영 주소) |
