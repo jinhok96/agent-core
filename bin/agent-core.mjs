@@ -7,18 +7,20 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkCommit, checkPush, pushed } from "../lib/accounts.mjs";
 import { backup, restore } from "../lib/backup.mjs";
-import { bootstrap, shellQuote } from "../lib/bootstrap.mjs";
+import { bootstrap } from "../lib/bootstrap.mjs";
 import { MANIFEST, install, markBuilt, plan, readManifest } from "../lib/install.mjs";
 import { lintCommits, lintTags, lintTree, rules } from "../lib/lint.mjs";
 import { buildPlugin } from "../lib/paseo.mjs";
 import { pin } from "../lib/pin.mjs";
+import { WINDOWS, copyQuote } from "../lib/platform.mjs";
 import { checkoutCore, readProfile } from "../lib/profile.mjs";
 import { commitApproved, review } from "../lib/promote.mjs";
 import { buildTargets, loadAdapter } from "../lib/targets.mjs";
+import { SHIMS, buildShims } from "../lib/windows.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** 사용자가 복사해 쓰는 명령. */
-const SELF = `node ${shellQuote(join(REPO, "bin/agent-core.mjs"))}`;
+const SELF = `node ${copyQuote(join(REPO, "bin/agent-core.mjs"))}`;
 const USAGE = `agent-core bootstrap --profile <폴더 | 소유자/레포> [--login <계정>]   새 컴퓨터 준비: 프로필 받기, 계정 분리, 설치, 플러그인 등록
 agent-core plan    --profile <폴더>                    달라질 파일만 보기
 agent-core apply   --profile <폴더> [--backup <폴더>]  core 와 프로필을 합쳐 설치
@@ -99,7 +101,7 @@ async function main() {
     const { adapter, targets } = await buildTargets({ repo: REPO, coreDir, profile, home });
     const [[main], [shared, files]] = targets;
     const kept = values.backup && { id: randomUUID(), dir: resolve(values.backup) };
-    const save = kept && (() => backup(targets, kept, adapter.built));
+    const save = kept && (() => backup(targets, kept, [...adapter.built, ...(WINDOWS ? SHIMS : [])]));
     const plans =
       command === "plan"
         ? targets.map(([target, list]) => plan(target, list))
@@ -113,8 +115,9 @@ async function main() {
     if (command === "apply") {
       // 훅이 먼저다. 플러그인 빌드가 실패해도 막는 훅은 돌아야 한다.
       if (adapter.build) buildChanged(main, adapter.build);
+      if (WINDOWS) buildShims(shared, readManifest(shared).unbuilt ?? []);
       buildChanged(shared, buildPlugins(files));
-      if (save) console.log(`되돌리기: ${SELF} restore ${shellQuote(kept.dir)}`);
+      if (save) console.log(`되돌리기: ${SELF} restore ${copyQuote(kept.dir)}`);
     }
   } finally {
     if (!values.dev) rmSync(coreDir, { recursive: true, force: true });
@@ -129,7 +132,7 @@ async function showReview(profile, paths, service) {
   if (!findings) console.log(`의미 검사: 하지 못했습니다(${failure}). 내용을 직접 읽고 정합니다`);
   else if (!findings.length) console.log("의미 검사: 의심되는 곳 없음(보조 검사라 내용을 직접 읽고 정합니다)");
   else console.log(`의미 검사: 의심되는 곳 ${findings.length}건\n${findings.map((f) => `  ${f.file}: 「${f.quote}」 ${f.reason}`).join("\n")}`);
-  console.log(`\n아직 커밋하지 않았습니다. 에이전트는 위 내용을 사용자에게 보이고 승인을 받은 뒤에만 아래를 돌립니다.\n  내용 보기: git -C ${shellQuote(REPO)} diff --cached\n  승인: ${SELF} promote --approve ${tree} --message "<제목>"`);
+  console.log(`\n아직 커밋하지 않았습니다. 에이전트는 위 내용을 사용자에게 보이고 승인을 받은 뒤에만 아래를 돌립니다.\n  내용 보기: git -C ${copyQuote(REPO)} diff --cached\n  승인: ${SELF} promote --approve ${tree} --message "<제목>"`);
 }
 
 async function showPin(dir, ref, home) {

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { composePlugins } from "../lib/paseo.mjs";
 import { readProfile } from "../lib/profile.mjs";
-
-const REPO = resolve(import.meta.dirname, "..");
+import { FAKE_BIN, REPO, script as fake } from "./fakes.mjs";
 
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "agent-core-paseo-"));
@@ -20,7 +20,7 @@ function setup(t) {
   };
   const compose = (options = {}) => composePlugins(REPO, readProfile(profile), options);
   const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
-  const env = { ...rest, PATH: [join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), rest.PATH].join(":") };
+  const env = { ...rest, PATH: [...FAKE_BIN, rest.PATH ?? rest.Path].join(delimiter) };
   const apply = () => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), "apply", "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
   return { dir, profile, put, compose, apply, share: join(dir, ".local/share/agent-core") };
 }
@@ -84,7 +84,7 @@ test("데이터 위치와 플러그인 설정은 프로필 위에 기기 설정�
   put(".config/agent-core/config.json", JSON.stringify({ paseo: { data: { "a/b": "~/new" }, settings: { "file-preview": { remoteHost: "device" } } } }));
   const result = apply();
   assert.equal(result.status, 0, result.stderr);
-  const { DATA, SETTINGS, SMALL_MODEL } = await import(join(share, "paseo/file-preview/server/core/config.ts"));
+  const { DATA, SETTINGS, SMALL_MODEL } = await import(pathToFileURL(join(share, "paseo/file-preview/server/core/config.ts")));
   assert.deepEqual([DATA, SETTINGS, SMALL_MODEL], [{ "a/b": "~/new", "a/c": "/c" }, { remoteHost: "device" }, "haiku"]);
   assert.ok(existsSync(join(dir, ".claude/settings.json")));
 });
@@ -126,11 +126,11 @@ test("설치가 도중에 멈춰도 다음 apply 가 이미 쓴 플러그인을 
 
 test("작은 모델이 입력을 읽지 않고 끝나도 프로세스가 죽지 않고 거절된다", (t) => {
   const { dir, put } = setup(t);
-  put("bin/claude", "#!/bin/sh\nexit 1\n");
-  chmodSync(join(dir, "bin/claude"), 0o755);
+  mkdirSync(join(dir, "bin"));
+  fake(join(dir, "bin/claude"), "#!/bin/sh\nexit 1\n");
   put("m/config.ts", 'export const SMALL_MODEL = "small";');
   put("m/small-model.ts", readFileSync(join(REPO, "adapters/claude/paseo/small-model.ts"), "utf8").replace('"./config"', '"./config.ts"'));
   const script = `import("./small-model.ts").then((m) => m.askSmallModel("", {}, "가".repeat(300000))).catch(() => console.log("거절"))`;
-  const result = spawnSync("node", ["-e", script], { cwd: join(dir, "m"), encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` } });
+  const result = spawnSync("node", ["-e", script], { cwd: join(dir, "m"), encoding: "utf8", env: { ...process.env, PATH: [join(dir, "bin"), process.env.PATH].join(delimiter) } });
   assert.deepEqual([result.stdout.trim(), result.status], ["거절", 0], result.stderr);
 });

@@ -5,10 +5,20 @@
 use agent_hooks::log_failure;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::os::unix::process::ExitStatusExt;
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+
+/// 신호로 죽은 프로세스는 음수로 적는다. Windows 에는 신호가 없어 늘 종료 코드가 있다.
+#[cfg(unix)]
+fn exit_code(status: ExitStatus) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+    status.code().unwrap_or_else(|| -status.signal().unwrap_or(0))
+}
+#[cfg(windows)]
+fn exit_code(status: ExitStatus) -> i32 {
+    status.code().unwrap_or(1)
+}
 
 pub fn main(args: &[String]) -> i32 {
     let mut data = Vec::new();
@@ -86,7 +96,7 @@ pub fn main(args: &[String]) -> i32 {
     };
     let mut outs = readers.into_iter().map(|r| r.join().unwrap_or_default());
     let (out, err) = (outs.next().unwrap_or_default(), outs.next().unwrap_or_default());
-    let code = status.code().unwrap_or_else(|| -status.signal().unwrap_or(0));
+    let code = exit_code(status);
     if code == 0 || code == 2 {
         let _ = std::io::stdout().write_all(&out);
         let _ = std::io::stderr().write_all(&err);

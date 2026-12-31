@@ -21,3 +21,24 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check:paseo
       - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"
+  # continue-on-error 는 아직 Windows 에서 되지 않는 단계다. 되게 고친 PR 이 그 줄을 지운다.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm run lint
+      - run: npm test
+      - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"
+      - run: npm run test:hooks
+        continue-on-error: true
+      - run: npm run test:scripts
+        continue-on-error: true
+      - run: npm ci --ignore-scripts
+      - run: npm run check:paseo
