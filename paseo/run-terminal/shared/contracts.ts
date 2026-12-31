@@ -11,7 +11,9 @@ export type Place = z.infer<typeof place>;
 const run = z.object({ id: z.string(), place, cwd: z.string(), /** 도는 중이면 null. */ exit: z.number().nullable() });
 export type Run = z.infer<typeof run>;
 
-export const terminalAsset = defineRpc({ name: "terminal.asset", input: z.object({}), output: z.object({ js: z.string(), css: z.string() }) });
+const asset = z.object({ js: z.string(), css: z.string(), /** 명령을 ConPTY 로 돌리는 Windows 의 빌드 번호. 나머지는 null. */ conptyBuild: z.number().nullable() });
+export type TerminalAsset = z.infer<typeof asset>;
+export const terminalAsset = defineRpc({ name: "terminal.asset", input: z.object({}), output: asset });
 /** 지금 있는 실행 전체. 바뀔 때마다 온다(다른 기기에서 누른 것 포함). */
 export const runsList = defineSubscription({ name: "runs.list", input: z.object({}), event: z.object({ runs: z.array(run) }) });
 export const startRun = defineRpc({ name: "runs.start", input: z.object({ place, ...size }), output: run });

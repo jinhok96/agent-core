@@ -2,7 +2,7 @@ import { openExternalUrl, useRpc, type PluginCodeBlockRenderInput } from "@getpa
 import { HtmlFrame, Icon, Markdown, useToast, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
-import { closeRun, resizeRun, startRun, stopRun, terminalAsset, writeRun, type Run } from "../shared/contracts";
+import { closeRun, resizeRun, startRun, stopRun, terminalAsset, writeRun, type Run, type TerminalAsset } from "../shared/contracts";
 import { FONT_SIZE, ROWS, type FromFrame, type FrameTheme, type ToFrame } from "../shared/frame";
 import { resultItem } from "../shared/result";
 import { terminalPage } from "./page";
@@ -10,7 +10,7 @@ import type { RunStore } from "./store";
 
 type PluginTheme = PluginCodeBlockRenderInput["theme"];
 
-let asset: Promise<{ js: string; css: string }> | null = null;
+let asset: Promise<TerminalAsset> | null = null;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -154,7 +154,7 @@ function Output({ run, theme, store }: { run: Run; theme: PluginTheme; store: Ru
       if (!store.attach(run.place.agentId, resultItem(run, message.text))) toast.error("작성창을 찾지 못해 결과를 붙이지 못했습니다.");
     } else if (message.type === "open" && /^https?:/i.test(message.url)) void openExternalUrl(message.url);
   };
-  const folder = run.cwd.replace(/^\/Users\/[^/]+/, "~");
+  const folder = run.cwd.replace(/^(?:\/Users\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/, "~");
   const state = failed ? `터미널을 띄우지 못했습니다: ${failed}` : exit === null ? "실행 중" : exit === 0 ? "끝남" : exit === 130 ? "중지함" : `실패 (종료 코드 ${exit})`;
   const bad = failed !== null || (exit !== null && exit !== 0 && exit !== 130);
   return (
