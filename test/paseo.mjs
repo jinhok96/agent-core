@@ -59,7 +59,7 @@ const screenModule = (os) => {
 const forScreen = (os) => (id) => (/^react|^@tanstack|\/client/.test(id) ? screenModule(os) : load(id));
 
 /** 웹 진입점에만 주는 브라우저 전역. */
-const BROWSER = ["document", "window", "localStorage", "sessionStorage", "location", "history", "getComputedStyle", "matchMedia", "requestAnimationFrame", "cancelAnimationFrame", "addEventListener", "removeEventListener", "MutationObserver", "ResizeObserver", "IntersectionObserver", "CSS", "HTMLElement"];
+const BROWSER = ["document", "window", "localStorage", "sessionStorage", "Storage", "location", "history", "getComputedStyle", "matchMedia", "requestAnimationFrame", "cancelAnimationFrame", "addEventListener", "removeEventListener", "MutationObserver", "ResizeObserver", "IntersectionObserver", "CSS", "HTMLElement"];
 
 /** 데몬 API 대역. 어떤 요청이든 빈 답을 준다. */
 const daemon = new Proxy(function () {}, { get: () => daemon, apply: async () => nothing });
