@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { slash } from "../../lib/platform.mjs";
@@ -26,6 +26,8 @@ fake("curl", "exit 0", LOCAL);
 if (WINDOWS) writeFileSync(join(LOCAL, "paseo.cmd"), '@type "%USERPROFILE%\\agents.json"\r\n');
 else fake("paseo", `cat "$HOME/agents.json"`, LOCAL);
 if (!WINDOWS) fake("df", "printf 'head\\ndisk 1 2 99999999\\n'", LOCAL);
+// 정리 스크립트는 버려진 크롬을 끈다. 이 컴퓨터의 진짜 프로세스가 보이지 않게 한다.
+if (!WINDOWS) fake("ps", "exit 0", LOCAL);
 
 const script = join(SCRIPTS, "disk-cleanup.test.sh");
 const DOCKER = "/Applications/Docker.app/Contents/Resources/bin/docker";
@@ -120,6 +122,40 @@ test("머지됐고 다시 받을 수 있는 워크트리와 오래된 캐시만 
   for (const [why, path] of [["미커밋", dirty], ["미푸시", unpushed], ["사용 중", busy], ["미커밋", archivedDirty]]) assert.ok(result.log.includes(`건너뜀(${why}): ${slash(path)}`), result.log);
   assert.match(result.log, /완료: -?\d+MB 확보 \(여유 \d+GB\)/);
   assert.deepEqual(readFileSync(join(HOME, "called"), "utf8").trim().split("\n"), ["docker info", "docker builder prune -f --filter until=96h", "docker image prune -a -f --filter until=96h", "docker volume prune -f", "npm cache clean --force", "yarn cache clean", "pnpm store prune"]);
+});
+
+test("띄운 스크립트가 없고 접속도 없는 하루 넘은 헤드리스 크롬만 끈다", { skip: WINDOWS && "macOS 에만 있는 길" }, async () => {
+  const PORT = "--remote-debugging-port=0";
+  const shell = `/x/chrome-headless-shell ${PORT}`;
+  // [부모, 떠 있던 시간, 명령줄, lsof 가 내는 접속 상태]
+  const cases = {
+    orphan: [1, "01-04:40:17", shell, "TST=LISTEN"],
+    fullChrome: [1, "15-08:18:46", `/x/Google Chrome --headless=new ${PORT}`, "TST=LISTEN"],
+    parentAlive: [500, "01-04:40:17", shell, "TST=LISTEN"],
+    young: [1, "23:59:59", shell, "TST=LISTEN"],
+    connected: [1, "01-04:40:17", shell, "TST=LISTEN\\nTST=ESTABLISHED"],
+    unreadable: [1, "01-04:40:17", shell, ""],
+    agentBrowser: [1, "03-00:00:00", `/x/Google Chrome --headless=new ${PORT} --user-data-dir=/t/agent-browser-chrome-1`, "TST=LISTEN"],
+    agentBrowserProfile: [1, "03-00:00:00", `/h/.agent-browser/browsers/chrome-1/Google Chrome for Testing --headless=new ${PORT} --user-data-dir=/h/.my-profile`, "TST=LISTEN"],
+    windowed: [1, "03-00:00:00", `/x/Google Chrome ${PORT}`, "TST=LISTEN"],
+    noPort: [1, "03-00:00:00", "/x/chrome-headless-shell --remote-debugging-pipe", "TST=LISTEN"],
+  };
+  const procs = Object.fromEntries(Object.keys(cases).map((name) => [name, spawn("sleep", ["60"], { stdio: "ignore" })]));
+  const rows = Object.entries(cases).map(([name, [ppid, etime, command]]) => `${procs[name].pid} ${ppid} ${etime} ${command}`);
+  const tcp = Object.entries(cases).map(([name, [, , , state]]) => `*"-p ${procs[name].pid} -iTCP"*) printf '${state}\\n';;`);
+  fake("ps", `cat <<'E'\n${rows.join("\n")}\nE`, LOCAL);
+  fake("lsof", `case "$*" in ${tcp.join(" ")} *"-d cwd"*) echo n/work;; esac`, LOCAL);
+  try {
+    const { log } = clean();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const ended = Object.keys(procs).filter((name) => procs[name].signalCode);
+    assert.deepEqual(ended, ["orphan", "fullChrome"], log);
+    assert.equal(log.match(/^헤드리스 크롬 종료\(.+\): \/work$/gm)?.length, 2, log);
+  } finally {
+    for (const proc of Object.values(procs)) proc.kill();
+    fake("ps", "exit 0", LOCAL);
+    rmSync(join(LOCAL, "lsof"));
+  }
 });
 
 test("GitHub 를 읽지 못하면 그 레포를 건너뛴다", () => {
