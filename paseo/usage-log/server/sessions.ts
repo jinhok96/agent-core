@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { CTX_EDGES, type SessionDay, type SessionRow } from "../shared/session-cost";
+import { isInside } from "./core/system";
 import { localDay as dayKey } from "./day";
 import { paseoDir } from "./paths";
 
@@ -255,7 +256,7 @@ async function paseoIndex() {
   const roots = projects.map((p) => ({ root: p.rootPath, name: p.customName || p.displayName })).sort((a, b) => b.root.length - a.root.length);
   const projectOfCwd = (cwd: string | null) => {
     if (!cwd) return "알 수 없음";
-    const hit = roots.find((r) => cwd === r.root || cwd.startsWith(`${r.root}/`));
+    const hit = roots.find((r) => isInside(cwd, r.root));
     return hit ? hit.name : basename(cwd);
   };
   return { agents, workspaceProject, projectOfCwd };

@@ -1,6 +1,7 @@
-import { open, readdir, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { open, readdir, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { rename } from "./core/system";
 import { cacheDir } from "./paths";
 import { localDay } from "./day";
 

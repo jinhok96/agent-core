@@ -2,8 +2,9 @@
 // 같은 초기화 주기 안에서는 임계값마다 한 번만 보내고, 마지막으로 알린 임계값은 상태 파일에 둔다.
 // 주간 98% 는 사용량 훅이 평일에 Claude Code 를 멈추는 선이라 임계값은 그 아래(95%)까지만 둔다.
 import type { UsageReport } from "@getpaseo/plugin/server/usage";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { rename } from "./core/system";
 import { alertStateFile, inboxDir } from "./paths.js";
 
 const THRESHOLDS = [95, 90, 80];
