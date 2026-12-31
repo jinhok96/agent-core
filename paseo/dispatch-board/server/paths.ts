@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { dataPath, paseoHome } from "./core/data-path";
+import { expandHome, isInside, WINDOWS } from "./core/system";
 
 /* 데이터와 Paseo 파일의 자리. 모듈은 server context 를 모르므로 진입점이 맨 먼저 openPaths 를 부른다. */
 
@@ -24,6 +25,16 @@ export const usageLogFile = (name: string) => dataPath(opened(), `usage-log/${na
 
 /** 데몬의 폴더(PASEO_HOME)에 있는 파일. */
 export const paseoFile = (...path: string[]) => join(paseoHome(opened()), ...path);
+
+/** 세션이 명령이나 답변에 적은 경로를 절대 경로로. Windows 의 세션은 Git Bash 라 `C:\…` 를 `/c/…` 로도 적는다. */
+export function fullPath(path: string, from = "") {
+  if (!WINDOWS) return resolve(from, expandHome(path));
+  // 같은 파일이 두 이름이 되지 않게 드라이브 글자는 대문자로 맞춘다.
+  return resolve(from, expandHome(path.replace(/^\/([a-z])(?:\/|$)/i, "$1:/"))).replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+}
+
+/** 같은 폴더인지. Windows 에서는 구분자와 대소문자를 가리지 않는다. */
+export const samePath = (a: string, b: string) => isInside(a, b) && isInside(b, a);
 
 /** 이 플러그인이 설치된 폴더. 서버는 번들로 돌아 자기 폴더를 모르므로 데몬의 config.json 에서 찾는다. */
 export async function pluginDir() {

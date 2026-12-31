@@ -18,7 +18,7 @@ function jobState(job: AutomationJob): { tone: Tone; icon: string; label: string
   return { tone: "success", icon: "CircleCheck", label: "대기", rank: 2 };
 }
 
-const home = (path: string) => path.replace(/\/Users\/[^/]+/g, "~");
+const home = (path: string) => path.replace(/[A-Za-z]:\\Users\\[^\\]+|\/Users\/[^/]+/g, "~");
 
 /** 오른쪽 내용: 하는 일, 일정, 최근 로그, 명령. 문제가 있을 때 먼저 볼 로그를 명령보다 위에 둔다. */
 function JobDetail({ theme, job }: { theme: PluginTheme; job: AutomationJob }) {

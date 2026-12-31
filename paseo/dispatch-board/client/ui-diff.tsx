@@ -7,6 +7,7 @@ import { PanResponder, Pressable, ScrollView, Text, View, type NativeScrollEvent
 import { z } from "zod";
 import { OTHER_PROJECT_LABEL, type UserProject } from "../shared/contracts";
 import { approveUiDiff, listUiDiffRuns, parseUiDiffOutput, readUiDiff, readUiDiffImage, readUiDiffReport, uiDiffCard, type UiDiffCard, type UiDiffResult, type UiDiffRun } from "../shared/ui-diff";
+import { pathParts } from "../shared/paths";
 import { ProjectBadge, useUserProjects } from "./projects";
 import { COMMENT_SCRIPT, CommentBar, useFrameComments } from "./frame-comments";
 import { scheme } from "./ask-form-kit";
@@ -210,7 +211,7 @@ function RunItem({ run, project, selected, theme, onPress }: { run: Run; project
   const live = useAgent(run.agent ?? "", (a) => a.title);
   const muted = theme.colors.foregroundMuted;
   // 세션 제목(앱에 없으면 서버가 붙인 저장 제목). 세션을 모르는 기록은 폴더 이름.
-  const title = live || run.title || run.dir.split("/").slice(-2).join("/");
+  const title = live || run.title || pathParts(run.dir).slice(-2).join("/");
   return (
     <Pressable
       accessibilityRole="button"
@@ -364,7 +365,7 @@ export function UiDiffPanel({ theme, layout, workspaceId, tab, params, revision 
           <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE[2], padding: layout.compact ? SPACE[3] : SPACE[4] }}>
             {toggle}
             <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: font(theme).body, fontWeight: "600" }}>
-              {title ?? current.dir.split("/").slice(-2).join("/")}
+              {title ?? pathParts(current.dir).slice(-2).join("/")}
             </Text>
             <ProjectBadge theme={theme} name={run ? projectOf(run) : null} />
           </View>

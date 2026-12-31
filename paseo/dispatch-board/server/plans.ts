@@ -108,11 +108,11 @@ async function parsePlan(file: string, path: string): Promise<{ plan: Plan; sett
   const [text, info] = await Promise.all([readFile(path, "utf8"), stat(path)]);
   const lines = text.split("\n");
   const repo = repoField(lines);
-  const repoPaths = [...new Set(repo.match(/\/Users\/[^\s`·]+/g) ?? [])];
+  const repoPaths = [...new Set(repo.match(/(?:[A-Za-z]:[\\/]|\/)Users[\\/][^\s`·]+/g) ?? [])];
   const single = repoPaths.length === 1 ? await githubBase(repoPaths[0]) : null;
   // 레포가 여럿이면 「app `/경로`」처럼 붙은 이름으로 고른다. 줄의 담당 칸은 「app `…`」처럼 그 이름으로 시작한다.
   const named = new Map<string, string | null>();
-  for (const match of repo.matchAll(/([A-Za-z][\w-]*)\s+(?:=\s+)?`?(\/Users\/[^\s`·]+)/g)) {
+  for (const match of repo.matchAll(/([A-Za-z][\w-]*)\s+(?:=\s+)?`?((?:[A-Za-z]:[\\/]|\/)Users[\\/][^\s`·]+)/g)) {
     named.set(match[1], await githubBase(match[2]));
   }
   const rows = parseTable(lines).map((row) => {

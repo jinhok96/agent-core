@@ -101,6 +101,6 @@ export type UiDiffCard = z.infer<typeof uiDiffCard>;
 
 /** ui-diff 출력의 「보기: <출력 폴더>/report.html」 줄에서 결과 폴더를 읽는다(세션이 tail 로 잘라도 남는 마지막 줄). */
 export function parseUiDiffOutput(output: string): UiDiffCard | undefined {
-  const dir = /^보기: (.+)\/report\.html\s*$/m.exec(output)?.[1];
+  const dir = /^보기: (.+)[\\/]report\.html\s*$/m.exec(output)?.[1];
   return dir ? { dir } : undefined;
 }

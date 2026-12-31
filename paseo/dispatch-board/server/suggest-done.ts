@@ -1,7 +1,8 @@
 import type { PaseoApi } from "./paseo-api";
 import { isRoutineLabels, prUrlsOf, SUGGEST_DONE_KEY, suggestsDone, turnWaitOf } from "../shared/contracts";
 import { listAsks } from "./asks";
-import { cli, HOME } from "./exec";
+import { expandHome, isInside } from "./core/system";
+import { cli } from "./exec";
 import { loadProjects } from "./projects";
 import { commitsOf } from "./story";
 
@@ -30,8 +31,8 @@ async function looksDone(paseo: PaseoApi, agentId: string) {
   const commits = await commitsOf(agentId);
   if (!commits.length) return false;
   // 세션은 작업 폴더 말고 같은 프로젝트의 다른 레포에도 커밋한다.
-  const cwd = agent.cwd.replace(/^~/, HOME);
-  const projects = (await loadProjects()).filter((p) => [p.main, ...p.subs].some((dir) => cwd === dir || cwd.startsWith(`${dir}/`)));
+  const cwd = expandHome(agent.cwd);
+  const projects = (await loadProjects()).filter((p) => [p.main, ...p.subs].some((dir) => isInside(cwd, dir)));
   const dirs = [...new Set([cwd, ...projects.flatMap((p) => [p.main, ...p.subs])])];
   const [pushed, local] = await Promise.all([titles(dirs, `-${RECENT}`, "origin/HEAD"), titles(dirs, "HEAD", "--branches", "--not", "origin/HEAD")]);
   // 어디에도 없는 제목은 메시지를 고쳐 다시 커밋한 것이라 넘긴다.

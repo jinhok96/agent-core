@@ -18,7 +18,7 @@ import { font, RADIUS, SPACE } from "./ui";
 
 const KIND = "card-message";
 const BLOCK = /\n*Uploaded file: ([^\n]*)\nPath: ([^\n]*)\nMIME: ([^\n]*)\nSize: (\d+) bytes\n*/g;
-const CARD_PATH = /\/board-attachments\/([^/\n]+)\/([0-9a-f]{8})-[^/\n]+$/;
+const CARD_PATH = /[\\/]board-attachments[\\/]([^\\/\n]+)[\\/]([0-9a-f]{8})-[^/\n]+$/;
 
 const schema = z.object({
   text: z.string(),

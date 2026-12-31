@@ -1,6 +1,7 @@
 import type { PaseoApi } from "./paseo-api";
 import { isRoutineLabels, isStarting } from "../shared/contracts";
-import { cli, HOME } from "./exec";
+import { PASEO } from "./core/system";
+import { cli } from "./exec";
 import type { ListedEntries } from "./auto-resume";
 import { archiveIfStillIdle } from "./watch";
 
@@ -11,7 +12,6 @@ import { archiveIfStillIdle } from "./watch";
  * - 대신 루틴 세션은 만든 지 RETENTION_DAYS 가 지나면 「세션 보관」으로 보관한다.
  *   돌고 있거나 답을 기다리는 세션은 다음 점검으로 미룬다.
  */
-const PASEO = process.env.PASEO_CLI ?? `${HOME}/.local/bin/paseo`;
 const RETENTION_DAYS = 14;
 export const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
 /** 실행 뒤 자동 보관을 이미 끈 예약 작업. 예약 작업 파일은 실행할 때마다 바뀌므로 매번 다시 묻지 않는다. */

@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { addSecurityPrCards, finishSecurityPrCards, getBoard, securityPrCards } from "./board";
+import { rename } from "./core/system";
 import { cli, groupByOwner } from "./exec";
 import { listRepoCandidates, loadProjects, resolveProject } from "./projects";
 import { prStatus } from "./prs";

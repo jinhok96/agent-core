@@ -1,8 +1,9 @@
-import { appendFile, mkdir, readFile, rename, rm } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentPermissionRequest, AgentPermissionResponse } from "@getpaseo/plugin";
 import type { PluginAgentPermissionDecision } from "@getpaseo/plugin/server";
 import type { PaseoApi } from "./paseo-api";
+import { rename } from "./core/system";
 import { notifyAgent } from "./notify";
 import { isLiveAgent } from "./sessions";
 import { dataFile } from "./paths";

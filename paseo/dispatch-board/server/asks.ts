@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { ASK_STATES, FINISH_HEAD, isLeft, type AskItem, type AskState } from "../shared/asks";
@@ -6,6 +6,7 @@ import { isRoutineLabels } from "../shared/contracts";
 import { agentRecord } from "./agent-store";
 import { AUTOMATED, entriesBack } from "./child-relay";
 import { notifyChange } from "./file-changes";
+import { rename } from "./core/system";
 import { askSmallModel } from "./core/small-model";
 import { saidOf } from "./story";
 import { dataFile } from "./paths";

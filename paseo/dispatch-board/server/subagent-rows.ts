@@ -6,6 +6,7 @@ import type { PaseoApi } from "./paseo-api";
 import type { Subagent } from "../shared/activity";
 import { findTranscript, readTail } from "./activity";
 import { claudeSessionId } from "./agent-store";
+import { WINDOWS } from "./core/system";
 import { notifyChange } from "./file-changes";
 import { listAllAgents } from "./list-all";
 import { runningIn } from "./subagents";
@@ -123,7 +124,7 @@ export function watchSubagentRows(paseo: PaseoApi): () => void {
   let watcher: FSWatcher | null = null;
   try {
     watcher = watch(CLAUDE_PROJECTS, { recursive: true }, (_event, name) => {
-      const hit = name && /^(.+\/subagents)\/agent-[^/]+?(\.meta\.json|\.jsonl)$/.exec(name);
+      const hit = name && /^(.+\/subagents)\/agent-[^/]+?(\.meta\.json|\.jsonl)$/.exec(WINDOWS ? name.replaceAll("\\", "/") : name);
       if (!hit) return;
       dirty.add(join(CLAUDE_PROJECTS, hit[1]!));
       schedule(hit[2] === ".meta.json" ? SOON_MS : READ_MS);

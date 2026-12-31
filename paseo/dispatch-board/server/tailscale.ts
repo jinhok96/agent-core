@@ -1,10 +1,11 @@
 import type { TailscaleServe } from "../shared/contracts";
+import { WINDOWS } from "./core/system";
 import { cli } from "./exec";
 
 /*
  * dev 서버를 Tailscale serve 로 https 에 연결한다. 원격 기기에서 http + IP 로 열면 보안 컨텍스트가 아니라
  * navigator.clipboard 같은 API 가 없으므로, MagicDNS 이름의 https 주소로 연다.
- * tailscaled 가 사용자 모드(--socket=…)로 떠 있으면 같은 소켓으로 CLI 를 부른다.
+ * tailscaled 가 사용자 모드(--socket=…)로 떠 있으면 같은 소켓으로 CLI 를 부른다. Windows 의 tailscaled 는 늘 서비스로 뜬다.
  */
 
 /** dev 포트에 이 값을 더한 포트를 https 포트로 쓴다(3105 → 13105). 같은 포트를 쓰면 기존 http://<Tailscale IP>:<포트> 가 막힌다. */
@@ -12,6 +13,7 @@ const PORT_OFFSET = 10_000;
 const FIRST_FREE_PORT = 10_000;
 
 async function socketArgs(): Promise<string[]> {
+  if (WINDOWS) return [];
   const out = await cli("ps", ["-ax", "-o", "command"], { timeout: 5_000 });
   const line = out.split("\n").find((l) => /(^|\/)tailscaled\s/.test(l));
   const socket = line?.match(/--socket[= ](\S+)/)?.[1];

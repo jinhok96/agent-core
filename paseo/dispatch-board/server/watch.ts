@@ -2,9 +2,12 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { addMissingSessionCards, clearArchivePending, getBoard, PARENT_METADATA_KEY, removeRoutineCards, syncSessionCards, type SessionFacts } from "./board";
-import { cli, HOME } from "./exec";
+import { subscriptionRows } from "./agent-store";
+import { expandHome, WINDOWS } from "./core/system";
+import { cli } from "./exec";
 import { awaitingTurnEnd, DELETED_COLUMN, isRoutineLabels, prUrlsOf, scheduledResumeAt, type PrInfo } from "../shared/contracts";
 import { keepGoingOf } from "../shared/keep-going";
+import { repoName } from "../shared/paths";
 import { notifyPrChanges } from "./notify";
 import { setPrLabel } from "./pr-link";
 import { limitStopped, type ListedAgent } from "./auto-resume";
@@ -19,11 +22,6 @@ import { dataFile, paseoFile } from "./paths";
 const SETTLE_MS = 1_500;
 /** 보관 뒤 이 시간이 지나야 카드 동기화가 그 세션을 「보관됨」으로 본다. */
 export const ARCHIVE_GRACE_MS = 60_000;
-
-function repoName(cwd: string) {
-  const base = cwd.split(/\/\.(?:claude|paseo)\/worktrees\//)[0];
-  return base.replace(/\/+$/, "").split("/").pop() || cwd;
-}
 
 interface ArchivedAgent {
   id: string;
@@ -86,7 +84,7 @@ async function prStateOf(urls: string[], cwd: string): Promise<"none" | "open" |
     if (infos.some((info) => !info)) return "unknown";
     return combinedState(infos.map((info) => info.state)) ?? "closed";
   }
-  const dir = cwd.replace(/^~/, HOME);
+  const dir = expandHome(cwd);
   let branch = "";
   try {
     branch = (await cli("git", ["-C", dir, "branch", "--show-current"])).trim();
@@ -187,6 +185,7 @@ export async function findWatchingIds(paseo: PaseoApi, agents: TreeAgent[]) {
 /** 이 호스트 세션끼리의 구독(subscribe_agent)을 [구독한 세션, 대상 세션] 으로 읽는다. SDK 에 목록이 없어 데몬 DB 를 읽기 전용으로 본다. 못 읽으면 빈 목록. */
 async function agentSubscriptions(): Promise<[string, string][]> {
   try {
+    if (WINDOWS) return subscriptionRows(); // Windows 에는 sqlite3 명령이 없다.
     const out = await cli("sqlite3", [
       "-readonly",
       "-separator", "\t",

@@ -1,6 +1,7 @@
 import type { PaseoApi } from "./paseo-api";
 import { routineResultOf, statusOf, type RoutineResult } from "../shared/contracts";
-import { cli, HOME } from "./exec";
+import { PASEO, WINDOWS } from "./core/system";
+import { cli } from "./exec";
 import { onFileChange, watchPath } from "./file-changes";
 import { listAllAgents } from "./list-all";
 import { paseoFile } from "./paths";
@@ -10,7 +11,6 @@ import { paseoFile } from "./paths";
  * `paseo.schedule-id` 라벨이 붙는다. 보관된 세션까지 모아 예약 작업마다 최근 실행을 돌려준다.
  * 플러그인 API 에 예약 작업 목록이 없어 paseo CLI 를 쓴다.
  */
-const PASEO = process.env.PASEO_CLI ?? `${HOME}/.local/bin/paseo`;
 /** 예약 작업 정의 파일 폴더(~/.paseo/schedules/*.json). */
 export const schedulesDir = () => paseoFile("schedules");
 const RUNS_PER_SCHEDULE = 8;
@@ -111,7 +111,12 @@ export async function inspectSchedule({ id }: { id: string }) {
 }
 
 /** 이름·cron·시간대·프롬프트를 바꾼다. 실행 설정(모델·폴더·archiveOnFinish)은 그대로 둔다. */
-export async function updateSchedule(input: { id: string; name: string; cron: string; timezone: string; prompt: string }) {
+export async function updateSchedule(paseo: PaseoApi, input: { id: string; name: string; cron: string; timezone: string; prompt: string }) {
+  // Windows 의 CLI 는 .cmd 라 줄바꿈이 든 프롬프트를 받지 못한다.
+  if (WINDOWS) {
+    await paseo.schedules.update(input.id, { name: input.name || null, prompt: input.prompt, cadence: { type: "cron", expression: input.cron, timezone: input.timezone } });
+    return { ok: true };
+  }
   await cli(PASEO, ["schedule", "update", input.id, "--name", input.name, "--cron", input.cron, "--timezone", input.timezone, "--prompt", input.prompt]);
   return { ok: true };
 }

@@ -311,12 +311,7 @@ export function useSecondPass(): boolean {
   return second;
 }
 
-/** 워크트리 경로(`…/.claude/worktrees/x`, `…/.paseo/worktrees/…`)는 원래 레포 이름으로 묶는다. */
-export function repoName(cwd: string): string {
-  const base = cwd.split(/\/\.(?:claude|paseo)\/worktrees\//)[0];
-  const parts = base.replace(/\/+$/, "").split("/");
-  return parts[parts.length - 1] || cwd;
-}
+export { repoName } from "../shared/paths";
 
 export function stripTicks(text: string): string {
   return text.replace(/`/g, "");

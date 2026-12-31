@@ -1,10 +1,10 @@
-import { homedir } from "node:os";
 import { z } from "zod";
 import { SETTINGS } from "./core/config";
+import { expandHome } from "./core/system";
 
 /* 쓰는 곳마다 다른 값(profile.json 의 paseo.settings.dispatch-board, 그 위에 기기 설정). 뜻은 OVERVIEW.md 「설정」에 있다. */
 
-const path = z.string().transform((p) => p.replace(/^~(?=\/|$)/, homedir()));
+const path = z.string().transform(expandHome);
 
 /** steps: 단계로 나눠 보일 주요 step 과 화면에 쓸 이름. */
 const workflow = z.object({ file: z.string(), steps: z.array(z.tuple([z.string(), z.string()])) });
