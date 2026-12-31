@@ -48,12 +48,13 @@ test("gh 명령이 다루는 레포의 소유자를 고른다", (t) => {
   t.after(() => process.chdir(before));
   const cases = {
     octo: ["pr list", "pr create -f", "api graphql -f query=x", "api repos/{owner}/{repo}/pulls", "pr create --body https://github.com/acme/r", "pr create --title x --body -Release", "repo create new", "project list --owner @me", "pr close 5 -c https://github.com/acme/r/pull/1", "repo create new -p acme/tmpl", "repo fork acme/r --org octo", "repo create new --private --source ./a/b", "repo create new --private -s pkg/app", "repo list --limit 100", "repo deploy-key add keys/id.pub", "repo sync --source acme/r octo/r"],
-    acme: ["pr list -R acme/r", "pr create -f -R acme/r", "pr list -Racme/r", "issue list --repo=github.com/acme/r", "pr view https://github.com/acme/r/pull/1", "api repos/acme/r/pulls", "api -X POST /repos/acme/r/issues -f title=x", "repo view acme/r", "repo clone acme/r -- --depth 1", "repo list acme", "project list --owner acme", "api https://api.github.com/repos/acme/r/issues -f title=x", "api --paginate orgs/acme/repos", "secret set X -o acme", "pr create -fR acme/r", "pr merge -s https://github.com/acme/r/pull/1", "pr view -c https://github.com/acme/r/pull/1", "pr view --web https://github.com/acme/r/pull/1", "repo fork acme/r --clone"],
+    acme: ["pr list -R acme/r", "pr create -f -R acme/r", "pr list -Racme/r", "issue list --repo=github.com/acme/r", "pr view https://github.com/acme/r/pull/1", "api repos/acme/r/pulls", "api -X POST /repos/acme/r/issues -f title=x", "repo view acme/r", "repo clone acme/r -- --depth 1", "repo list acme", "project list --owner acme", "api https://api.github.com/repos/acme/r/issues -f title=x", "api --paginate orgs/acme/repos", "api --allow-escape-sequences repos/acme/r/actions/jobs/1/logs", "secret set X -o acme", "pr create -fR acme/r", "pr merge -s https://github.com/acme/r/pull/1", "pr view -c https://github.com/acme/r/pull/1", "pr view --web https://github.com/acme/r/pull/1", "repo fork acme/r --clone"],
     none: ["", "auth status", "auth switch", "--version", "pr list -R git.example.com/acme/r"],
   };
   for (const [owner, commands] of Object.entries(cases))
     for (const command of commands) assert.equal(ghOwner(command.split(" ").filter(Boolean), {}), owner === "none" ? undefined : owner, command);
   assert.equal(ghOwner(["pr", "list"], { GH_REPO: "acme/r" }), "acme");
+  assert.equal(ghOwner(["api", "graphql", "-f", "query=query { x }"], { GH_REPO: "acme/r" }), "acme");
   assert.equal(ghOwner(["pr", "list"], { GH_HOST: "git.example.com" }), undefined);
 
   git("remote", "add", "upstream", "git@github.com:acme/r.git");

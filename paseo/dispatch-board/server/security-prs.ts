@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { addSecurityPrCards, finishSecurityPrCards, getBoard, securityPrCards } from "./board";
-import { cli } from "./exec";
+import { cli, groupByOwner } from "./exec";
 import { listRepoCandidates, loadProjects, resolveProject } from "./projects";
 import { prStatus } from "./prs";
 import { dataFile } from "./paths";
@@ -54,12 +54,18 @@ export async function syncSecurityPrs(paseo: PaseoApi) {
     // GitHub 응답의 owner/repo 와 원격 주소의 대소문자가 다를 수 있어 소문자로 맞춘다.
     if (slug && !paths.has(slug.toLowerCase())) paths.set(slug.toLowerCase(), path);
   }
-  const repos = [...paths.keys()];
   const found: FoundPr[] = [];
-  for (let i = 0; i < repos.length; i += REPOS_PER_SEARCH) {
-    const scope = repos.slice(i, i + REPOS_PER_SEARCH).flatMap((r) => ["-R", r]);
-    const out = await cli("gh", ["search", "prs", "--state", "open", "--author", "app/dependabot", ...scope, "--json", "url,title,repository", "--limit", "100"]);
-    found.push(...(JSON.parse(out) as FoundPr[]));
+  for (const repos of groupByOwner([...paths.keys()], (slug) => slug.split("/")[0])) {
+    for (let i = 0; i < repos.length; i += REPOS_PER_SEARCH) {
+      const scope = repos.slice(i, i + REPOS_PER_SEARCH).flatMap((r) => ["-R", r]);
+      try {
+        const out = await cli("gh", ["search", "prs", "--state", "open", "--author", "app/dependabot", ...scope, "--json", "url,title,repository", "--limit", "100"]);
+        found.push(...(JSON.parse(out) as FoundPr[]));
+      } catch (error) {
+        // 볼 수 있는 레포가 묶음에 하나도 없으면 실패한다. 다른 묶음은 그대로 본다.
+        console.error(`[dispatch-board] 보안 PR 검색 실패(${repos[i].split("/")[0]})`, error instanceof Error ? error.message : error);
+      }
+    }
   }
 
   const seen = await loadSeen();

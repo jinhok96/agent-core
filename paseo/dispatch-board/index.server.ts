@@ -660,7 +660,6 @@ export default function contribute(server: PluginServerContext) {
   // 이벤트로 받지 못하는 열린 PR(전달기가 없거나 끊긴 레포에서 Paseo 도 추적하지 않는 PR)이 있을 때만 주기적으로 묶어 읽는다.
   // 새 PR 이 보이거나 Paseo 추적이 풀리거나 전달기가 끊기면 다시 시작한다.
   let polling = false;
-  let prFailures = 0;
   let pollAgain = false;
   let prTimer: ReturnType<typeof setTimeout> | null = null;
   const pollPrs = () => {
@@ -679,21 +678,15 @@ export default function contribute(server: PluginServerContext) {
         // 머지·닫힘이 보이면 다음 주기를 기다리지 않고 카드를 옮긴다.
         if (result.changed > 0) void syncCards();
       })
-      .then(
-        () => (prFailures = 0),
-        (error) => {
-          prFailures++;
-          console.error("[dispatch-board] PR 상태 점검 실패", error instanceof Error ? error.message : error);
-        },
-      )
+      .catch((error) => console.error("[dispatch-board] PR 상태 점검 실패", error instanceof Error ? error.message : error))
       .finally(() => {
         polling = false;
         if (disposed) return;
         if (pollAgain) {
           pollAgain = false;
           pollPrs();
-          // gh 인증 만료·오프라인·한도 초과가 이어지면 간격을 두 배씩 늘린다(최대 5분). 5초마다 gh 를 띄워 한도 회복을 늦추지 않게.
-        } else if (pending > 0) prTimer = setTimeout(pollPrs, Math.min(PR_POLL_MS * 2 ** prFailures, 5 * 60_000));
+          // gh 가 실패한 계정은 pollOpenPrs 가 간격을 늘려 쉰다.
+        } else if (pending > 0) prTimer = setTimeout(pollPrs, PR_POLL_MS);
       });
   };
   // 처음 화면을 열 때처럼 새 PR 이 한꺼번에 보이면 잠깐 모아 한 번만 점검한다.
