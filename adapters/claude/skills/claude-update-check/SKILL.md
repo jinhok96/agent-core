@@ -24,14 +24,14 @@ cat "$docs/INDEX.txt"
 ## 2. 가이드를 독립적으로 쓰기
 
 ```bash
-core=$(jq -r .core ~/.claude/scripts/config.json)          # 고칠 원본(agent-core 레포)
+core=<core 워크트리> profile=<프로필 워크트리>              # 4절 첫 항목대로 먼저 딴다
 python3 ~/.claude/skills/claude-update-check/facts.py     # 최근 14일 측정을 state/model-facts.md 에
-~/.claude/skills/claude-update-check/write-guide.sh "$docs" "$core/adapters/claude/model-guide/guide-<opus-5-6 꼴>.md"   # run_in_background, 10~20분
+~/.claude/skills/claude-update-check/write-guide.sh "$docs" "$core/adapters/claude/model-guide/guide-<opus-5-6 꼴>.md" "$profile/providers/claude/model-guide/work-environment.md"   # run_in_background, 10~20분
 ```
 
 - `write-guide.sh` 는 CLAUDE.md·스킬·훅·메모리를 끈 세션(`--safe-mode`)에 공식 문서와 작업 환경(프로필의 `model-guide/work-environment.md` 와 측정, 사실만)만 준다.
   이 세션이 직접 쓰면 이미 읽은 전역 설정에 끌려가 기존 규칙을 옹호하게 되므로 직접 쓰거나 고치지 않는다.
-- 일하는 방식이 바뀌었으면(새 레포, 새 도구, 세션을 띄우는 방식) 먼저 프로필의 `providers/claude/model-guide/work-environment.md` 를 고치고 `apply` 한다. 규칙·선호는 적지 않는다.
+- 일하는 방식이 바뀌었으면(새 레포, 새 도구, 세션을 띄우는 방식) 먼저 프로필의 `providers/claude/model-guide/work-environment.md` 를 프로필 워크트리에서 고친다. 규칙·선호는 적지 않는다.
 - 가이드는 공개 레포에 들어간다. 작업 환경에서 온 실제 수치(세션·호출 수, 비중)와 회사 이름은 상황 설명으로 바꾼다.
 - 가이드가 나오면 처음부터 끝까지 읽고, 수치와 핵심 권고를 골라 원문과 맞는지 확인한다. 틀린 곳은 고치지 않고 가이드 맨 아래 「검수」 절에 적는다.
 
@@ -55,16 +55,16 @@ python3 ~/.claude/skills/claude-update-check/facts.py     # 최근 14일 측정�
 
 ## 4. 반영
 
-- 설치본(`~/.claude`)이 아니라 원본을 고친다. 원본은 `~/.claude/scripts/config.json` 의 `core` 와 `profile` 이다. 프로필은 작업 폴더의 파일이 바로 설치되지만 core 는 프로필 `profile.json` 의 `core` 에 적힌 커밋이 설치된다. 그래서 core 를 고쳤으면 커밋하고, `core` 를 그 커밋으로 올린 뒤 `apply` 한다.
+- 설치본(`~/.claude`)이 아니라 원본을 고친다. 원본은 `~/.claude/scripts/config.json` 의 `core` 와 `profile` 이다. 둘 다 원본 체크아웃이 아니라 `origin` 의 기본 브랜치에서 딴 워크트리에서 고쳐 PR 로 올린다. 프로필은 원본 체크아웃의 파일이, core 는 프로필 `profile.json` 의 `core` 에 적힌 커밋이 설치된다. 그래서 core 를 고쳤으면 프로필 PR 에서 `core` 를 그 커밋으로 올리고, 머지된 뒤 프로필 원본 체크아웃에서 `git pull --ff-only` 하고 `apply` 한다.
 - 묻지 않고 고친다. 이 일은 최대한의 자율성을 받은 일이다. 범위를 최소로 잡지 않고, 루틴 본문·플러그인 프롬프트까지 가이드에 비춰 고친다. 「증상이 없다」「미룬다」로 넘기기 전에 기록으로 재 보고, 할 방법이 없다고 쓰기 전에 다른 길을 찾는다. 훅(Rust)을 고쳤으면 agent-core `agent/hooks/README.md` 「빌드와 확인」을, 플러그인을 고쳤으면 `paseo-plugin-dev` 스킬 절차를 따른다.
 - 재 볼 수 있는 것은 고치기 전후를 잰다.
   - 턴 끝 판정 프롬프트(dispatch-board `progress.ts`·`asks.ts`·`routine-result.ts`): `python3 scripts/decide/extract_judges.py 14` 로 표본을 뽑고 `eval_judges.py <판정> 이름=medium` 으로 Opus(high) 정답과 견준다. 고친 것은 서버 폴더 사본에서 시험하고, 고칠 때 보지 않은 기간(`extract_judges.py 35 14 holdout`)으로 한 번 더 잰 뒤 레포에 반영한다. 사용법과 정답 만드는 법은 두 파일 머리 주석에 있다. 표본은 대화 원문이라 `state/` 밖에 두지 않는다.
   - 루틴: 같은 입력으로 effort 마다 두 번씩 돌려 결과를 지난 산출물과 견준다. effort 를 바꾼 차이가 같은 설정끼리의 차이보다 작으면 낮은 쪽을 쓴다. 새 모델이 묶거나 나누는 정도가 달라졌는지도 본다.
   - 서브에이전트: `scripts/agent-eval/collect.py <시작일>` 로 종류별 쓰임·비용을 보고, 모델·effort 는 `mk.py`(실제 커밋에 버그를 심은 복제본. 표본은 프로필의 `scripts/agent-eval/cases.json`) → `bench.py review 4` → `score.py 3` 으로 견준다. 지난 결과는 프로필이 더한 `model-guide/review-agents-*.md`.
   - 동시에 도는 `claude -p` 는 모두 합쳐 8개 안쪽으로 둔다(많이 띄우면 컴퓨터가 멈춘다).
-- 묻는 것(AskUserQuestion, 다른 것을 모두 끝낸 뒤 한 번에): 날짜와 함께 「사용자 결정」으로 적힌 것을 뒤집는 변경, 보안·민감정보·프로덕션·커밋 규칙을 약하게 하는 변경, 기본 모델 계열을 바꾸는 변경.
-- 끝나면 core 의 `adapters/claude/model-guide/VERSION` 에 `<opus ID> <sonnet ID> <haiku ID>` 한 줄을 적고, 위 순서(core 커밋, 프로필의 `core` 올리기, `apply`)로 설치한다. 설치된 `~/.claude/model-guide/VERSION` 이 지금 모델과 같아야 sync.sh 가 다시 띄우지 않는다.
-- 전역 CLAUDE.md 「커밋·푸시」 규칙대로 내 파일만 커밋하고 푸시한다.
+- 묻는 것(AskUserQuestion, 다른 것을 모두 끝낸 뒤 한 번에): 날짜와 함께 「사용자 결정」으로 적힌 것을 뒤집는 변경, 보안·민감정보·프로덕션·커밋 규칙을 약하게 하는 변경, 기본 모델 계열을 바꾸는 변경, 연 PR 의 머지와 설치.
+- 끝나면 core 의 `adapters/claude/model-guide/VERSION` 에 `<opus ID> <sonnet ID> <haiku ID>` 한 줄을 적고, 위 순서(core PR, 프로필의 `core` 올리기, 머지 승인, `apply`)로 설치한다. 설치된 `~/.claude/model-guide/VERSION` 이 지금 모델과 같아야 sync.sh 가 다시 띄우지 않는다.
+- 내 파일만 커밋해 PR 을 연다. 이 스킬을 부른 것이 그 요청이고, 머지는 물어본 뒤에 한다.
 
 ## 5. 보고
 

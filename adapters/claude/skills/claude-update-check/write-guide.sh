@@ -1,11 +1,10 @@
 #!/bin/bash
 # 공식 문서와 작업 환경만 보고 가이드를 쓴다. 전역 설정과 독립되게 --safe-mode(CLAUDE.md·스킬·훅·MCP·메모리 없음)로 돌린다.
-# 사용: write-guide.sh <collect.sh 가 낸 폴더> <저장할 가이드 경로>    10~20분 걸리므로 백그라운드로 부른다.
+# 사용: write-guide.sh <collect.sh 가 낸 폴더> <저장할 가이드 경로> <작업 환경 파일>    10~20분 걸리므로 백그라운드로 부른다.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-docs=$1 dest=$2
-env="$HOME/.claude/model-guide/work-environment.md"
-[ -f "$env" ] || { echo "$env 가 없습니다. 작업 환경(사실만)을 프로필의 providers/claude/model-guide/work-environment.md 에 적고 apply 합니다"; exit 1; }
+docs=$1 dest=$2 env=$3
+[ -f "$env" ] || { echo "$env 가 없습니다. 작업 환경(사실만)을 프로필의 providers/claude/model-guide/work-environment.md 에 적습니다"; exit 1; }
 cat "$env" "$HOME/.claude/state/model-facts.md" > "$docs/work-environment.md"
 cd "$docs"
 rm -f guide.md

@@ -49,7 +49,7 @@ async function graphql<T>(repo: string, fields: string[]): Promise<Record<string
   if (fields.length === 0) return {};
   const [owner, name] = repo.split("/");
   const query = `query { repository(owner: "${owner}", name: "${name}") { ${fields.join(" ")} } }`;
-  return (JSON.parse(await cli("gh", ["api", "graphql", "-f", `query=${query}`])) as { data: { repository: Record<string, T | null> } }).data.repository;
+  return (JSON.parse(await cli("gh", ["api", "graphql", "-f", `query=${query}`], { repo })) as { data: { repository: Record<string, T | null> } }).data.repository;
 }
 
 async function read(repo: string, base: string | null, head: string, expand: boolean): Promise<DeployChanges> {

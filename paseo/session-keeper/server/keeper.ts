@@ -65,7 +65,9 @@ function lastPingReason(now: number, pings: number): string | null {
   return null;
 }
 
+/** 맨 앞은 레포 소유자에 맞는 계정으로 부르는 gh 래퍼(agent-core 의 bin/gh)다. 없으면 뒤의 gh 를 그대로 쓴다. */
 const PATH = [
+  `${process.env.HOME}/.local/share/agent-core/bin`,
   "/opt/homebrew/bin",
   "/usr/local/bin",
   "/usr/bin",

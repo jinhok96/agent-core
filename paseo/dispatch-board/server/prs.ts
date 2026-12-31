@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { prUrlsOf, type PrInfo } from "../shared/contracts";
-import { cli } from "./exec";
+import { cli, groupByOwner } from "./exec";
 import { notifyChange } from "./file-changes";
 import { isForwarded } from "./pr-webhook";
 import { listAllAgents } from "./list-all";
@@ -79,9 +79,11 @@ function flush() {
   flushTimer = null;
   const batch = [...queued];
   queued.clear();
-  for (let i = 0; i < batch.length; i += BATCH) {
-    const chunk = batch.slice(i, i + BATCH);
-    void limited(() => fetchPrs(chunk.map(([url]) => url))).then((infos) => chunk.forEach(([, resolve], j) => resolve(infos[j])));
+  for (const group of groupByOwner(batch, ([url]) => ownerOf(url))) {
+    for (let i = 0; i < group.length; i += BATCH) {
+      const chunk = group.slice(i, i + BATCH);
+      void limited(() => fetchPrs(chunk.map(([url]) => url))).then((infos) => chunk.forEach(([, resolve], j) => resolve(infos[j])));
+    }
   }
 }
 
@@ -140,6 +142,26 @@ const REVIEW: Record<string, PrInfo["review"]> = {
 
 const PR_URL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/;
 
+const ownerOf = (url: string) => url.match(PR_URL)?.[1].toLowerCase() ?? "";
+const repoOf = (url: string) => {
+  const m = url.match(PR_URL);
+  return m ? `${m[1]}/${m[2]}` : null;
+};
+
+/** 소유자가 같은 PR 들을 GraphQL 한 번으로 읽는다(결과의 p<순서>). 읽을 수 없는 PR 이 하나 섞이면 gh 가 실패로 끝나도 나머지 결과는 stdout 에 온다. */
+async function queryPrs<T>(urls: string[], select: string, timeout: number) {
+  const fields = urls.flatMap((url, i) => {
+    const m = url.match(PR_URL);
+    return m ? [`p${i}: repository(owner: ${JSON.stringify(m[1])}, name: ${JSON.stringify(m[2])}) { pullRequest(number: ${m[3]}) { ${select} } }`] : [];
+  });
+  const repo = urls.map(repoOf).find(Boolean) ?? undefined;
+  const out = await cli("gh", ["api", "graphql", "-f", `query=query { ${fields.join(" ")} }`], { timeout, repo }).catch(
+    (error: { stdout?: string }) => error.stdout || Promise.reject(error),
+  );
+  const { data, errors } = JSON.parse(out) as { data?: Record<string, { pullRequest?: T | null } | null>; errors?: { message: string }[] };
+  return { prs: urls.map((_, i) => data?.[`p${i}`]?.pullRequest ?? null), errors };
+}
+
 /** `gh pr view --json …,statusCheckRollup` 과 같은 필드를 GraphQL 로 읽는다. */
 const PR_FIELDS =
   "number title url state isDraft mergeable reviewDecision baseRefName headRefName commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { ... on CheckRun { status conclusion } ... on StatusContext { state } } } } } } }";
@@ -157,25 +179,13 @@ interface GqlPr {
   commits: { nodes: { commit: { statusCheckRollup: { contexts: { nodes: Check[] } } | null } }[] };
 }
 
-/** 여러 PR 을 GraphQL 한 번으로 읽는다. 읽지 못한 PR 은 null(같은 순서). */
+/** 소유자가 같은 PR 들을 읽는다. 읽지 못한 PR 은 null(같은 순서). */
 async function fetchPrs(urls: string[]): Promise<(PrInfo | null)[]> {
-  const fields = urls.flatMap((url, i) => {
-    const m = url.match(PR_URL);
-    return m ? [`p${i}: repository(owner: ${JSON.stringify(m[1])}, name: ${JSON.stringify(m[2])}) { pullRequest(number: ${m[3]}) { ${PR_FIELDS} } }`] : [];
-  });
-  if (!fields.length) return urls.map(() => null);
+  if (!urls.some(repoOf)) return urls.map(() => null);
   try {
-    // 읽을 수 없는 PR 이 하나 섞이면 gh 가 실패로 끝나도 나머지 결과는 stdout 에 온다.
-    const out = await cli("gh", ["api", "graphql", "-f", `query=query { ${fields.join(" ")} }`], { timeout: 30_000 }).catch(
-      (error: { stdout?: string }) => error.stdout || Promise.reject(error),
-    );
-    const { data, errors } = JSON.parse(out) as {
-      data?: Record<string, { pullRequest?: GqlPr | null } | null>;
-      errors?: { message: string }[];
-    };
+    const { prs, errors } = await queryPrs<GqlPr>(urls, PR_FIELDS, 30_000);
     if (errors?.length) console.error("[dispatch-board] PR 묶음 조회 일부 실패", errors.map((e) => e.message).join(" / "));
-    return urls.map((_, i) => {
-      const pr = data?.[`p${i}`]?.pullRequest;
+    return prs.map((pr) => {
       if (!pr) return null;
       return {
         number: pr.number,
@@ -223,10 +233,6 @@ export async function onPaseoPr({ type, url }: { type: "track" | "untrack" | "ch
   return true;
 }
 
-const repoOf = (url: string) => {
-  const m = url.match(PR_URL);
-  return m ? `${m[1]}/${m[2]}` : null;
-};
 const openUrls = () => [...cache()].filter(([, e]) => e.info?.state === "OPEN").map(([url]) => url);
 
 /** 웹훅으로 받은 PR 이벤트. 보드가 보는 PR 이면 다시 읽고, 머지·닫힘처럼 상태(state)가 바뀌었는지 돌려준다. */
@@ -243,43 +249,50 @@ export async function refetchRepo(repo: string) {
   return results.some(Boolean);
 }
 
+const POLL_FIELDS = "state isDraft reviewDecision mergeable commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }";
+
+/** 점검이 실패한 소유자를 다시 볼 시각. 인증 만료·오프라인·한도 초과가 이어지면 간격을 두 배씩 늘린다(최대 5분). 한 계정의 실패가 다른 계정의 점검을 늦추지 않게 따로 센다. */
+const paused = new Map<string, { wait: number; until: number }>();
+const FIRST_WAIT_MS = 10_000;
+const MAX_WAIT_MS = 5 * 60_000;
+
 /** 다시 읽은 PR 수(changed)와 이벤트로 받지 못해 계속 점검해야 하는 열린 PR 수(pending). */
 export async function pollOpenPrs(): Promise<{ changed: number; pending: number }> {
   // 웹훅으로 받는 레포는 빼고, 전달기가 없거나 끊긴 레포만 점검한다.
   const open = openUrls().filter((url) => !tracked.has(url) && !isForwarded(repoOf(url) ?? ""));
   for (const url of lastSeen.keys()) if (!open.includes(url)) lastSeen.delete(url);
-  const fields = open.flatMap((url, i) => {
-    const m = url.match(PR_URL);
-    if (!m) return [];
-    return [
-      `p${i}: repository(owner: ${JSON.stringify(m[1])}, name: ${JSON.stringify(m[2])}) { pullRequest(number: ${m[3]}) { state isDraft reviewDecision mergeable commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } }`,
-    ];
-  });
-  // 점검이 실패하면 다음 점검이 다시 센다.
   const movedNow = moved;
-  if (!fields.length) {
+  if (!open.length) {
     moved -= movedNow;
     return { changed: movedNow, pending: 0 };
   }
-  // 읽을 수 없는 PR 이 하나 섞이면 gh 가 실패로 끝나도 나머지 결과는 stdout 에 온다.
-  const out = await cli("gh", ["api", "graphql", "-f", `query=query { ${fields.join(" ")} }`], { timeout: 20_000 }).catch(
-    (error: { stdout?: string }) => error.stdout || Promise.reject(error),
-  );
-  const data = (JSON.parse(out) as { data?: Record<string, { pullRequest?: unknown } | null> }).data ?? {};
+  const groups = groupByOwner(open, ownerOf).filter(([url]) => (paused.get(ownerOf(url))?.until ?? 0) <= Date.now());
+  const results = await Promise.allSettled(groups.map((urls) => queryPrs(urls, POLL_FIELDS, 20_000)));
   const now = Date.now();
-  const changed = open.filter((url, i) => {
-    const pr = data[`p${i}`]?.pullRequest;
-    if (!pr) return false;
-    const seen = JSON.stringify(pr);
-    const before = lastSeen.get(url);
-    lastSeen.set(url, seen);
-    // 처음 보는 요약은 비교할 것이 없다. 디스크에서 읽은 오래된 상태면 다시 읽는다.
-    if (before === undefined) return !fresh(cache().get(url)!, now);
-    return before !== seen;
+  const changed = groups.flatMap((urls, g) => {
+    const result = results[g];
+    const owner = ownerOf(urls[0]);
+    if (result.status === "rejected") {
+      const wait = Math.min((paused.get(owner)?.wait ?? FIRST_WAIT_MS / 2) * 2, MAX_WAIT_MS);
+      paused.set(owner, { wait, until: now + wait });
+      console.error(`[dispatch-board] PR 상태 점검 실패(${owner})`, result.reason instanceof Error ? result.reason.message : result.reason);
+      return [];
+    }
+    paused.delete(owner);
+    return urls.filter((url, i) => {
+      const pr = result.value.prs[i];
+      if (!pr) return false;
+      const seen = JSON.stringify(pr);
+      const before = lastSeen.get(url);
+      lastSeen.set(url, seen);
+      // 처음 보는 요약은 비교할 것이 없다. 디스크에서 읽은 오래된 상태면 다시 읽는다.
+      if (before === undefined) return !fresh(cache().get(url)!, now);
+      return before !== seen;
+    });
   });
   await Promise.all(changed.map(fetchOnce));
   moved -= movedNow;
-  return { changed: changed.length + movedNow, pending: fields.length };
+  return { changed: changed.length + movedNow, pending: open.length };
 }
 
 /** 머지·닫힌 PR 은 다시 바뀌지 않으므로 캐시를 오래 둔다. */

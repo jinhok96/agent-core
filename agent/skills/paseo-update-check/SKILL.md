@@ -99,9 +99,8 @@ cat "$out/SUMMARY.txt"
 ## 5. 반영 (업데이트 후, 승인한 항목만)
 
 1. 앱이 대상 버전인지 확인한다: `paseo --version`. 아직이면 업데이트를 먼저 하라고 하고 멈춘다.
-2. 플러그인 레포 루트 `package.json` 의 `@getpaseo/plugin` 과 `check:paseo` 의 `@getpaseo/server` 를 대상 버전으로 올리고 `npm install --ignore-scripts`, `npm run check:paseo` 를 돌린다.
+2. 플러그인 레포와 프로필은 원본 체크아웃이 아니라 `origin` 의 기본 브랜치에서 딴 워크트리에서 고친다. 플러그인 레포 루트 `package.json` 의 `@getpaseo/plugin` 과 `check:paseo` 의 `@getpaseo/server` 를 대상 버전으로 올리고 `npm install --ignore-scripts`, `npm run check:paseo` 를 돌린다.
 3. 승인한 항목을 고친다. 복사본 갱신은 `cp` 로 원본을 다시 복사한 뒤 `server/usage.ts` 에 키체인 캐시 패치(3절)를 다시 넣고 `index.server.ts` 를 손본다(우리가 만든 `server/usage-alerts.ts`·`server/daemon-link.ts` 는 그대로 둔다).
-4. `agent-core apply` 로 설치하고 `~/.claude/scripts/plugin-reload.sh <id…>` 후 `paseo plugin ls` 에서 STATUS 가 running 이고 ERROR 가 비었는지, `paseo plugin logs <id>` 에 에러가 없는지 본다.
+4. `npm run check:paseo -- <프로필 워크트리>` 를 통과하면 플러그인 레포를 커밋·푸시해 PR 을 열고, 프로필 워크트리에서 `agent-core pin --profile <프로필 워크트리> <그 커밋>` 으로 core 버전을 올려 프로필 PR 을 연다. 머지할지 묻고, 승인받아 머지하면 두 원본 체크아웃에서 `git pull --ff-only` 한 뒤 `agent-core apply` 로 설치하고 `~/.claude/scripts/plugin-reload.sh <id…>` 후 `paseo plugin ls` 에서 STATUS 가 running 이고 ERROR 가 비었는지, `paseo plugin logs <id>` 에 에러가 없는지 본다.
 5. 화면이 바뀌는 수정은 `screencapture` 로 직접 확인한다.
-6. 반영을 하나도 안 했어도 검토를 마쳤으면 2번의 버전은 올려 둔다. 다음 체크가 이 버전부터 본다.
-7. 플러그인 레포에서 전역 지침의 커밋 규칙대로 커밋하고 푸시한다.
+6. 반영을 하나도 안 했어도 검토를 마쳤으면 2번의 버전은 올려 PR 로 넣는다. 다음 체크가 이 버전부터 본다.
