@@ -1,17 +1,27 @@
-import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { promisify } from "node:util";
+import { basename, delimiter, join, normalize } from "node:path";
+import { PATH, run, WINDOWS } from "./core/system";
 
-const run = promisify(execFile);
 const SCREEN = ["tsx", "jsx", "css", "scss", "sass", "less", "html", "vue", "svelte", "astro", "mdx"].map((ext) => `*.${ext}`);
-const read = (cmd: string, args: string[]) => run(cmd, args, { maxBuffer: 32 << 20 }).then((r) => r.stdout, () => "");
+const read = (cmd: string, args: string[]) => run(cmd, args, { maxBuffer: 32 << 20, env: WINDOWS ? {} : { PATH: [PATH, "/usr/sbin"].join(delimiter) } }).catch(() => "");
+type Listening = { cwd: string | null; ports: { port: number }[] };
 
 /** 그 포트의 개발 서버가 뜬 레포. 워크스페이스가 원본 체크아웃이어도 서버는 세션이 딴 워크트리에서 뜰 수 있다. */
 async function servedFrom(port: string): Promise<string | null> {
+  const cwd = WINDOWS ? await windowsCwd(Number(port)) : await lsofCwd(port);
+  const root = cwd && (await read("git", ["-C", cwd, "rev-parse", "--show-toplevel"])).trim();
+  // Windows 의 git 은 / 로 적어 준다.
+  return root ? normalize(root) : null;
+}
+
+async function lsofCwd(port: string) {
   const pid = /^p(\d+)/m.exec(await read("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"]))?.[1];
-  const cwd = pid && /^n(.+)/m.exec(await read("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"]))?.[1];
-  return (cwd && (await read("git", ["-C", cwd, "rev-parse", "--show-toplevel"])).trim()) || null;
+  return pid && /^n(.+)/m.exec(await read("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"]))?.[1];
+}
+
+async function windowsCwd(port: number) {
+  const list = JSON.parse((await read("win-procs", ["--listening"])) || "[]") as Listening[];
+  return list.find((p) => p.cwd && p.ports.some((open) => open.port === port))?.cwd;
 }
 
 /** since 뒤에 그 주소를 그리는 화면 코드가 바뀌었는지. 셸로 고친 것과 이미 커밋한 것도 알 수 있게 파일 시각으로 본다. */
