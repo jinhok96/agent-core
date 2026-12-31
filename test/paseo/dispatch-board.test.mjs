@@ -4,7 +4,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
@@ -27,7 +27,8 @@ syncBuiltinESMExports();
 
 if (WINDOWS) {
   mkdirSync(join(SHARE, "bin"), { recursive: true });
-  execFileSync("rustc", ["--edition", "2024", "-C", "debuginfo=0", "-o", join(SHARE, "bin/win-procs.exe"), join(REPO, "bin/win-procs.rs")]);
+  // rustup 의 설정은 임시 홈이 아니라 쓰는 사람의 홈에 있다.
+  execFileSync("rustc", ["--edition", "2024", "-C", "debuginfo=0", "-o", join(SHARE, "bin/win-procs.exe"), join(REPO, "bin/win-procs.rs")], { env: { ...process.env, USERPROFILE: userInfo().homedir } });
 }
 const server = (name) => load(`dispatch-board/server/${name}.ts`);
 const { openPaths, fullPath, samePath } = await server("paths");
