@@ -1,4 +1,3 @@
-import { PATH_JS } from "./page-path";
 import { FEEL_JS, GAP_JS, PAGE_JS } from "./scan-more";
 
 /**

@@ -143,7 +143,7 @@ createServer((request, response) => response.end(readFileSync("apps/web/page.txt
 });
 
 test("wait-ready 는 포트가 열리고 비는 것을 기다린다", async () => {
-  const server = createServer((request, response) => response.end("ok"));
+  const server = createServer((_request, response) => response.end("ok"));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address();
   // 이 프로세스의 서버가 답할 수 있게 기다리지 않고 띄운다.

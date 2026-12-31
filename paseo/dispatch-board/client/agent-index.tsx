@@ -85,6 +85,7 @@ function useGroup(store: AgentIndexStore, key: string) {
   return useSyncExternalStore(store.subscribe, () => store.get(key));
 }
 
+// biome-ignore-start lint/correctness/useHookAtTopLevel: 색인 유무는 마운트된 동안 바뀌지 않아 훅 순서가 늘 같다.
 /** id 로 세션 ref 를 찾는다. 색인 밖이면 직접 훑는다. */
 export function useAgentRefById(agentId: string | null | undefined): AgentRef | null {
   const store = useAgentIndex();
@@ -131,3 +132,4 @@ export function useChildRefs(
     orderBy: ["createdAt", "asc"],
   });
 }
+// biome-ignore-end lint/correctness/useHookAtTopLevel: 위와 같다.

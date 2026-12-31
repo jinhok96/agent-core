@@ -59,7 +59,7 @@
   }
   for (const target of [window, document]) {
     const { addEventListener: add, removeEventListener: remove } = target;
-    const key = (type, fn, o) => `${type}|${typeof o === "object" ? !!o?.capture : !!o}`;
+    const key = (type, _fn, o) => `${type}|${typeof o === "object" ? !!o?.capture : !!o}`;
     const seen = new WeakMap();
     target.addEventListener = function (type, fn, o) {
       const by = perf.track && fn ? owner() : null;

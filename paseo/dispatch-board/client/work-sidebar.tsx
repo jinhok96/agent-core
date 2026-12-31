@@ -13,7 +13,7 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import { ProjectIcon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import {
@@ -298,6 +298,8 @@ function RowFrame({
   const menuAt = onMenu && ((p: { x: number; y: number }) => onMenu({ ...p, width: 0, height: 0, pointer: true }));
   return (
     <View
+      // 봇(bot 플러그인)이 이 세션의 줄 옆으로 날아올 때 찾는 이름.
+      testID={pressDown ? `session-row-${pressDown}` : undefined}
       style={{ borderRadius: RADIUS.lg, backgroundColor: tint || selected || lit ? background : "transparent", overflow: "hidden" }}
     >
       {/* 줄 전체가 누르기 영역이고 버튼들만 따로 동작한다(버튼을 Pressable 안에 중첩하지 않는다). */}

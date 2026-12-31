@@ -3,7 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import type { z } from "zod";
 import { quickHash } from "../shared/hash";
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { deleteNote, getLayout, moveNote, placeNote, readNote, renameNote, saveLayout, writeNote, type LayoutState, type Pane } from "../shared/contracts";
+import { deleteNote, getLayout, moveNote, placeNote, readNote, renameNote, saveLayout, writeNote, type LayoutState } from "../shared/contracts";
 import { errorText } from "./ui";
 
 /*
@@ -306,10 +306,6 @@ export class NotesStore {
     if (this.layoutTimer) clearTimeout(this.layoutTimer);
     this.layoutTimer = null;
     if (this.layout && this.persistEnabled && this.layoutRead) void this.api.saveLayout({ layout: this.layout }).catch(() => {});
-  }
-
-  private updatePane(id: string, fn: (pane: Pane) => Pane) {
-    this.update((l) => ({ ...l, panes: l.panes.map((p) => (p.id === id ? fn(p) : p)) }));
   }
 
   /** 페이지를 칸에 연다(이미 열려 있으면 그 탭으로 간다). 기본은 지금 칸. */

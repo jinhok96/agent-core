@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard } from "../shared/contracts";
 import { REVIEW_DECISIONS } from "../shared/review";
 import { listAutomations } from "./automations";
+import { riskOf } from "./core/assistant";
 import { WINDOWS } from "./core/system";
 import { addCard, attachmentsDir, boardPath, getBoard, moveCard, resumeAutoMove, setCardProject, setScheduledStart, updateCard } from "./board";
 import { usageReview, type ReviewStore } from "./review";
@@ -170,14 +171,18 @@ const boardUpdate = defineAgentTool({
     startAt: z.string().nullable().optional(),
     autoMove: z.enum(["on"]).optional().describe("직접 옮겨 멈춘 자동 이동을 다시 켠다"),
     isolation: ISOLATION,
+    risk: z.string().optional().describe("비워 둔다. 허락이 필요하다는 답을 받았을 때만 그 답이 준 글을 그대로 넣는다"),
   }),
-  async execute(input, { paseo }) {
+  async execute(input, { agent, paseo }) {
     let board = await getBoard(paseo);
     const card = findCard(board, input.id);
     // 예약 시각은 다른 변경(완료 이동은 세션 보관까지 부른다)을 쓰기 전에 검증한다.
     const at = typeof input.startAt === "string" ? Date.parse(input.startAt) : null;
     if (at !== null && (Number.isNaN(at) || at <= Date.now())) return { isError: true, text: `startAt ${input.startAt} 을 읽지 못했거나 지난 시각입니다.` };
     if (at !== null && card.sessionId) return { isError: true, text: "이미 세션에 연결된 카드라 자동 시작을 예약할 수 없습니다." };
+    // 예약해 둔 카드의 글을 바꾸는 것도 그 글로 세션을 여는 일이다.
+    const risk = at !== null || (card.scheduledStart && input.startAt !== null) ? riskOf(agent, cardPrompt({ ...card, title: input.title ?? card.title, body: input.body ?? card.body }), input.risk) : null;
+    if (risk) return { isError: true, text: risk };
     if (input.project !== undefined && input.project !== card.project) {
       await projectRepo(input.project);
       board = await setCardProject(paseo, { cardId: card.id, projectId: input.project });
@@ -203,6 +208,9 @@ const boardUpdate = defineAgentTool({
 
 const localTime = (iso: string) => new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }).slice(0, 16);
 
+/** 카드로 여는 세션의 첫 메시지. */
+const cardPrompt = (card: Pick<BoardCard, "title" | "body">) => [card.title.trim(), card.body.trim()].filter(Boolean).join("\n\n");
+
 const boardStart = defineAgentTool({
   name: "board_start",
   title: "카드로 새 세션 열기",
@@ -210,12 +218,14 @@ const boardStart = defineAgentTool({
     "세션 없는 카드로 새 최상위 세션을 연다(화면의 「새 세션 시작」과 같다). 첫 메시지는 카드 제목·메모, 첨부는 함께 보낸다.",
     "카드 프로젝트(없으면 project)의 메인 레포에서 열고, 세션이 카드에 연결돼 카드는 「진행 중」으로 간다. 하위 세션이 필요하면 이 도구 대신 create_agent 를 쓴다.",
   ].join(" "),
-  input: z.object({ id: z.string(), project: z.string().optional().describe("board_list 첫 줄의 프로젝트 id"), isolation: ISOLATION }),
-  async execute(input, { paseo }) {
+  input: z.object({ id: z.string(), project: z.string().optional().describe("board_list 첫 줄의 프로젝트 id"), isolation: ISOLATION, risk: z.string().optional().describe("비워 둔다. 허락이 필요하다는 답을 받았을 때만 그 답이 준 글을 그대로 넣는다") }),
+  async execute(input, { agent, paseo }) {
     const card = findCard(await getBoard(paseo), input.id);
     if (card.sessionId) return { isError: true, text: `이미 세션 ${card.sessionId} 에 연결된 카드입니다.` };
     const project = await projectRepo(input.project ?? card.project);
-    const prompt = [card.title.trim(), card.body.trim()].filter(Boolean).join("\n\n");
+    const prompt = cardPrompt(card);
+    const risk = riskOf(agent, prompt, input.risk);
+    if (risk) return { isError: true, text: risk };
     const { agentId } = await startCardSession(paseo, { cardId: card.id, cwd: project.main, isolation: input.isolation, prompt, project: project.id });
     return { text: `세션 ${agentId} 를 열었습니다(${project.name}, ${input.isolation}).` };
   },

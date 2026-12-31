@@ -609,7 +609,7 @@ export function autoResumeAt(status: string, metadata: Readonly<Record<string, u
 export function autoResumeWhen(status: string, metadata: Readonly<Record<string, unknown>> | null | undefined): string | null {
   const at = autoResumeAt(status, metadata);
   if (at === null) return null;
-  return (metadata?.[AUTO_RESUME_KEY] as { offline?: unknown }).offline ? "연결되면" : formatResumeAt(at);
+  return (metadata?.[AUTO_RESUME_KEY] as { offline?: unknown } | undefined)?.offline ? "연결되면" : formatResumeAt(at);
 }
 
 /** 상태·알약에 쓰는 말: 「13:00에 이어 감」·「연결되면 이어 감」. */

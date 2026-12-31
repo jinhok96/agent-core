@@ -1,5 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { mkdirSync, watch } from "node:fs";
+import { wantsTools } from "./server/core/assistant";
 import type { PaseoApi } from "./server/paseo-api";
 import { addCard, addSessionCard, setCardsDoneListener, attachFile, detachFile, moveCard, slimBoard, viewBoard, PARENT_METADATA_KEY, readAttachment, removeCard, setCardProject, setScheduledStart, updateCard } from "./server/board";
 import { listRepoCandidates, loadProjects, resolveProject, saveProjects, withProjectPrompt } from "./server/projects";
@@ -419,7 +420,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(listActivity, async () => ({ items: getActivity(), subagents: getSubagents() }));
   server.handle(listUserProjects, async (_input, { paseo }) => ({ projects: await loadProjects(), repos: await listRepoCandidates(paseo) }));
   server.handle(openRepoProject, async (input, { paseo }) => ({ workspaceId: (await paseo.workspaces.open(input.path)).id }));
-  server.handle(saveUserProjects, async (input, { paseo }) => {
+  server.handle(saveUserProjects, async (input) => {
     attach();
     const saved = await saveProjects(input.projects);
     syncCards(); // 세션 카드의 자동 프로젝트를 새 정의로 다시 맞춘다.
@@ -439,7 +440,7 @@ export default function contribute(server: PluginServerContext) {
       })) ?? request;
     // 루틴·백그라운드 세션은 데이터 파일을 직접 다루는 자기 절차가 있으므로 화면 도구를 넣지 않는다.
     const withTools =
-      request.background || request.purpose !== "interactive"
+      !wantsTools(request)
         ? next
         : { ...next, tools: [...next.tools, ...tools], appendSystemPrompt: [...(next.appendSystemPrompt ?? []), await prompt] };
     const sandbox = await worktreeSandbox(withTools).catch(() => null);
