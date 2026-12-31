@@ -1,7 +1,7 @@
 import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/server";
 import { join } from "node:path";
 import { z } from "zod";
-import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard } from "../shared/contracts";
+import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard, type UserProject } from "../shared/contracts";
 import { REVIEW_DECISIONS } from "../shared/review";
 import { listAutomations } from "./automations";
 import { riskOf } from "./core/assistant";
@@ -9,7 +9,7 @@ import { WINDOWS } from "./core/system";
 import { addCard, attachmentsDir, boardPath, getBoard, moveCard, resumeAutoMove, setCardProject, setScheduledStart, updateCard } from "./board";
 import { usageReview, type ReviewStore } from "./review";
 import { usageLogFile } from "./paths";
-import { loadProjects } from "./projects";
+import { listRepoCandidates, loadProjects, putProject, removeProject } from "./projects";
 import { listSchedules, readTranscript } from "./schedules";
 import { setScheduledResume } from "./scheduled-resume";
 import { setKeepGoing } from "./keep-going";
@@ -32,6 +32,7 @@ export const agentPrompt = (added: readonly string[], guide: string | null) =>
     // MCP 도구는 deferred 라 에이전트에게 이름만 보인다. 언제 쓰는지를 상황 단위로 적어야 제때 불러 쓴다.
     '이 세션에는 Paseo 플러그인 도구(mcp__paseo__*)가 있다. 목록에 이름만 보이면 ToolSearch "select:mcp__paseo__<이름>" 으로 불러 쓴다. 아래 상황이 오면 셸·파일 대신 이 도구를 쓴다.',
     "- 할 일·카드·작업 보드 이야기: board_list(보기)·board_add·board_update·board_start",
+    "- 작업 보드의 프로젝트(메인 레포와 서브 레포 묶음) 만들기·고치기, 「이 레포를 프로젝트로 만들어 줘」: projects_list·projects_save·projects_delete",
     "- 사용자가 「남은 거 있어?」「다 했어?」「아까 말한 건?」처럼 앞에서 부탁한 일을 물을 때: asks_list(여러 세션이면 scope left)로 목록을 보고 실제 상태를 확인해 답한다.",
     ...added,
     "- Paseo 사용 리뷰 항목: usage_review_list·usage_review_decide·usage_review_comment",
@@ -43,8 +44,8 @@ export const agentPrompt = (added: readonly string[], guide: string | null) =>
     "- 세션 보관: session_archive(paseo archive 는 플러그인이 되살린다).",
     "- 나중에(정한 시각·내일) 이어 하기: 상위 세션만 session_schedule_resume(cron·예약 작업을 따로 만들지 않는다).",
     "- 사용자가 「3시까지 계속해」「나 잘 거니까 계속 진행해」처럼 자리를 비운 동안 쉬지 말고 일하라고 할 때: 상위 세션만 session_keep_going.",
-    `이 화면의 데이터 파일(${boardPath()}, 리뷰 ledger, comments.jsonl)은 직접 고치지 않고 도구로만 쓴다.`,
-    "카드를 만들거나 옮기고, 세션을 열거나 보관·예약하고, 결정·코멘트를 남기는 것은 사용자가 요청했을 때만 한다.",
+    `이 화면의 데이터 파일(${boardPath()}, board-projects.json, 리뷰 ledger, comments.jsonl)은 직접 고치지 않고 도구로만 쓴다.`,
+    "카드·프로젝트를 만들거나 고치고 옮기고, 세션을 열거나 보관·예약하고, 결정·코멘트를 남기는 것은 사용자가 요청했을 때만 한다.",
     ...(guide ? [`분배 계획·프로젝트·메모장·시크릿 등 그 밖의 Paseo 화면과 기능은 ${guide} 를 읽고 다룬다.`] : []),
     // 진행 상태 한 줄(PROGRESS_KEY)과 한국어 제목은 플러그인이 턴 끝에 쓴다(server/progress.ts). 세션이 부르면 턴마다 모델 단계가 하나 는다.
     `진행 상태 한 줄(metadata.${PROGRESS_KEY})과 워크스페이스 한국어 제목은 플러그인이 턴 끝에 마지막 답변으로 쓰므로 update_workspace 로 따로 적지 않는다.`,
@@ -138,6 +139,51 @@ const boardAdd = defineAgentTool({
     if (!card) return { isError: true, text: "카드를 추가했지만 찾지 못했습니다. board_list 로 확인하세요." };
     if (input.project) board = await setCardProject(paseo, { cardId: card.id, projectId: input.project });
     return { text: `추가했습니다.\n${cardLine(findCard(board, card.id))}` };
+  },
+});
+
+const projectLine = (p: UserProject) => `- ${p.name} (id: ${p.id}, 메인: ${p.main}${p.subs.length ? `, 서브: ${p.subs.join(", ")}` : ""})`;
+
+const projectsList = defineAgentTool({
+  name: "projects_list",
+  title: "프로젝트 목록",
+  description:
+    "작업 보드의 프로젝트(메인 레포 하나와 서브 레포 여럿)를 화면 순서로 돌려준다. 아직 어느 프로젝트에도 들지 않은 레포도 함께 알려 준다. Paseo 가 폴더마다 두는 프로젝트(paseo project)와 다르다.",
+  input: z.object({}),
+  async execute(_input, { paseo }) {
+    const projects = await loadProjects();
+    const used = new Set(projects.flatMap((p) => [p.main, ...p.subs]));
+    const free = (await listRepoCandidates(paseo)).filter((path) => !used.has(path));
+    return { text: [projects.map(projectLine).join("\n") || "프로젝트가 없습니다.", `프로젝트에 없는 레포: ${free.join(", ") || "없음"}`].join("\n") };
+  },
+});
+
+const projectsSave = defineAgentTool({
+  name: "projects_save",
+  title: "프로젝트 만들기·고치기",
+  description: [
+    "작업 보드의 프로젝트를 만들거나(id 없이 name·main) 고친다(id 와 바꿀 값만). 사용자가 요청했을 때만 쓴다.",
+    "저장하면 그 레포의 세션 카드가 이 프로젝트로 묶이고, 다음에 여는 세션부터 레포 목록이 지침에 붙는다.",
+  ].join(" "),
+  input: z.object({
+    id: z.string().optional().describe("고칠 프로젝트 id(projects_list). 비우면 새로 만든다"),
+    name: z.string().optional().describe("화면에 보일 이름"),
+    main: z.string().optional().describe("메인 레포의 절대 경로(주로 작업하고 커밋하는 레포)"),
+    subs: z.array(z.string()).optional().describe("서브 레포의 절대 경로 전부. 준 목록으로 바꾼다"),
+    index: z.number().int().min(0).optional().describe("화면에서의 자리(0 이 맨 위). 비우면 새 프로젝트는 맨 아래, 있던 것은 그대로"),
+  }),
+  async execute(input) {
+    return { text: `저장했습니다.\n${projectLine(await putProject(input))}` };
+  },
+});
+
+const projectsDelete = defineAgentTool({
+  name: "projects_delete",
+  title: "프로젝트 삭제",
+  description: "작업 보드의 프로젝트 정의를 지운다. 레포와 세션은 그대로고 그 세션 카드는 다른 프로젝트나 「미분류」로 간다. 사용자가 지우라고 했을 때만 쓴다.",
+  input: z.object({ id: z.string().describe("projects_list 의 id") }),
+  async execute(input) {
+    return { text: `지웠습니다.\n${projectLine(await removeProject(input.id))}` };
   },
 });
 
@@ -481,6 +527,9 @@ export const agentTools = (added: readonly AgentToolDefinition[]): AgentToolDefi
   boardAdd,
   boardUpdate,
   boardStart,
+  projectsList,
+  projectsSave,
+  projectsDelete,
   sessionArchive,
   sessionScheduleResume,
   sessionKeepGoing,
