@@ -5,6 +5,7 @@ on:
   pull_request:
 permissions:
   contents: read
+# 서로 기대지 않는 확인을 나란히 돌린다. npm 캐시는 받는 것이 가장 많은 paseo 만 쓴다(나머지는 푸는 시간이 받는 시간보다 길다).
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -13,12 +14,43 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - run: npm run lint
       - run: npm test
-      - run: npm run test:hooks
       - run: npm run test:scripts
       - run: npm ci --ignore-scripts
       - run: npm run check:code
+  hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: rust
+        run: echo "version=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # 의존성만 다시 쓰인다. 이 레포의 코드는 체크아웃 시각이 캐시보다 늦어 늘 새로 빌드된다.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+      - run: npm run test:hooks
+  paseo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm run check:paseo
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"
