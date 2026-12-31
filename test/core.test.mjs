@@ -20,6 +20,10 @@ function sandbox(t) {
   const target = join(dir, ".claude");
   // 이 기기의 설정이 섞이지 않게 임시 홈의 것만 읽는다.
   const { AGENT_CORE_CONFIG, ...env } = process.env;
+  // 플러그인의 build 가 부르는 npm ci 는 여기서 볼 것이 아니다(check:paseo 가 본다).
+  mkdirSync(join(dir, "bin"));
+  writeFileSync(join(dir, "bin/npm"), "#!/bin/sh\n", { mode: 0o755 });
+  env.PATH = `${join(dir, "bin")}:${env.PATH}`;
   const run = (command) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
   return { dir, profile, target, run };
 }

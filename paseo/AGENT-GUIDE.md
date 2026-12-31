@@ -1,15 +1,17 @@
 # Paseo 화면·기능 안내 (에이전트용)
 
 Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이전트가 다룰 때 보는 문서입니다. 플러그인을 만들고 고치는 방법은 `README.md` 에 있습니다.
-프로필에만 있는 화면과 프로필이 정한 값은 프로필 레포의 `paseo/AGENT-GUIDE.md` 에 있습니다.
+프로필에만 있는 화면과 프로필이 정한 값은 프로필의 `paseo/AGENT-GUIDE.md` 에 적고, 설치하면 이 문서 뒤에 붙습니다.
 사람용 기능 설명은 플러그인마다 `OVERVIEW.md` 에 있습니다(`claude-usage-labels` 는 없음).
+
+`dispatch-board/<이름>`·`usage-log/<이름>` 으로 적은 데이터는 `~/.paseo/plugin-data/<플러그인>/<이름>` 에 있습니다. 설치된 `dispatch-board/server/core/config.ts` 의 `DATA` 에 같은 이름이 있으면 그 자리에 있습니다.
 
 공통 규칙:
 
 - 도구가 있는 화면은 도구로만 다룹니다. 데이터 파일을 직접 고치면 화면·루틴과 쓰기가 겹치고, 화면이 지키는 규칙(덧붙이기만 하기, 「진행」이면 카드 만들기 등)을 빠뜨립니다.
 - 카드 추가·이동, 세션 열기·보관·예약, 결정 변경, 코멘트, 메모 쓰기처럼 남는 변경은 사용자가 요청했을 때만 합니다.
 - 화면은 바로(작업 보드는 파일 변경 푸시) 또는 몇 초~30초마다 다시 읽으므로 도구로 바꾼 내용은 따로 새로고침하지 않아도 보입니다.
-- 셸 스크립트에서 사용자에게 알릴 일은 `~/.claude/notify-inbox/` 에 JSON(`title`·`body`, 누르면 갈 `workspaceId`·`agentId`)을 넣어 Paseo 알림으로 보냅니다. `osascript` 알림은 휴대폰에 가지 않습니다.
+- 셸 스크립트에서 사용자에게 알릴 일은 `dispatch-board/notify-inbox/` 에 JSON(`title`·`body`, 누르면 갈 `workspaceId`·`agentId`)을 넣어 Paseo 알림으로 보냅니다. `osascript` 알림은 휴대폰에 가지 않습니다.
 
 ## 도구로 다루는 화면
 
@@ -17,8 +19,8 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 쓰임과 규칙이 도구 설명과 세션 시스템 프롬프트에 있습니다. 여기에는 그 둘에 없는 것만 적습니다.
 
 - 작업 보드: 새 최상위 세션은 서버가 「진행 중」 카드로 만들고 PR 이 열리면 「검토」, 머지되고 세션(하위 포함)이 모두 멈추고 작업 예약이 없고, 돌고 있는 세션을 구독해 기다리지도 않고, 턴 끝 판정(작은 모델)이 「바깥 일을 기다렸다가 이어 함」이 아니고, 사용자가 도는 중에 멈춘 세션이 아니면 「완료」로 옮깁니다. PR 없이 기본 브랜치에 푸시한 세션은 옮기지 않고 「완료할까요?」 단추만 띄웁니다. 기다리는 일이 있으면 답변에 그렇게 적어 둡니다. 세션 카드를 직접 만들거나 옮기지 않습니다. 직접 옮긴 카드는 자동 이동이 멈추고, 「완료」로 옮기면 연결된 세션이 보관되므로 사용자가 끝냈다고 할 때만 옮깁니다. 하위 세션이 필요하면 `create_agent` 를 씁니다.
-- 작업 보드 칸 이동 이력: 서버가 카드 칸이 바뀔 때마다 `~/.claude/board-moves.jsonl` 에 한 줄(`at`·`cardId`·`from`·`to`·`by`)을 덧붙입니다. 화면은 없고, 칸별 체류 시간·처리량을 물으면 이 파일과 board.json 으로 집계합니다. 이력 파일은 고치지 않습니다. `estimated` 줄은 이력을 남기기 전 카드를 `createdAt`·`updatedAt` 으로 소급한 추정입니다.
-- 사용 리뷰: 데이터는 `~/.paseo-usage/review/`(git 아님), 루틴 절차는 `~/.claude/scheduled-tasks/paseo-usage-review/SKILL.md` 입니다.
+- 작업 보드 칸 이동 이력: 서버가 카드 칸이 바뀔 때마다 `dispatch-board/board-moves.jsonl` 에 한 줄(`at`·`cardId`·`from`·`to`·`by`)을 덧붙입니다. 화면은 없고, 칸별 체류 시간·처리량을 물으면 이 파일과 `dispatch-board/board.json` 으로 집계합니다. 이력 파일은 고치지 않습니다. `estimated` 줄은 이력을 남기기 전 카드를 `createdAt`·`updatedAt` 으로 소급한 추정입니다.
+- 사용 리뷰: 데이터는 `usage-log/review/`(git 아님), 루틴 절차는 `~/.claude/scheduled-tasks/paseo-usage-review/SKILL.md` 입니다.
 - 루틴: 예약 작업 실행·멈춤·재개·수정·삭제는 `mcp__paseo__run_schedule_once`·`pause_schedule`·`resume_schedule`·`update_schedule`·`delete_schedule`(파일 `~/.paseo/schedules/*.json`)로 합니다. 루틴 세션은 보드 카드가 되지 않고 14일 뒤 보관됩니다. 사용자가 직접 메시지를 보낸 루틴 세션은 라벨 `routine-adopted` 가 붙어 일반 작업 세션(카드 있음, 자동 보관 없음)이 됩니다. 프롬프트·스크립트는 `~/.claude/scheduled-tasks/<루틴>/` 에 있습니다.
 - 자동 작업: launchd 작업을 켜고 끄는 것은 사용자에게 확인받고 `launchctl` 로 합니다.
 
@@ -42,12 +44,12 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 
 ### 분배 계획 (dispatch-board)
 
-`~/.claude/dispatch/<계획 이름>.md` 계획 파일입니다. 따로 화면은 없고, 사이드바 워크스페이스 줄에 그 세션의 계획 PR 상태 배지가 붙습니다.
+`dispatch-board/plans/<계획 이름>.md` 계획 파일입니다. 따로 화면은 없고, 사이드바 워크스페이스 줄에 그 세션의 계획 PR 상태 배지가 붙습니다.
 계획 만들기·상태 바꾸기는 `dispatch` 스킬 절차를 따릅니다. 분배 세션이 아닌 세션은 계획 파일을 고치지 않습니다.
 
 ### 프로젝트
 
-작업 보드의 프로젝트(메인 레포 하나와 서브 레포 여럿) 정의입니다. 데이터는 `~/.claude/board-projects.json` 이고, 사용자가 「프로젝트」 화면에서 고칩니다.
+작업 보드의 프로젝트(메인 레포 하나와 서브 레포 여럿) 정의입니다. 데이터는 `dispatch-board/board-projects.json` 이고, 사용자가 「프로젝트」 화면에서 고칩니다.
 세션을 열 때 그 프로젝트의 레포 목록과 「서브 레포는 워크트리를 따서 고친다」는 지침이 시스템 프롬프트에 붙습니다. 에이전트는 이 파일을 고치지 않습니다.
 
 ### 배포 (dispatch-board)
