@@ -11,6 +11,7 @@ import {
   unserveTailscale,
   type DevServer,
 } from "../shared/contracts";
+import { shortHome } from "../shared/paths";
 import { AppServers, useAppServers } from "./app-servers";
 import { serversIn, useDevServers } from "./data";
 import { hostUrl, isRemote, tailscaleUrl } from "./loopback";
@@ -73,10 +74,6 @@ function rememberNewBrowserTab(workspaceLayout: PluginWorkspaceLayout, before: S
     if (find()) done();
   });
   const timer = setTimeout(done, REMEMBER_WINDOW_MS);
-}
-
-function shortPath(path: string) {
-  return path.replace(/^\/Users\/[^/]+/, "~");
 }
 
 /**
@@ -224,7 +221,7 @@ function BrowserPicker({
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: theme.colors.foreground, fontSize: font(theme).body }}>localhost:{s.port}</Text>
         <Text numberOfLines={1} style={{ color: theme.colors.foregroundMuted, fontSize: font(theme).meta }}>
-          {s.command} · {shortPath(s.cwd)}
+          {s.command} · {shortHome(s.cwd)}
         </Text>
       </View>
       {tsHost ? (

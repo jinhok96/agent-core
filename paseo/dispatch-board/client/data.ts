@@ -17,6 +17,7 @@ import {
 } from "../shared/contracts";
 import { listActivity, type Activity, type Subagent } from "../shared/activity";
 import { pendingRequestsOf, type PendingRequest } from "../shared/ask-dock";
+import { pathWithin } from "../shared/paths";
 
 type ChangeKind = FileChangeKind | "all";
 const fileChangeListeners = new Set<(kind: ChangeKind, keys?: string[]) => void>();
@@ -282,8 +283,7 @@ export function useDevServers() {
 
 export function serversIn(servers: readonly DevServer[] | undefined, directory: string | null | undefined) {
   if (!servers || !directory) return [];
-  const dir = directory.replace(/\/+$/, "");
-  return servers.filter((s) => s.cwd === dir || s.cwd.startsWith(`${dir}/`));
+  return servers.filter((s) => pathWithin(s.cwd, directory) !== null);
 }
 
 interface AgentKeys {

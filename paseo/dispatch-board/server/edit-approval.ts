@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
+import { WINDOWS } from "./core/system";
 import type { EditApprovalAction, EditApprovalItem } from "../shared/edit-approval";
 
 /*
@@ -82,7 +83,9 @@ function applyEdits(text: string, edits: Replacement[]) {
 
 async function readCurrent(path: string): Promise<string | null> {
   try {
-    const text = await readFile(path, "utf8");
+    const file = await readFile(path, "utf8");
+    // Windows 의 git 은 줄 끝을 CRLF 로 받아 두는데 Edit 도구의 글은 LF 다.
+    const text = WINDOWS ? file.replaceAll("\r\n", "\n") : file;
     return text.length > MAX_FILE ? null : text;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";

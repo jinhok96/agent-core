@@ -2,9 +2,11 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { addMissingSessionCards, clearArchivePending, getBoard, PARENT_METADATA_KEY, removeRoutineCards, syncSessionCards, type SessionFacts } from "./board";
-import { cli, HOME } from "./exec";
+import { expandHome } from "./core/system";
+import { cli } from "./exec";
 import { awaitingTurnEnd, DELETED_COLUMN, isRoutineLabels, prUrlsOf, scheduledResumeAt, type PrInfo } from "../shared/contracts";
 import { keepGoingOf } from "../shared/keep-going";
+import { repoName } from "../shared/paths";
 import { notifyPrChanges } from "./notify";
 import { setPrLabel } from "./pr-link";
 import { limitStopped, type ListedAgent } from "./auto-resume";
@@ -19,11 +21,6 @@ import { dataFile, paseoFile } from "./paths";
 const SETTLE_MS = 1_500;
 /** 보관 뒤 이 시간이 지나야 카드 동기화가 그 세션을 「보관됨」으로 본다. */
 export const ARCHIVE_GRACE_MS = 60_000;
-
-function repoName(cwd: string) {
-  const base = cwd.split(/\/\.(?:claude|paseo)\/worktrees\//)[0];
-  return base.replace(/\/+$/, "").split("/").pop() || cwd;
-}
 
 interface ArchivedAgent {
   id: string;
@@ -86,7 +83,7 @@ async function prStateOf(urls: string[], cwd: string): Promise<"none" | "open" |
     if (infos.some((info) => !info)) return "unknown";
     return combinedState(infos.map((info) => info.state)) ?? "closed";
   }
-  const dir = cwd.replace(/^~/, HOME);
+  const dir = expandHome(cwd);
   let branch = "";
   try {
     branch = (await cli("git", ["-C", dir, "branch", "--show-current"])).trim();

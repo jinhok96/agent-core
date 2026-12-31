@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import type { FinishInfo } from "../shared/finish";
+import { isInside } from "./core/system";
 import { cli } from "./exec";
 import { settings } from "./settings";
 
@@ -27,7 +28,7 @@ async function comparedAt(branch: string) {
 export async function getFinishInfo(paseo: PaseoApi, workspaceId: string): Promise<{ info: FinishInfo | null }> {
   const dir = (await paseo.workspaces.ref(workspaceId).refresh())?.workspaceDirectory;
   // PR 없이 바로 푸시하는 레포에서는 마무리할 것을 묻지 않는다.
-  if (!dir || settings.directRepos.some((repo) => dir === repo || dir.startsWith(`${repo}/`))) return { info: null };
+  if (!dir || settings.directRepos.some((repo) => isInside(dir, repo))) return { info: null };
   const git = async (...args: string[]) => (await cli("git", ["-C", dir, ...args])).trimEnd();
   const branch = await git("branch", "--show-current").catch(() => "");
   if (!branch || TRUNK.test(branch)) return { info: null };

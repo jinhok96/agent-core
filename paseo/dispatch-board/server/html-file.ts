@@ -1,15 +1,12 @@
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { readdir, readFile, realpath } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, extname, join, relative, resolve } from "node:path";
-import { promisify } from "node:util";
+import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { HTML_FILE_KIND, htmlPathsIn } from "../shared/html-file";
+import { cli } from "./exec";
+import { fullPath } from "./paths";
 import type { TurnItem } from "./turn-rows";
-
-const run = promisify(execFile);
 
 /**
  * HTML 을 HtmlFrame(저장소·네트워크가 막힌 격리 프레임)에서 그대로 돌게 고친다.
@@ -75,7 +72,7 @@ function rootOf(file: string) {
   // 시안 카드는 같은 폴더의 파일 여럿을 한꺼번에 읽는다. 묻는 중이면 그 답을 나눠 쓴다.
   const asking = roots.get(dir);
   if (asking) return asking;
-  const root = run("git", ["-C", dir, "rev-parse", "--show-toplevel"]).then((out) => out.stdout.trim() || dir, () => dir);
+  const root = cli("git", ["-C", dir, "rev-parse", "--show-toplevel"]).then((out) => out.trim() || dir, () => dir);
   roots.set(dir, root);
   void root.then(() => roots.delete(dir));
   return root;
@@ -132,7 +129,9 @@ function assets(root: string, look: Look) {
       clean = decodeURI(clean);
     } catch {}
     const abs = clean.startsWith("/") ? (clean.startsWith(`${root}/`) ? clean : join(root, clean)) : resolve(from, clean);
-    if (relative(root, abs).startsWith("..")) return null;
+    // Windows 에서 다른 드라이브나 네트워크 폴더로 나가면 절대 경로가 나온다.
+    const inside = relative(root, abs);
+    if (inside.startsWith("..") || isAbsolute(inside)) return null;
     return abs;
   };
   /** 상대경로를 읽는다. 없거나 예산을 넘으면 null(셀 때만 missing 에 더한다). */
@@ -204,7 +203,7 @@ export async function readHtmlBytes(input: { path: string }) {
 
 /** `parts` 는 원문 조각과 실은 자산의 data URL 이 번갈아 나온다(홀수 번째가 data URL). */
 async function embed({ path }: { path: string }) {
-  const named = resolve(path.replace(/^~(?=\/)/, homedir()));
+  const named = fullPath(path);
   if (!/\.html?$/i.test(named)) throw new Error(`HTML 파일이 아닙니다: ${named}`);
   const { look, unchanged } = lookout();
   if (!look(named)) throw new Error(`파일이 없습니다: ${named}`);
@@ -268,10 +267,10 @@ export async function appendHtmlCards(paseo: PaseoApi, agentId: string, items: T
     items
       .filter((item) => item.type === "tool_call" && /design_pick$/.test(item.name ?? ""))
       .flatMap((item) => (Array.isArray(item.detail?.input?.paths) ? item.detail.input.paths : []))
-      .map((p) => resolve(String(p).replace(/^~(?=\/)/, homedir()))),
+      .map((p) => fullPath(String(p))),
   );
   const paths = htmlPathsIn(text)
-    .map((p) => resolve(p.replace(/^~(?=\/)/, homedir())))
+    .map((p) => fullPath(p))
     .filter((p) => !picked.has(p) && existsSync(p) && statSync(p).isFile() && !existsSync(join(dirname(p), "results.json")));
   for (const path of paths.slice(0, MAX_CARDS)) {
     await handle.timeline.append({ type: "plugin", id: `html-file:${path}`, kind: HTML_FILE_KIND, version: 1, data: { path, at: Date.now() } });

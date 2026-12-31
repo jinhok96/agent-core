@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { BOARD_COLUMNS, DELETED_COLUMN, isOldCard, isRoutineLabels, NEW_CARD_TITLE, NEWEST_FIRST_COLUMNS, type Board, type BoardCard, type CardAttachment, type ScheduledStart } from "../shared/contracts";
+import { fileName } from "../shared/paths";
 import { appendMoves, backfillMoves, columnsOf, diffMoves, type MoveBy } from "./board-moves";
+import { rename, WINDOWS } from "./core/system";
 import { fileStamp } from "./exec";
 import { listAllAgents } from "./list-all";
 import { dataFile } from "./paths";
@@ -113,7 +115,7 @@ function insert(board: Board, card: BoardCard, index?: number) {
 }
 
 function sessionTitle(agent: { title: string | null; cwd: string }) {
-  return agent.title?.trim() || agent.cwd.split("/").pop() || "세션";
+  return agent.title?.trim() || fileName(agent.cwd) || "세션";
 }
 
 /** 처음 만들 때는 지금 떠 있는 최상위 세션을 「진행 중」 카드로 채운다. */
@@ -241,7 +243,9 @@ export function dropStartedCard(paseo: PaseoApi, cardId: string) {
 }
 
 export function attachmentPath(cardId: string, attachment: CardAttachment) {
-  return join(attachmentsDir(), basename(cardId), `${attachment.id}-${basename(attachment.name)}`);
+  const name = basename(attachment.name);
+  // Windows 는 이런 글자가 든 파일을 만들지 못하고, `:` 뒤는 파일의 숨은 스트림에 쓴다.
+  return join(attachmentsDir(), basename(cardId), `${attachment.id}-${WINDOWS ? name.replace(/[<>:"|?*]/g, "_") : name}`);
 }
 
 export async function attachFile(paseo: PaseoApi, input: { cardId: string; name: string; mimeType: string; data: string }) {
