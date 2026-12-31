@@ -17,7 +17,7 @@ export type SecretInfo = z.infer<typeof secretInfo>;
 export const listSecrets = defineRpc({
   name: "secrets.list",
   input: z.object({}),
-  output: z.object({ secrets: z.array(secretInfo), projects: z.array(z.string()), vaultDir: z.string() }),
+  output: z.object({ secrets: z.array(secretInfo), projects: z.array(z.string()), vaultDir: z.string(), windows: z.boolean() }),
 });
 
 /** 사용자 화면에서만 부른다. 에이전트 도구는 이 RPC 를 쓰지 않는다. */

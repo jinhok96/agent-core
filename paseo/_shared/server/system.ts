@@ -122,7 +122,9 @@ export async function loginShell(command: string): Promise<[string, string[]]> {
     bash = undefined;
     throw error;
   });
-  return [await bash, ["-lc", command]];
+  // Git Bash 는 큰따옴표로 감싼 인자에서도 \\ 를 \ 로 줄인다. 따옴표와 \ 를 bash 가 풀 글자로 바꿔 받은 그대로 돌게 한다.
+  const escaped = command.replace(/[\\'"\n]/g, (char) => (char === "\n" ? "\\n" : `\\x${char.charCodeAt(0).toString(16)}`));
+  return [await bash, ["-lc", `eval $'${escaped}'`]];
 }
 
 /** fs.rename 과 같다. Windows 에서는 백신이나 다른 프로그램이 파일을 잠깐 잡고 있으면 실패하므로 1초쯤 다시 해 본다. */

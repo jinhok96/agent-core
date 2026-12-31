@@ -1,9 +1,10 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { promisify } from "node:util";
+import { realpath } from "node:fs/promises";
+import { normalize } from "node:path";
+import { run, WINDOWS } from "./core/system";
+import { secretEnv, shellFor } from "./shell";
 import type { Secret } from "./vault";
-
-const exec = promisify(execFile);
 
 /** 출력은 이 크기까지만 모은다. 넘치면 앞부분을 버린다. */
 const MAX_BUFFER = 2 * 1024 * 1024;
@@ -12,13 +13,19 @@ const MAX_OUTPUT = 30_000;
 
 const roots = new Map<string, string | null>();
 
+/** 같은 프로젝트를 늘 같은 글자로 적는다. Windows 에서는 git 과 Paseo 가 구분자와 대소문자를 다르게 줄 수 있다. */
+export async function projectPath(path: string): Promise<string> {
+  return WINDOWS ? realpath(path).catch(() => normalize(path)) : path;
+}
+
 /** 폴더가 속한 git 레포의 원본 경로(워크트리면 그 원본). git 이 아니면 null. */
 export async function projectRoot(cwd: string): Promise<string | null> {
   if (roots.has(cwd)) return roots.get(cwd) ?? null;
   let root: string | null = null;
   try {
-    const { stdout } = await exec("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], { timeout: 5_000 });
+    const stdout = await run("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], { timeout: 5_000 });
     root = stdout.trim().replace(/\/\.git\/?$/, "") || null;
+    if (root) root = await projectPath(root);
   } catch {
     root = null;
   }
@@ -34,7 +41,9 @@ export function mask(text: string, secrets: readonly Pick<Secret, "name" | "valu
   let out = text;
   for (const s of [...secrets].sort((a, b) => b.value.length - a.value.length)) {
     if (!s.value) continue;
-    const escaped = s.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let escaped = s.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Windows 프로그램은 줄바꿈을 CRLF 로 바꿔 내기도 한다.
+    if (WINDOWS) escaped = escaped.replace(/\r?\n/g, "\\r?\\n");
     const pattern = /^\w/.test(s.value) && /\w$/.test(s.value) ? `(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])` : escaped;
     out = out.replace(new RegExp(pattern, "g"), `***${s.name}***`);
   }
@@ -52,7 +61,7 @@ export interface RunResult {
  * 로그인 셸로 명령을 돌린다. 시크릿은 env 로만 넘기고, 출력은 가린 뒤 돌려준다.
  * 이 프로세스의 env 는 플러그인 서버 것이라 호출한 에이전트의 PASEO_AGENT_ID 등이 없다 — `agentEnv` 로 채운다.
  */
-export function runWithSecrets(input: {
+export async function runWithSecrets(input: {
   command: string;
   cwd: string;
   secrets: Secret[];
@@ -62,22 +71,30 @@ export function runWithSecrets(input: {
   /** 주면 가린 출력을 줄 단위로 이 파일에 덧붙인다(백그라운드 실행). 줄이 끝나야 쓰므로 줄에 걸친 값도 가려진다. */
   logPath?: string;
 }): Promise<RunResult> {
+  let shell: Awaited<ReturnType<typeof shellFor>>;
+  try {
+    shell = await shellFor(input.command);
+  } catch (error) {
+    return { exitCode: null, signal: null, timedOut: false, output: error instanceof Error ? error.message : String(error) };
+  }
   return new Promise((resolve) => {
-    const env: NodeJS.ProcessEnv = { ...process.env, ...input.agentEnv };
-    for (const s of input.secrets) env[s.name] = s.value;
-    const child = spawn(process.env.SHELL || "/bin/zsh", ["-lc", input.command], {
+    const child = spawn(shell.file, shell.args, {
       cwd: input.cwd,
-      env,
-      stdio: ["ignore", "pipe", "pipe"],
-      detached: true,
+      env: secretEnv(input.agentEnv, input.secrets),
+      stdio: [shell.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+      // Windows 는 프로세스 그룹 대신 작업 개체로 묶는다(windows.ts).
+      detached: !WINDOWS,
+      windowsHide: true,
     });
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(shell.input);
     let buffer = "";
     let dropped = false;
     let timedOut = false;
     let settled = false;
     // 청크 경계에서 멀티바이트 문자가 깨지면 값이 가려지지 않으므로 스트림 디코더로 받는다.
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
+    child.stdout!.setEncoding("utf8");
+    child.stderr!.setEncoding("utf8");
     let pending = "";
     let logBroken = false;
     // 로그는 줄 단위로 나눠 쓰므로, 여러 줄 값(PEM 키 등)은 한 번에 보이지 않을 수 있다. 그 값의 줄 조각도 가린다.
@@ -112,9 +129,10 @@ export function runWithSecrets(input: {
         dropped = true;
       }
     };
-    child.stdout.on("data", collect);
-    child.stderr.on("data", collect);
+    child.stdout!.on("data", collect);
+    child.stderr!.on("data", collect);
     const killGroup = (signal: NodeJS.Signals) => {
+      if (WINDOWS) return void child.kill(signal);
       try {
         if (child.pid) process.kill(-child.pid, signal);
       } catch {

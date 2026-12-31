@@ -36,6 +36,21 @@ export function command(path, body) {
   else script(path, `#!/bin/sh\nexec "${process.execPath}" "$0.mjs" "$@"\n`);
 }
 
+/** 셸에서 부르는 Node 스크립트. Git Bash 는 .cmd 를 이름만으로 찾지 않는다. */
+export const shellScript = (name, body) => [process.execPath, put(join(HOME, name), body)].map((path) => `"${path.replaceAll("\\", "/")}"`).join(" ");
+
+/** 50ms 마다 인자로 받은 파일을 고치는 스크립트의 본문. 아직 도는지 볼 때 쓴다. */
+export const BEAT = `import { writeFileSync } from "node:fs"; process.on("SIGINT", () => {}); setInterval(() => writeFileSync(process.argv[2], String(Date.now())), 50);`;
+
+/** BEAT 가 끝나 파일을 더 고치지 않는지 본다. */
+export async function stopped(file) {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  await wait(1000);
+  const last = readFileSync(file, "utf8");
+  await wait(500);
+  if (readFileSync(file, "utf8") !== last) throw new Error(`아직 돌고 있다: ${file}`);
+}
+
 /** 받은 것을 JSON 으로 내는 명령의 본문. */
 export const ECHO = `
 let input = "";
@@ -43,11 +58,11 @@ if (process.argv.includes("--stdin")) for await (const chunk of process.stdin.se
 console.log(JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input, path: process.env.PATH, extra: process.env.EXTRA }));
 `;
 
-// Paseo 의 컴파일러처럼 확장자가 없거나 .js 인 상대 import 를 .ts 로 풀고, Node 가 읽지 못하는 TypeScript 문법까지 바꾼다.
+// Paseo 의 컴파일러처럼 확장자가 없거나 .js·.ts 인 상대 import 를 .ts 로 풀고, Node 가 읽지 못하는 TypeScript 문법까지 바꾼다.
 registerHooks({
   resolve(specifier, context, next) {
     if (!/^\.\.?\//.test(specifier) || !context.parentURL?.includes("/.build/")) return next(specifier, context);
-    return next(`${specifier.replace(/\.js$/, "")}.ts`, context);
+    return next(`${specifier.replace(/\.[jt]s$/, "")}.ts`, context);
   },
   load(url, context, next) {
     if (!/\/\.build\/.*\.ts$/.test(url)) return next(url, context);

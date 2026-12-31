@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { defineAgentTool, type AgentToolContext, type PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { CaptureError, captureValue } from "./server/capture";
-import { projectRoot, runWithSecrets, type RunResult } from "./server/run";
+import { projectPath, projectRoot, runWithSecrets, type RunResult } from "./server/run";
 import { dataPath } from "./server/core/data-path";
+import { WINDOWS } from "./server/core/system";
 import { deleteSecret, openVault, readSecrets, upsertSecret, vaultDir, visibleSecrets } from "./server/vault";
 import { listSecrets, removeSecret, revealSecret, saveSecret, SECRET_NAME } from "./shared/contracts";
 
@@ -39,11 +40,12 @@ const runTool = defineAgentTool({
   name: "secrets_run",
   title: "시크릿 주입 실행",
   description: [
-    "secrets 에 적은 시크릿을 환경변수로 넣고 command 를 에이전트 작업 폴더에서 로그인 셸(zsh -lc)로 실행한다.",
+    `secrets 에 적은 시크릿을 환경변수로 넣고 command 를 에이전트 작업 폴더에서 로그인 셸(${WINDOWS ? "Git Bash, bash" : "zsh"} -lc)로 실행한다.`,
     'command 에서는 "$NAME" 으로 참조한다(예: agent-browser fill @e3 "$TEST_PASSWORD", curl -H "Authorization: Bearer $API_TOKEN" ...).',
     "stdout·stderr 를 합쳐 돌려주며 시크릿 값은 ***NAME*** 으로 가려진다. stdin 은 없다. 명령이 끝나면 백그라운드로 남긴 자식 프로세스도 종료되므로 오래 도는 서버는 띄울 수 없다.",
     "포그라운드 timeoutSeconds 는 600 까지다. 오래 걸리는 명령(ui-diff 전체 등)은 나눠 부르지 말고 background true 로 한 번에 돌린다(최대 7200초).",
     "그러면 바로 돌아오고, 가린 출력은 돌려준 로그 파일에 쌓이며, 끝나면 이 세션에 [secrets_run 끝] 메시지(종료 코드·출력 끝 부분)가 온다. 기다리는 동안 다른 일을 하거나 턴을 마쳐도 된다.",
+    ...(WINDOWS ? ["Git Bash 는 「/」 로 시작하는 인자를 Windows 경로로 바꾼다. 값을 Windows 프로그램의 인자로 넘기면 명령 앞에 MSYS_NO_PATHCONV=1 을 붙인다."] : []),
   ].join(" "),
   input: z.object({
     command: z.string().min(1),
@@ -134,7 +136,7 @@ const saveTool = defineAgentTool({
   title: "시크릿 저장",
   description: [
     "값을 에이전트가 보지 않고 금고에 저장한다. 값은 돌려주지 않고 이름·범위·길이만 돌려준다. 사용자가 저장을 요청했을 때만 쓴다.",
-    'source.kind "command": 명령(로그인 셸, 에이전트 작업 폴더)의 stdout 이 값이다(끝 줄바꿈 하나는 뗌). 예: gh auth token, security find-generic-password -s X -w, op read op://..., aws ... --query ... --output text.',
+    'source.kind "command": 명령(로그인 셸, 에이전트 작업 폴더)의 stdout 이 값이다(끝 줄바꿈 하나는 뗌). 예: gh auth token, ' + (WINDOWS ? "" : "security find-generic-password -s X -w, ") + "op read op://..., aws ... --query ... --output text.",
     '명령에 이미 있는 시크릿이 필요하면 source.secrets 에 이름을 넣고 "$NAME" 으로 참조한다. 실패하면 저장하지 않고 가린 stderr 만 돌려준다.',
     '"file": 파일 전체(끝 줄바꿈 하나는 뗌), envKey 를 주면 dotenv 의 그 KEY= 줄 값, field 를 주면 JSON 의 그 필드(점으로 이은 경로).',
     '"clipboard": 사용자가 복사해 둔 값.',
@@ -207,11 +209,12 @@ export default function contribute(server: PluginServerContext) {
     const secrets = await readSecrets();
     const projects = new Set(secrets.flatMap((s) => (s.scope ? [s.scope] : [])));
     const workspaces = await paseo.workspaces.list().catch(() => null);
-    for (const w of workspaces?.entries ?? []) if (w.projectKind === "git" && w.projectRootPath) projects.add(w.projectRootPath);
+    for (const w of workspaces?.entries ?? []) if (w.projectKind === "git" && w.projectRootPath) projects.add(await projectPath(w.projectRootPath));
     return {
       secrets: secrets.map(({ id, name, scope, description, updatedAt }) => ({ id, name, scope, description, updatedAt })),
       projects: [...projects].sort(),
       vaultDir,
+      windows: WINDOWS,
     };
   });
   server.handle(revealSecret, async ({ id }) => {
