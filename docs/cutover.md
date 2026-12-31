@@ -66,7 +66,7 @@
 
 1. `paseo plugin remove <id>` 뒤 옛 폴더로 `paseo plugin install <옛 폴더>`, 전에 required 였던 것은 `paseo plugin require <id>`.
 2. launchd 는 새 라벨을 내리고 복사해 둔 plist 를 올립니다.
-3. `ac restore B`. 덮거나 지운 파일과 훅 바이너리가 설치 전으로 돌아가고, 되돌리기 직전 모습은 `B/after` 에 남습니다. 전환한 뒤 서비스가 `settings.json` 에 더한 값도 거기 있습니다.
+3. `ac restore B`. 덮거나 지운 파일과 훅 바이너리가 설치 전으로 돌아가고, 되돌리기 직전 모습은 `B/after` 에 남습니다. 사본을 여러 번 만들었으면 최근 것부터 되돌립니다. 전환한 뒤 서비스가 `settings.json` 에 더한 값도 거기 있습니다.
 4. 2-2 와 2-4 에서 지운 것은 옛 레포에서 되살립니다: `git -C ~/.claude restore --source <태그> -- settings.json <지운 파일>`.
 5. 계정 분리와 `gh` 래퍼는 둬도 됩니다. 빼려면 `~/.gitconfig` 의 `include` 한 줄과 셸 설정의 `agent-core` 구간을 지웁니다.
 6. `git -C ~/.claude status` 에 남은 변경이 없는지 봅니다. `hooks/src`·`hooks/target` 의 빈 폴더와 빌드 결과는 지워도 됩니다.

@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 export const REPO = resolve(import.meta.dirname, "..");
 for (const key of Object.keys(process.env)) if (/^(GIT|GH)_|^(GITHUB_TOKEN|AGENT_CORE_CONFIG|PASEO_HOME|CARGO_TARGET_DIR)$/.test(key)) delete process.env[key];
 
-export const ME = { owners: ["octo"], login: "octo", name: "octo", email: "octo@example.org" };
+export const ME = { owners: ["Octo"], login: "octo", name: "octo", email: "octo@example.org" };
 export const read = (path) => readFileSync(path, "utf8");
 export const json = (path) => JSON.parse(read(path));
 

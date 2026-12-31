@@ -7,7 +7,7 @@ import { ME, json, read, setup } from "./setup.mjs";
 
 test("bootstrap 은 빈 홈에서 계정 분리·설치·등록까지 하고, 다시 돌려도 같다", (t) => {
   const { home, core, profile, git, run, sh } = setup(t);
-  writeFileSync(join(home, "plugins.json"), JSON.stringify([{ id: "notes", path: home }]));
+  writeFileSync(join(home, "plugins.json"), JSON.stringify([{ id: "notes", path: home }, { id: "ab-browser", path: join(home, "gone") }]));
   const first = run("bootstrap", "--profile", profile);
   assert.equal(first.status, 0, first.stderr + first.stdout);
   assert.deepEqual(json(join(home, ".config/agent-core/config.json")), { profiles: [profile] });
@@ -42,6 +42,18 @@ test("bootstrap 은 로그인하지 않았거나 도구가 없으면 할 일을 
   assert.match(result.stderr, /someone 계정으로 로그인[\s\S]*gh auth login/);
   assert.equal(existsSync(join(home, ".gitconfig")), false);
   assert.equal(existsSync(join(home, ".config")), false);
+});
+
+test("--home 시험 설치는 그 폴더 밖 레포의 git 설정을 바꾸지 않는다", (t) => {
+  const { home, core, profile, git, run } = setup(t);
+  git(profile, "config", "core.hooksPath", "/elsewhere/agent-core/.githooks/profile");
+  const trial = join(home, "빈 홈");
+  const result = run("bootstrap", "--profile", profile, "--home", trial);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(git(profile, "config", "core.hooksPath"), "/elsewhere/agent-core/.githooks/profile");
+  assert.throws(() => git(core, "config", "--local", "core.hooksPath"));
+  assert.equal(existsSync(join(home, ".gitconfig")), false);
+  assert.ok(existsSync(join(trial, ".claude/CLAUDE.md")));
 });
 
 test("bootstrap 은 셸 설정에 gh 래퍼를 한 번만 넣는다", (t) => {
@@ -84,4 +96,13 @@ test("--backup 은 원래 있던 파일을 덮고, restore 는 설치 전으로 
   for (const path of ["skills/later/SKILL.md", "agents/code-locator.md", ".agent-core.json"]) assert.equal(existsSync(at(path)), false, path);
   assert.match(read(join(dir, "after/0/CLAUDE.md")), /Acme/, "되돌리기 직전 모습도 남긴다");
   assert.match(run("restore", dir).stderr, /이미 되돌린/);
+
+  // 사본이 여럿이면 최근 것부터 되돌리고, 되돌린 플러그인은 다시 빌드한다.
+  const [one, two] = ["one", "two"].map((name) => join(home, name));
+  for (const path of [one, two]) assert.equal(apply("--backup", path).status, 0);
+  assert.match(run("restore", one).stderr, /최근 것부터[\s\S]*two/);
+  assert.equal(run("restore", two).status, 0);
+  assert.ok(json(at(".agent-core.json")).unbuilt.includes("CLAUDE.md"));
+  assert.equal(run("restore", one).status, 0);
+  assert.equal(read(at("CLAUDE.md")), "원래 지침");
 });

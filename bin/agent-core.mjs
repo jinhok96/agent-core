@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -6,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkCommit, checkPush, pushed } from "../lib/accounts.mjs";
 import { backup, restore } from "../lib/backup.mjs";
-import { bootstrap } from "../lib/bootstrap.mjs";
-import { install, markBuilt, plan, readManifest } from "../lib/install.mjs";
+import { bootstrap, shellQuote } from "../lib/bootstrap.mjs";
+import { MANIFEST, install, markBuilt, plan, readManifest } from "../lib/install.mjs";
 import { lintCommits, lintTags, lintTree, rules } from "../lib/lint.mjs";
 import { buildPlugin } from "../lib/paseo.mjs";
 import { pin } from "../lib/pin.mjs";
@@ -16,6 +17,8 @@ import { commitApproved, review } from "../lib/promote.mjs";
 import { buildTargets, loadAdapter } from "../lib/targets.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** 사용자가 복사해 쓰는 명령. */
+const SELF = `node ${shellQuote(join(REPO, "bin/agent-core.mjs"))}`;
 const USAGE = `agent-core bootstrap --profile <폴더 | 소유자/레포> [--login <계정>]   새 컴퓨터 준비: 프로필 받기, 계정 분리, 설치, 플러그인 등록
 agent-core plan    --profile <폴더>                    달라질 파일만 보기
 agent-core apply   --profile <폴더> [--backup <폴더>]  core 와 프로필을 합쳐 설치
@@ -70,7 +73,9 @@ async function main() {
   if (command === "account-commit") return report("계정 검사", checkCommit());
   if (command === "account-push" && url) return report("계정 검사", checkPush(readFileSync(0, "utf8"), url));
   if (command === "restore" && url) {
-    for (const { target, saved } of restore(resolve(url))) console.log(`${target}: ${saved.length}개를 되돌렸습니다`);
+    const entries = restore(resolve(url));
+    for (const { target, saved } of entries) console.log(`${target}: ${saved.length}개를 되돌렸습니다`);
+    if (entries.some(({ saved }) => saved.includes(MANIFEST))) console.log("프로필을 그때 버전으로 돌린 뒤 apply 를 한 번 돌려 훅과 플러그인을 다시 빌드합니다");
     return console.log(`되돌리기 직전 모습은 ${join(resolve(url), "after")} 에 있습니다`);
   }
   if (command === "promote" && values.approve) {
@@ -93,11 +98,12 @@ async function main() {
   try {
     const { adapter, targets } = await buildTargets({ repo: REPO, coreDir, profile, home });
     const [[main], [shared, files]] = targets;
-    const save = values.backup && (() => backup(targets, resolve(values.backup), adapter.built));
+    const kept = values.backup && { id: randomUUID(), dir: resolve(values.backup) };
+    const save = kept && (() => backup(targets, kept, adapter.built));
     const plans =
       command === "plan"
         ? targets.map(([target, list]) => plan(target, list))
-        : install(targets, { profile: profile.name, core: values.dev ? "dev" : profile.core }, save);
+        : install(targets, { profile: profile.name, core: values.dev ? "dev" : profile.core, backup: kept }, save);
     for (const [i, changes] of plans.entries()) {
       const [target] = targets[i];
       for (const [label, paths] of [["쓰기", changes.write], ["지우기", changes.remove], ["막힘", changes.blocked]])
@@ -108,7 +114,7 @@ async function main() {
       // 훅이 먼저다. 플러그인 빌드가 실패해도 막는 훅은 돌아야 한다.
       if (adapter.build) buildChanged(main, adapter.build);
       buildChanged(shared, buildPlugins(files));
-      if (save) console.log(`되돌리기: node ${join(REPO, "bin/agent-core.mjs")} restore ${resolve(values.backup)}`);
+      if (save) console.log(`되돌리기: ${SELF} restore ${shellQuote(kept.dir)}`);
     }
   } finally {
     if (!values.dev) rmSync(coreDir, { recursive: true, force: true });
@@ -123,7 +129,7 @@ async function showReview(profile, paths, service) {
   if (!findings) console.log(`의미 검사: 하지 못했습니다(${failure}). 내용을 직접 읽고 정합니다`);
   else if (!findings.length) console.log("의미 검사: 의심되는 곳 없음(보조 검사라 내용을 직접 읽고 정합니다)");
   else console.log(`의미 검사: 의심되는 곳 ${findings.length}건\n${findings.map((f) => `  ${f.file}: 「${f.quote}」 ${f.reason}`).join("\n")}`);
-  console.log(`\n아직 커밋하지 않았습니다. 에이전트는 위 내용을 사용자에게 보이고 승인을 받은 뒤에만 아래를 돌립니다.\n  내용 보기: git -C ${REPO} diff --cached\n  승인: node ${join(REPO, "bin/agent-core.mjs")} promote --approve ${tree} --message "<제목>"`);
+  console.log(`\n아직 커밋하지 않았습니다. 에이전트는 위 내용을 사용자에게 보이고 승인을 받은 뒤에만 아래를 돌립니다.\n  내용 보기: git -C ${shellQuote(REPO)} diff --cached\n  승인: ${SELF} promote --approve ${tree} --message "<제목>"`);
 }
 
 async function showPin(dir, ref, home) {
