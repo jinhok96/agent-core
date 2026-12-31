@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { lintCommits, lintTree, rules } from "../lib/lint.mjs";
 import { mergeShared } from "../lib/install.mjs";
+import { exe } from "../lib/platform.mjs";
 import { ROLES, mergeSettings, readFiles } from "../lib/profile.mjs";
+import { windowsSettings } from "../adapters/claude/index.mjs";
+import { FAKE_BIN, REPO } from "./fakes.mjs";
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // 훅 안에서 돌면 git 이 GIT_DIR·GIT_INDEX_FILE 을 넘겨 임시 레포 대신 이 레포를 건드리므로 지운다.
 for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
 
@@ -21,7 +22,7 @@ function sandbox(t) {
   const target = join(dir, ".claude");
   // 이 기기의 설정이 섞이지 않게 임시 홈의 것만 읽는다.
   const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
-  const env = { ...rest, PATH: [join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), rest.PATH].join(":") };
+  const env = { ...rest, PATH: [...FAKE_BIN, rest.PATH ?? rest.Path].join(delimiter) };
   const run = (command, extra = {}) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env: { ...env, ...extra } });
   return { dir, profile, target, run };
 }
@@ -49,7 +50,7 @@ test("설치한 뒤 직접 고친 파일과 원래 있던 파일은 덮지 않�
   writeFileSync(join(target, "skills/hello/SKILL.md"), "손으로 고침");
   const again = run("apply");
   assert.equal(again.status, 1);
-  assert.match(again.stderr, /skills\/hello\/SKILL\.md/);
+  assert.match(again.stderr, /skills[\\/]hello[\\/]SKILL\.md/);
 });
 
 test("프로필에서 없앤 파일은 지우고 다른 파일은 두며, 겹치는 파일은 overrides 가 있어야 한다", (t) => {
@@ -148,17 +149,26 @@ test("훅은 소스가 바뀌었을 때만 빌드하고, 설정이 틀리면 설
   const { profile, target, run } = sandbox(t);
   const builds = () => readFileSync(join(target, "hooks/target/builds"), "utf8").trim().split("\n").length;
   assert.equal(run("apply").status, 0);
-  assert.ok(existsSync(join(target, "hooks/bin/claude-hooks")));
+  assert.ok(existsSync(join(target, `hooks/bin/${exe("claude-hooks")}`)));
   assert.equal(JSON.parse(readFileSync(join(target, "hooks/config.json"), "utf8")).editInPlace[0], "notes");
   writeFileSync(join(profile, "skills/hello/SKILL.md"), "바뀜");
   assert.equal(run("apply").status, 0);
   assert.equal(builds(), 1);
-  rmSync(join(target, "hooks/bin/claude-hooks"));
+  rmSync(join(target, `hooks/bin/${exe("claude-hooks")}`));
   assert.equal(run("apply").status, 0);
   assert.equal(builds(), 2);
   const wrong = run("apply", { FAKE_HOOKS_EXIT: "1" });
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /hooks/);
+});
+
+test("Windows 설정은 모든 훅 명령을 Git Bash 로 돌리고, 프로필이 정한 값을 남긴다", () => {
+  const { env, hooks } = windowsSettings({ ...JSON.parse(readFileSync(join(REPO, "adapters/claude/settings.json"), "utf8")), env: { PYTHONUTF8: "0", MINE: "1" } });
+  assert.deepEqual(env, { CLAUDE_CODE_USE_POWERSHELL_TOOL: "0", PYTHONUTF8: "0", MINE: "1" });
+  const all = Object.values(hooks).flat().flatMap((group) => group.hooks);
+  assert.ok(all.length > 5 && all.every((hook) => hook.type === "command" && hook.shell === "bash" && hook.command));
+  const own = { type: "command", command: "x", shell: "powershell" };
+  assert.deepEqual(windowsSettings({ hooks: { Stop: [{ hooks: [own] }] } }).hooks.Stop[0].hooks, [own]);
 });
 
 test("설정은 객체를 합치고 배열을 잇고 null 을 지운다", () => {
@@ -192,7 +202,7 @@ test("오염 검사는 커밋할 내용과, 뒤에서 지운 줄·작성자까�
 
   git("-c", `user.email=${["me", "corp.co.kr"].join("@")}`, "commit", "-q", "--allow-empty", "-m", "셋");
   assert.match(lintCommits(repo, ["HEAD", "^HEAD~1"], all)[0], /작성자: 이메일/);
-  for (const text of [["", "Users", "someone", "repos"].join("/"), ["ghp", "a".repeat(36)].join("_")]) {
+  for (const text of [["", "Users", "someone", "repos"].join("/"), ["C:", "Users", "someone"].join("\\"), ["ghp", "a".repeat(36)].join("_")]) {
     writeFileSync(join(repo, "a.md"), text);
     git("add", ".");
     assert.equal(lintTree(repo, rules({ publicOnly: true })).length, 1);

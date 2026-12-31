@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { WINDOWS, exe, replaceFile } from "../../lib/platform.mjs";
 import { ROLES, mergeSettings, readFiles, readSettings } from "../../lib/profile.mjs";
 
 export const defaultTarget = ".claude";
 /** build 가 만드는 파일. 설치 전 사본에 함께 남긴다. */
-export const built = ["hooks/bin/claude-hooks"];
+export const built = [`hooks/bin/${exe("claude-hooks")}`];
 const ROLE = new RegExp(`^model: *(${ROLES.join("|")}) *$`, "m");
 
 /** 공통 한 벌을 Claude Code 가 읽는 파일로 바꾼다. */
@@ -39,13 +40,23 @@ export function render({ files, instructions, models, hooks, scripts }, { coreDi
     { ...readSettings(join(coreDir, "adapters/claude/settings.json")), model: models.main },
     readSettings(join(profileDir, "providers/claude/settings.json")),
   );
-  out.set("settings.json", { content: Buffer.from(`${JSON.stringify(settings, null, 2)}\n`), mode: 0o644, shared: true });
+  out.set("settings.json", { content: Buffer.from(`${JSON.stringify(WINDOWS ? windowsSettings(settings) : settings, null, 2)}\n`), mode: 0o644, shared: true });
   return out;
+}
+
+/**
+ * Windows 에서 더하는 설정. 훅 명령은 sh 문법이라 Git Bash 로 돌린다.
+ * 막는 훅은 Bash 도구의 명령을 보므로 PowerShell 도구를 끄고, Python 은 시스템 코드 페이지(한국어면 cp949) 대신 UTF-8 로 읽고 쓰게 한다.
+ */
+export function windowsSettings({ env, hooks = {}, ...rest }) {
+  const inBash = (hook) => (hook.type === "command" ? { shell: "bash", ...hook } : hook);
+  const events = Object.entries(hooks).map(([event, groups]) => [event, groups.map((group) => ({ ...group, hooks: group.hooks.map(inBash) }))]);
+  return { ...rest, env: { CLAUDE_CODE_USE_POWERSHELL_TOOL: "0", PYTHONUTF8: "1", ...env }, hooks: Object.fromEntries(events) };
 }
 
 /** 설치한 뒤 부른다. changed 는 지난 빌드 뒤 바뀐 파일. 도는 훅이 반쯤 쓰인 바이너리를 실행하지 않게 mv 로 바꾼다. */
 export function build(target, changed) {
-  const bin = join(target, "hooks/bin/claude-hooks");
+  const bin = join(target, built[0]);
   if (!existsSync(bin) || changed.some((path) => path.startsWith("hooks/src/"))) {
     const out = process.env.CARGO_TARGET_DIR ?? join(target, "hooks/target");
     const env = { ...process.env, CARGO_TARGET_DIR: out, PATH: [process.env.PATH, join(homedir(), ".cargo/bin")].join(delimiter) };
@@ -55,8 +66,8 @@ export function build(target, changed) {
       throw new Error(error.code === "ENOENT" ? "훅을 빌드할 Rust 가 없습니다. https://rustup.rs 로 설치한 뒤 apply 를 다시 돌립니다" : "훅 빌드가 실패했습니다");
     }
     mkdirSync(dirname(bin), { recursive: true });
-    copyFileSync(join(out, "release/claude-hooks"), `${bin}.tmp`);
-    renameSync(`${bin}.tmp`, bin);
+    copyFileSync(join(out, "release", exe("claude-hooks")), `${bin}.tmp`);
+    replaceFile(`${bin}.tmp`, bin);
   }
   try {
     execFileSync(bin, ["check-config"], { env: { ...process.env, HOME: dirname(target) }, stdio: ["ignore", "inherit", "inherit"] });

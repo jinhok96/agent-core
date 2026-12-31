@@ -1,0 +1,4 @@
+#!/bin/sh
+# Windows 의 설치 테스트가 gh 래퍼를 실제로 빌드하지 않게 하는 가짜 rustc. 실제 빌드는 accounts 테스트가 본다.
+while [ "$1" != -o ]; do shift; done
+cp "$FAKE_EXE" "$2"

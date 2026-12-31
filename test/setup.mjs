@@ -1,11 +1,12 @@
 // bootstrap·promote 테스트가 쓰는 임시 홈. gh·claude·paseo 는 가짜라 실제 계정·모델·데몬에 닿지 않는다.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join } from "node:path";
+import { realpath } from "../lib/platform.mjs";
+import { FAKE_BIN, REPO, script } from "./fakes.mjs";
 
-export const REPO = resolve(import.meta.dirname, "..");
 for (const key of Object.keys(process.env)) if (/^(GIT|GH)_|^(GITHUB_TOKEN|AGENT_CORE_CONFIG|PASEO_HOME|CARGO_TARGET_DIR)$/.test(key)) delete process.env[key];
 
 export const ME = { owners: ["Octo"], login: "octo", name: "octo", email: "octo@example.org" };
@@ -14,19 +15,19 @@ export const json = (path) => JSON.parse(read(path));
 
 /** 임시 홈에 core 사본(origin 은 로컬 bare 레포)과 프로필 레포를 둔다. */
 export function setup(t) {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "agent-core-setup-")));
+  const home = realpath(mkdtempSync(join(tmpdir(), "agent-core-setup-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = join(home, "fake-bin");
   mkdirSync(bin);
-  const fake = (name, body) => {
-    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
-    chmodSync(join(bin, name), 0o755);
-  };
+  const fake = (name, body) => script(join(bin, name), `#!/bin/sh\n${body}\n`);
   fake("gh", `for last; do :; done\n[ "$1 $2" = "auth token" ] && grep -qx "$last" "$HOME/logins" && echo "token-of-$last"`);
   fake("claude", `cat > "$HOME/claude.stdin"\n[ -f "$HOME/answer.json" ] && cat "$HOME/answer.json"`);
   fake("paseo", `[ -f "$HOME/plugins.json" ] || exit 1\necho "$*" >> "$HOME/paseo.log"\n[ "$2" = ls ] && cat "$HOME/plugins.json"\nexit 0`);
+  // Windows 의 사용자 PATH 등록. 이 기기의 레지스트리를 건드리지 않고, 새 프로그램이 받을 [시스템, 사용자] PATH 를 답한다.
+  fake("powershell", `echo "$AGENT_CORE_DIR" >> "$HOME/registered"\ncat "$HOME/paths.json"`);
+  writeFileSync(join(home, "paths.json"), JSON.stringify(["", join(home, ".local/share/agent-core/bin")]));
   writeFileSync(join(home, "logins"), "octo\n");
-  const env = { ...process.env, HOME: home, SHELL: "/bin/sh", GIT_CONFIG_SYSTEM: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", PATH: [bin, join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), process.env.PATH].join(":") };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, SHELL: "/bin/sh", GIT_CONFIG_SYSTEM: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", PATH: [bin, ...FAKE_BIN, process.env.PATH].join(delimiter) };
   const sh = (command, args, cwd = home) => spawnSync(command, args, { cwd, encoding: "utf8", env });
   const git = (cwd, ...args) => {
     const result = sh("git", args, cwd);
@@ -63,5 +64,5 @@ export function setup(t) {
     for (const [key, value] of [["name", ME.name], ["email", ME.email]]) git(core, "config", `user.${key}`, value);
     git(core, "switch", "-qc", "work");
   };
-  return { home, core, profile, bare, git, run, sh, register, identity };
+  return { home, core, profile, bare, env, git, run, sh, register, identity };
 }

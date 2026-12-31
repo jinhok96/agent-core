@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-test("gh 는 설치된 래퍼로 부르고, 레포를 주면 GH_REPO 로 넘긴다", async (t) => {
+test("gh 는 설치된 래퍼로 부르고, 레포를 주면 GH_REPO 로 넘긴다", { todo: process.platform === "win32" && "플러그인이 아직 Windows 의 PATH 를 만들지 않는다" }, async (t) => {
   const home = mkdtempSync(join(tmpdir(), "dispatch-board-exec-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = join(home, ".local/share/agent-core/bin");
