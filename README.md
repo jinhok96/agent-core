@@ -14,9 +14,10 @@
 
 | 파일 | 뜻 |
 |---|---|
-| `profile.json` | `core` 는 쓸 버전(커밋·태그), `models` 는 역할(`main`·`small`·`review`)별 실제 모델, `overrides` 는 core 파일을 일부러 바꾸는 경로 |
+| `profile.json` | `core` 는 쓸 버전(커밋·태그), `models` 는 역할(`main`·`mid`·`small`·`review`)별 실제 모델, `overrides` 는 core 파일을 일부러 바꾸는 경로 |
 | `forbidden.txt` | core 에 들어가면 안 되는 단어. 한 줄에 정규식 하나 |
 | `instructions/` `skills/` `agents/` `scripts/` | core 뒤에 붙거나 더해지는 것 |
+| `skills/<core 스킬>/profile.md` | core 스킬에 더하는 규칙. core 스킬은 이 파일이 있으면 이어서 읽고, 서로 다르면 이 파일을 따릅니다 |
 | `providers/claude/settings.json` | core 설정에 합칠 값 |
 | `paseo/` | 이 프로필에만 있는 플러그인과, core 플러그인에 붙일 확장 |
 
