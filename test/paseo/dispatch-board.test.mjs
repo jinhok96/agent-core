@@ -333,6 +333,54 @@ test("워크트리에서 연 세션도 원본 레포의 프로젝트로 본다",
   assert.equal(await resolveProject(projects, join(worktrees, "지워진 것", "src")), "app");
 });
 
+test("도구로 프로젝트를 만들고 고치고 지운다", async () => {
+  const { agentTools } = await server("agent-tools");
+  const { loadProjects, saveProjects } = await server("projects");
+  makeRepo();
+  const tools = agentTools([]);
+  const call = async (name, input = {}) => (await tools.find((tool) => tool.name === name).execute(input, { paseo: daemon({}) })).text;
+  assert.ok((await call("projects_list")).endsWith(`프로젝트에 없는 레포: ${repo}`));
+  // 한꺼번에 불러도 서로 덮지 않고, 워크트리를 줘도 원본 레포로 적는다.
+  await Promise.all([call("projects_save", { name: "앱", main: worktree("tool") }), call("projects_save", { name: "둘째", main: repo, index: 0 })]);
+  const saved = await loadProjects();
+  const app = saved.find((p) => p.name === "앱");
+  assert.equal(saved.length, 2);
+  assert.notEqual(saved[0].id, saved[1].id);
+  assert.deepEqual([app.main, app.subs], [repo, []]);
+  await call("projects_save", { id: app.id, name: "앱 2", index: 0 });
+  assert.deepEqual((await loadProjects())[0], { ...app, name: "앱 2" });
+  await assert.rejects(call("projects_save", { name: "둘째", main: repo }), /이미 있습니다/);
+  await assert.rejects(call("projects_save", { name: "셋째", main: HOME }), /git 레포가 아닙니다/);
+  await assert.rejects(call("projects_save", { name: "셋째" }), /name 과 main/);
+  // 화면의 저장과 겹쳐도 도구가 더한 것이 남는다.
+  await Promise.all([saveProjects(saved), call("projects_save", { name: "셋째", main: repo })]);
+  assert.deepEqual((await loadProjects()).map((p) => p.name).sort(), ["둘째", "셋째", "앱"]);
+  for (const { id } of await loadProjects()) await call("projects_delete", { id });
+  assert.deepEqual(await loadProjects(), []);
+  // 깨진 파일은 덮지 않는다.
+  const file = put(fullPath("~/.paseo/plugin-data/dispatch-board/board-projects.json"), "{ 깨짐");
+  await assert.rejects(call("projects_save", { name: "앱", main: repo }), /저장하지 않았습니다/);
+  assert.equal(readFileSync(file, "utf8"), "{ 깨짐");
+  rmSync(file);
+});
+
+test("도구로 분배 계획을 읽고 세션 보관을 풀며, 볼 배포가 없으면 그렇다고 한다", async () => {
+  const { agentTools } = await server("agent-tools");
+  const { planDir } = await server("plans");
+  const tools = agentTools([]);
+  const call = async (name, input = {}, paseo = daemon({})) => (await tools.find((tool) => tool.name === name).execute(input, { paseo })).text;
+  assert.equal(await call("plans_list"), "분배 계획이 없습니다.");
+  const file = put(join(planDir(), "결제.md"), "목표: 결제 정리\n\n| ID | 제목 | 의존 | PR | 상태 |\n| --- | --- | --- | --- | --- |\n| A | 버튼 | | https://github.com/o/r/pull/3 | 머지됨 |\n| B | 폼 | A | | 진행 |\n");
+  assert.match(await call("plans_list"), /^- 결제: 결제 정리 \(작업 2개: 머지됨 1, 진행 1,/);
+  assert.match(await call("plans_list", { name: "결제" }), /- A 버튼 \[머지됨\] PR: https:\/\/github\.com\/o\/r\/pull\/3,.*\n- B 폼 \[진행\] PR: 없음, 세션: 없음, 의존: A$/);
+  rmSync(file);
+  assert.match(await call("deploy_status", { refresh: false }), /볼 배포 대상이 설정에 없습니다/);
+  const agent = { id: "a", archivedAt: "2026-01-01T00:00:00Z" };
+  const ref = () => ({ refresh: async () => ({ agent }), unarchive: async () => void (agent.archivedAt = null) });
+  assert.match(await call("session_unarchive", { agentId: "a" }, { agents: { ref } }), /보관을 풀었습니다/);
+  assert.match(await call("session_unarchive", { agentId: "a" }, { agents: { ref } }), /보관돼 있지 않습니다/);
+});
+
 test("세션이 적은 경로를 절대 경로로 바꾼다", () => {
   assert.equal(fullPath("~/a/b.html"), join(HOME, "a", "b.html"));
   assert.equal(fullPath("b", join(HOME, "a")), join(HOME, "a", "b"));

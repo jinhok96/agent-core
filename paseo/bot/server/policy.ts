@@ -9,13 +9,13 @@ export type Verdict = { type: "allow" } | { type: "ask" } | { type: "deny"; mess
 
 const PASEO = /^mcp__paseo__/;
 const READS = /^(list|get|inspect)_|_(list|read|search|runs|logs)$/;
-const READS_TOO = new Set(["capture_terminal", "bot_recall"]);
+const READS_TOO = new Set(["capture_terminal", "bot_recall", "deploy_status", "usage_stats"]);
 /** 하고 나서 되돌릴 수 있는 것: 보관은 풀 수 있고, 메모는 휴지통에 남고, 세션은 다시 말을 걸면 이어진다. */
 const UNDOABLE = new Set([
-  "archive_agent", "archive_workspace", "session_archive", "create_agent", "create_workspace", "rename_workspace", "update_workspace", "update_agent",
+  "archive_agent", "archive_workspace", "session_archive", "session_unarchive", "create_agent", "create_workspace", "rename_workspace", "update_workspace", "update_agent",
   "send_agent_prompt", "cancel_agent", "subscribe_agent", "unsubscribe_agent", "session_schedule_resume",
   "create_schedule", "update_schedule", "pause_schedule", "resume_schedule", "run_schedule_once", "create_heartbeat",
-  "board_add", "board_update", "board_start", "notes_write", "notes_move", "notes_delete", "usage_review_comment", "review_comment",
+  "board_add", "board_update", "board_start", "projects_save", "notes_write", "notes_move", "notes_delete", "usage_review_comment", "review_comment",
   "bot_remember", "bot_forget",
 ]);
 /** 묻는 세션에 보내는 승낙은 무엇을 허락하는지 글에 없다. 봇이 넘겨짚어 대신 허락하지 않게 묻는다. */
@@ -53,6 +53,7 @@ const DOING: readonly (readonly [RegExp, string])[] = [
   [/^bot_(remember|forget)/, "기억해 두고 있어요"],
   [/^bot_recall/, "기억을 뒤적이고 있어요"],
   [/^(delete|kill)_/, "정리할 것을 찾았어요"],
+  [/unarchive/, "보관한 세션을 꺼내고 있어요"],
   [/archive/, "차곡차곡 보관하고 있어요"],
   [/^send_agent_prompt/, "세션에 말을 전하고 있어요"],
   [/^cancel_agent/, "세션을 잠깐 멈추고 있어요"],

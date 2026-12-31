@@ -1,7 +1,8 @@
 import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/server";
 import { join } from "node:path";
 import { z } from "zod";
-import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard } from "../shared/contracts";
+import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard, type UserProject } from "../shared/contracts";
+import type { LiveVersion, StageRun } from "../shared/deploy-status";
 import { REVIEW_DECISIONS } from "../shared/review";
 import { listAutomations } from "./automations";
 import { riskOf } from "./core/assistant";
@@ -9,16 +10,19 @@ import { WINDOWS } from "./core/system";
 import { addCard, attachmentsDir, boardPath, getBoard, moveCard, resumeAutoMove, setCardProject, setScheduledStart, updateCard } from "./board";
 import { usageReview, type ReviewStore } from "./review";
 import { usageLogFile } from "./paths";
-import { loadProjects } from "./projects";
+import { settings } from "./settings";
+import { listRepoCandidates, loadProjects, putProject, removeProject } from "./projects";
 import { listSchedules, readTranscript } from "./schedules";
 import { setScheduledResume } from "./scheduled-resume";
 import { setKeepGoing } from "./keep-going";
+import { getDeployStatus } from "./deploy-status";
+import { listPlans } from "./plans";
 import { designPick } from "./design-pick";
 import { listAsks, listLeftAsks } from "./asks";
 import { isLeft, type AskItem } from "../shared/asks";
 import { askForm } from "./ask-form";
 import { componentPlayground } from "./playground";
-import { archiveSession, startCardSession } from "./sessions";
+import { archiveSession, startCardSession, unarchiveSession } from "./sessions";
 
 /*
  * 세션 에이전트가 작업 보드·Paseo 사용 리뷰를 화면과 같은 규칙으로 읽고 쓰는 도구. 확장의 도구와 안내문도 여기에 끼운다.
@@ -32,6 +36,7 @@ export const agentPrompt = (added: readonly string[], guide: string | null) =>
     // MCP 도구는 deferred 라 에이전트에게 이름만 보인다. 언제 쓰는지를 상황 단위로 적어야 제때 불러 쓴다.
     '이 세션에는 Paseo 플러그인 도구(mcp__paseo__*)가 있다. 목록에 이름만 보이면 ToolSearch "select:mcp__paseo__<이름>" 으로 불러 쓴다. 아래 상황이 오면 셸·파일 대신 이 도구를 쓴다.',
     "- 할 일·카드·작업 보드 이야기: board_list(보기)·board_add·board_update·board_start",
+    "- 작업 보드의 프로젝트(메인 레포와 서브 레포 묶음) 만들기·고치기, 「이 레포를 프로젝트로 만들어 줘」: projects_list·projects_save·projects_delete",
     "- 사용자가 「남은 거 있어?」「다 했어?」「아까 말한 건?」처럼 앞에서 부탁한 일을 물을 때: asks_list(여러 세션이면 scope left)로 목록을 보고 실제 상태를 확인해 답한다.",
     ...added,
     "- Paseo 사용 리뷰 항목: usage_review_list·usage_review_decide·usage_review_comment",
@@ -40,11 +45,12 @@ export const agentPrompt = (added: readonly string[], guide: string | null) =>
     "- 색·슬라이더 값·날짜·순서·표처럼 선택지로 담기 어려운 입력, 항목 5개 이상을 같은 선택지로 하나씩 정하기, 아이콘·색을 보면서 고르기: AskUserQuestion 대신 ask_form 으로 HTML 폼을 띄우고 턴을 마친다.",
     // 2026-12-14~27 기록: 부른 세션이 없었고, variant·크기·색은 AskUserQuestion 글 선택지로 물었다.
     "- 버튼·뱃지 같은 레포 React 컴포넌트의 variant·크기·색·문구를 사용자에게 정해 달라고 할 때(「solid 로 할까요, soft 로 할까요?」), props 를 바꿔 가며 보여 달라고 할 때: AskUserQuestion 글 선택지 대신 component_playground 로 진짜 컴포넌트를 띄우고(두세 안 비교는 compare 로 나란히) 턴을 마친다.",
-    "- 세션 보관: session_archive(paseo archive 는 플러그인이 되살린다).",
+    "- 세션 보관: session_archive(paseo archive 는 플러그인이 되살린다). 보관 풀기: session_unarchive. 지난 세션 찾기: list_agents 에 includeArchived 를 주고, 대화는 get_agent_activity 로 읽는다(보관을 풀지 않아도 된다).",
+    "- 배포가 어디까지 나갔는지: deploy_status. 분배 계획의 PR 과 상태: plans_list",
     "- 나중에(정한 시각·내일) 이어 하기: 상위 세션만 session_schedule_resume(cron·예약 작업을 따로 만들지 않는다).",
     "- 사용자가 「3시까지 계속해」「나 잘 거니까 계속 진행해」처럼 자리를 비운 동안 쉬지 말고 일하라고 할 때: 상위 세션만 session_keep_going.",
-    `이 화면의 데이터 파일(${boardPath()}, 리뷰 ledger, comments.jsonl)은 직접 고치지 않고 도구로만 쓴다.`,
-    "카드를 만들거나 옮기고, 세션을 열거나 보관·예약하고, 결정·코멘트를 남기는 것은 사용자가 요청했을 때만 한다.",
+    `이 화면의 데이터 파일(${boardPath()}, board-projects.json, 리뷰 ledger, comments.jsonl)은 직접 고치지 않고 도구로만 쓴다.`,
+    "카드·프로젝트를 만들거나 고치고 옮기고, 세션을 열거나 보관·예약하고, 결정·코멘트를 남기는 것은 사용자가 요청했을 때만 한다.",
     ...(guide ? [`분배 계획·프로젝트·메모장·시크릿 등 그 밖의 Paseo 화면과 기능은 ${guide} 를 읽고 다룬다.`] : []),
     // 진행 상태 한 줄(PROGRESS_KEY)과 한국어 제목은 플러그인이 턴 끝에 쓴다(server/progress.ts). 세션이 부르면 턴마다 모델 단계가 하나 는다.
     `진행 상태 한 줄(metadata.${PROGRESS_KEY})과 워크스페이스 한국어 제목은 플러그인이 턴 끝에 마지막 답변으로 쓰므로 update_workspace 로 따로 적지 않는다.`,
@@ -138,6 +144,51 @@ const boardAdd = defineAgentTool({
     if (!card) return { isError: true, text: "카드를 추가했지만 찾지 못했습니다. board_list 로 확인하세요." };
     if (input.project) board = await setCardProject(paseo, { cardId: card.id, projectId: input.project });
     return { text: `추가했습니다.\n${cardLine(findCard(board, card.id))}` };
+  },
+});
+
+const projectLine = (p: UserProject) => `- ${p.name} (id: ${p.id}, 메인: ${p.main}${p.subs.length ? `, 서브: ${p.subs.join(", ")}` : ""})`;
+
+const projectsList = defineAgentTool({
+  name: "projects_list",
+  title: "프로젝트 목록",
+  description:
+    "작업 보드의 프로젝트(메인 레포 하나와 서브 레포 여럿)를 화면 순서로 돌려준다. 아직 어느 프로젝트에도 들지 않은 레포도 함께 알려 준다. Paseo 가 폴더마다 두는 프로젝트(paseo project)와 다르다.",
+  input: z.object({}),
+  async execute(_input, { paseo }) {
+    const projects = await loadProjects();
+    const used = new Set(projects.flatMap((p) => [p.main, ...p.subs]));
+    const free = (await listRepoCandidates(paseo)).filter((path) => !used.has(path));
+    return { text: [projects.map(projectLine).join("\n") || "프로젝트가 없습니다.", `프로젝트에 없는 레포: ${free.join(", ") || "없음"}`].join("\n") };
+  },
+});
+
+const projectsSave = defineAgentTool({
+  name: "projects_save",
+  title: "프로젝트 만들기·고치기",
+  description: [
+    "작업 보드의 프로젝트를 만들거나(id 없이 name·main) 고친다(id 와 바꿀 값만). 사용자가 요청했을 때만 쓴다.",
+    "저장하면 그 레포의 세션 카드가 이 프로젝트로 묶이고, 다음에 여는 세션부터 레포 목록이 지침에 붙는다.",
+  ].join(" "),
+  input: z.object({
+    id: z.string().optional().describe("고칠 프로젝트 id(projects_list). 비우면 새로 만든다"),
+    name: z.string().optional().describe("화면에 보일 이름"),
+    main: z.string().optional().describe("메인 레포의 절대 경로(주로 작업하고 커밋하는 레포)"),
+    subs: z.array(z.string()).optional().describe("서브 레포의 절대 경로 전부. 준 목록으로 바꾼다"),
+    index: z.number().int().min(0).optional().describe("화면에서의 자리(0 이 맨 위). 비우면 새 프로젝트는 맨 아래, 있던 것은 그대로"),
+  }),
+  async execute(input) {
+    return { text: `저장했습니다.\n${projectLine(await putProject(input))}` };
+  },
+});
+
+const projectsDelete = defineAgentTool({
+  name: "projects_delete",
+  title: "프로젝트 삭제",
+  description: "작업 보드의 프로젝트 정의를 지운다. 레포와 세션은 그대로고 그 세션 카드는 다른 프로젝트나 「미분류」로 간다. 사용자가 지우라고 했을 때만 쓴다.",
+  input: z.object({ id: z.string().describe("projects_list 의 id") }),
+  async execute(input) {
+    return { text: `지웠습니다.\n${projectLine(await removeProject(input.id))}` };
   },
 });
 
@@ -255,6 +306,87 @@ const sessionArchive = defineAgentTool({
     }
     await moveCard(paseo, { id: card.id, column: "done" });
     return { text: `카드 「${card.title}」를 「완료」로 옮겼습니다. 턴이 끝나 쉬면 세션(하위 포함)이 보관됩니다.` };
+  },
+});
+
+const sessionUnarchive = defineAgentTool({
+  name: "session_unarchive",
+  title: "세션 보관 풀기",
+  description: "보관된 세션을 되살린다. id 는 list_agents 에 includeArchived 를 주고 찾는다. 대화를 읽기만 할 때는 풀지 않고 get_agent_activity 를 쓴다. 사용자가 되살리라고 했을 때만 쓴다.",
+  input: z.object({ agentId: z.string() }),
+  async execute({ agentId }, { paseo }) {
+    const target = (await paseo.agents.ref(agentId).refresh().catch(() => null))?.agent;
+    if (!target) return { isError: true, text: `세션 ${agentId} 를 찾지 못했습니다.` };
+    if (!target.archivedAt) return { text: `세션 ${agentId} 는 보관돼 있지 않습니다.` };
+    await unarchiveSession(paseo, { agentId });
+    return { text: `세션 ${agentId} 의 보관을 풀었습니다.` };
+  },
+});
+
+const RUN_STATUS: Record<StageRun["status"], string> = { queued: "대기", running: "진행 중", success: "성공", failure: "실패", cancelled: "취소" };
+const runText = (run: StageRun | null) => (run ? `${RUN_STATUS[run.status]} ${run.tag ?? run.sha} 「${run.title}」 ${run.at} ${run.url}` : "기록 없음");
+function liveText(live: LiveVersion | null) {
+  if (!live) return "읽지 않음";
+  if (live.error) return `읽지 못함(${live.error})`;
+  return `${live.tag ?? live.sha ?? "모름"}${live.title ? ` 「${live.title}」` : ""}${live.mixed.length > 1 ? ` (바뀌는 중: ${live.mixed.join(", ")})` : ""}`;
+}
+
+const deployStatusTool = defineAgentTool({
+  name: "deploy_status",
+  title: "배포 상태",
+  description:
+    "「배포」 화면의 상태를 돌려준다: 앱·배포 대상마다 마지막 빌드·배포 실행, 실제 사이트의 버전, main 에 들어왔지만 아직 나가지 않은 커밋. 읽기만 하고 배포하지 않는다.",
+  input: z.object({ refresh: z.boolean().default(false).describe("GitHub 와 사이트를 지금 다시 읽는다") }),
+  async execute(input) {
+    const { deploy } = settings;
+    if (!deploy.apps && deploy.targets.length === 0) return { text: "볼 배포 대상이 설정에 없습니다(프로필의 dispatch-board 설정 deploy)." };
+    const status = await getDeployStatus(input);
+    const apps = status.apps.flatMap((app) => [
+      `- ${app.id}`,
+      `  - dev 배포: ${runText(app.dev.deploy)} / 실제: ${liveText(app.dev.live)}`,
+      `  - 운영 빌드: ${runText(app.prod.build)}`,
+      `  - 운영 배포: ${runText(app.prod.deploy)} / 실제: ${liveText(app.prod.live)}`,
+    ]);
+    const targets = status.targets.flatMap((target) => [
+      `- ${target.project} ${target.label} (${target.siteUrl})`,
+      `  - 배포: ${target.run ? runText(target.deploy) : "직접 릴리스"} / 실제: ${liveText(target.live)}`,
+      ...(target.pending?.commits.length ? [`  - 아직 안 나간 커밋 ${target.pending.commits.length}개: ${target.pending.commits.slice(0, 10).map((c) => `${c.sha.slice(0, 7)} ${c.title}`).join(" / ")}`] : []),
+    ]);
+    return {
+      text: [
+        `실행 확인 ${status.runsCheckedAt ?? "아직"}, 사이트 확인 ${status.liveCheckedAt ?? "아직"}`,
+        ...(apps.length ? [`${status.project ?? "앱"} (${status.repo ?? ""})`, ...apps] : []),
+        ...targets,
+        ...status.errors.map((error) => `읽기 오류: ${error}`),
+      ].join("\n"),
+    };
+  },
+});
+
+const plansList = defineAgentTool({
+  name: "plans_list",
+  title: "분배 계획 목록",
+  description: "분배 계획(dispatch 스킬의 계획 파일)을 최근에 고친 순서로 돌려준다. name 을 주면 그 계획의 작업마다 상태·PR·세션·의존을 보여 준다. 계획을 고치는 것은 dispatch 스킬 절차를 따른다.",
+  input: z.object({ name: z.string().optional().describe("계획 이름") }),
+  async execute({ name }) {
+    const { plans } = await listPlans();
+    if (name === undefined) {
+      const line = (plan: (typeof plans)[number]) => {
+        const counts = new Map<string, number>();
+        for (const row of plan.rows) counts.set(row.status || "상태 없음", (counts.get(row.status || "상태 없음") ?? 0) + 1);
+        return `- ${plan.name}: ${plan.goal || "목표 없음"} (작업 ${plan.rows.length}개: ${[...counts].map(([status, n]) => `${status} ${n}`).join(", ") || "없음"}, 고친 시각 ${plan.updatedAt})`;
+      };
+      return { text: plans.map(line).join("\n") || "분배 계획이 없습니다." };
+    }
+    const plan = plans.find((p) => p.name === name);
+    if (!plan) return { isError: true, text: `계획 ${name} 이 없습니다. name 없이 불러 이름을 확인하세요.` };
+    return {
+      text: [
+        `${plan.name}: ${plan.goal || "목표 없음"}`,
+        `레포: ${plan.repo || "없음"} / 분배 세션: ${plan.dispatchSession || "없음"}`,
+        ...plan.rows.map((row) => `- ${row.id} ${row.title} [${row.status || "상태 없음"}] PR: ${row.prUrl ?? (row.pr || "없음")}, 세션: ${row.session || "없음"}, 의존: ${row.deps || "없음"}`),
+      ].join("\n"),
+    };
   },
 });
 
@@ -481,7 +613,11 @@ export const agentTools = (added: readonly AgentToolDefinition[]): AgentToolDefi
   boardAdd,
   boardUpdate,
   boardStart,
+  projectsList,
+  projectsSave,
+  projectsDelete,
   sessionArchive,
+  sessionUnarchive,
   sessionScheduleResume,
   sessionKeepGoing,
   designPick,
@@ -489,6 +625,8 @@ export const agentTools = (added: readonly AgentToolDefinition[]): AgentToolDefi
   componentPlayground,
   routineRuns,
   automationsList,
+  deployStatusTool,
+  plansList,
   ...added,
   ...reviewTools({ prefix: "usage_review", title: "Paseo 사용 리뷰", store: usageReview, files: `${usageLogFile("review")}/`, commits: false, idExample: "PU-003" }),
 ];
