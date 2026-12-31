@@ -155,6 +155,10 @@ test("usage-log: 사용 기록을 쓰고 대화 기록을 모은다", async () =
   put(join(HOME, ".paseo/projects/projects.json"), JSON.stringify([{ projectId: "p", rootPath: root, displayName: "에크미", customName: null }]));
   const { sessions } = await (await load("usage-log/server/sessions.ts")).sessionStats(2);
   assert.deepEqual(sessions.map((row) => [row.id, row.project]).sort(), [["s1", "에크미"], ["s2", "Acme-2"]]);
+  const { usageStatsTool } = await load("usage-log/server/agent-tool.ts");
+  const read = async (input) => (await usageStatsTool.execute({ days: 2, ...input }, {})).text;
+  assert.match(await read({ view: "cost" }), /세션 2개, 호출 2회\n[^]*프로젝트별: [^\n]*에크미[^]*대화 기록: s1/);
+  assert.match(await read({ view: "app" }), /Claude 출력 토큰: opus 10\n/);
 });
 
 test("claude-usage-labels: .credentials.json 에서 로그인을 찾고 임계 알림을 넣는다", async () => {

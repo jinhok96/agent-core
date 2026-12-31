@@ -1,5 +1,7 @@
 import type { PluginHookAgent, PluginServerContext } from "@getpaseo/plugin/server";
+import { usageStatsTool } from "./server/agent-tool";
 import { refreshClaudeTokens } from "./server/claude-tokens";
+import { wantsTools } from "./server/core/assistant";
 import { writeEvents } from "./server/log";
 import { openPaths } from "./server/paths";
 import { sessionStats } from "./server/sessions";
@@ -35,6 +37,14 @@ export default function contribute(server: PluginServerContext) {
   // 세션 비용도 처음 읽을 때 transcript 를 다 훑어 4초쯤 걸리므로 기본 기간(7일)을 미리 읽어 둔다. 그 뒤로는 새 줄만 읽는다.
   void sessionStats(7).catch((error) => console.error("[usage-log] 세션 비용 집계 실패", error));
 
+  server.addHook("agent.open.before", async ({ request }) => {
+    if (!wantsTools(request)) return undefined;
+    return {
+      ...request,
+      tools: [...request.tools, usageStatsTool],
+      appendSystemPrompt: [...(request.appendSystemPrompt ?? []), "Claude 세션 비용이나 Paseo 사용 통계를 물으면 usage_stats 로 읽는다."],
+    };
+  });
   server.addHook("agent.create.after", async ({ agent }) => log("agent.create", agentFields(agent)));
   server.addHook("agent.close.after", async ({ agent }) => log("agent.close", agentFields(agent)));
   server.addHook("agent.archive.after", async ({ agent }) => log("agent.archive", agentFields(agent)));
