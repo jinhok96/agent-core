@@ -68,3 +68,43 @@ paseo plugin ls                                   # 모두 running
 - 다른 기기에서 이 컴퓨터로 접속하면 `~/.config/agent-core/config.json` 의 `paseo.settings` 에 이 기기의 주소를 적습니다([paseo/README.md](../paseo/README.md) 「데이터와 설정」).
 
 설치를 먼저 시험하려면 `--home <빈 폴더>` 를 붙입니다. git·gh·셸 설정과 플러그인 등록까지 모두 그 폴더를 홈으로 봅니다. 프로필 레포도 그 안의 `repos/` 에 받고, 폴더 밖 레포의 git 설정은 바꾸지 않습니다. Windows 의 사용자 `Path` 도 바꾸지 않습니다.
+
+## 4. 컴퓨터 유즈 (선택, macOS)
+
+[LCU](https://github.com/amontlabs/lcu) 는 ChatGPT 데스크톱 앱에 든 컴퓨터 유즈 런타임을 Claude Code 에서 쓰게 하는 오픈소스입니다. OpenAI 가 만든 것이 아닙니다. 등록에 기기마다 다른 절대 경로가 들어가고 업데이트도 LCU 가 관리하므로 `apply` 로 설치하지 않습니다.
+
+| 운영체제 | 상태 |
+|---|---|
+| macOS (Apple Silicon) | 아래대로 설치합니다 |
+| Windows | LCU 가 정식으로 지원하면 추가합니다. 0.18.1 은 후보 단계이고 릴리스에 설치 파일이 없습니다 |
+
+1. [ChatGPT 데스크톱 앱](https://chatgpt.com/download/)을 `/Applications` 에 설치합니다. 로그인하지 않아도 됩니다.
+2. [최신 릴리스](https://github.com/amontlabs/lcu/releases/latest)의 `darwin-arm64.tar.gz` 와 `.sha256` 을 빈 폴더에 받아 설치합니다. `~/.claude/settings.json` 에 훅과 차단 규칙, `~/.claude.json` 에 MCP 서버, `~/.claude/skills` 에 `lcu-approve` 가 더해집니다. `apply` 는 `settings.json` 에 더해진 항목을 지우지 않습니다.
+
+   ```bash
+   shasum -a 256 -c lcu-*-darwin-arm64.tar.gz.sha256   # OK 가 나와야 합니다
+   tar -xzf lcu-*-darwin-arm64.tar.gz
+   cd lcu-*-darwin-arm64/
+   ./scripts/install.sh --agent claude-code --no-chrome --no-audio --yes
+   ```
+
+3. 조작할 앱을 하나씩 허용합니다. Paseo 는 LCU 의 허용 창을 띄우지 못하고 바로 거절하므로(Paseo 0.23.2) 미리 해 둡니다. Touch ID 나 비밀번호로 승인하고, 취소할 때까지 이 기기의 모든 LCU 세션에 적용됩니다.
+
+   ```bash
+   ~/.local/share/lcu/current/bin/lcu apps allow TextEdit
+   ~/.local/share/lcu/current/bin/lcu apps                  # 허용한 앱
+   ~/.local/share/lcu/current/bin/lcu apps revoke TextEdit  # 취소
+   ```
+
+4. 새 세션에서 LCU 로 TextEdit 빈 문서의 스크린샷을 찍게 합니다. 처음에는 macOS 권한이 없어 멈춥니다. 시스템 설정의 「개인정보 보호 및 보안」에서 **서로 다른 앱**에 켭니다.
+
+   | 권한 | 켤 앱 |
+   |---|---|
+   | 손쉬운 사용 | ChatGPT Computer Use |
+   | 화면 및 시스템 오디오 녹음 | ChatGPT (본체) |
+
+   켠 뒤에도 `Computer Use permissions are not granted` 가 나오면 `pkill -x SkyComputerUseService` 로 서비스를 끄고 다시 부릅니다. 다음 호출 때 새로 뜹니다.
+
+- 화면을 읽으면 그 창에 보이는 것이 모델로 갑니다. 「열기」 창이면 파일 이름도 들어갑니다. 필요한 앱만 허용합니다.
+- ChatGPT 앱이 업데이트되면 깨질 수 있습니다. `~/.local/share/lcu/current/bin/lcu doctor` 로 보고, 같은 경로의 `lcu update` 로 올립니다.
+- 지울 때는 [LCU 의 제거 절차](https://github.com/amontlabs/lcu/blob/main/docs/INSTALLATION.md#uninstall)를 따릅니다.
