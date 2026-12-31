@@ -2,7 +2,8 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { addMissingSessionCards, clearArchivePending, getBoard, PARENT_METADATA_KEY, removeRoutineCards, syncSessionCards, type SessionFacts } from "./board";
-import { expandHome } from "./core/system";
+import { subscriptionRows } from "./agent-store";
+import { expandHome, WINDOWS } from "./core/system";
 import { cli } from "./exec";
 import { awaitingTurnEnd, DELETED_COLUMN, isRoutineLabels, prUrlsOf, scheduledResumeAt, type PrInfo } from "../shared/contracts";
 import { keepGoingOf } from "../shared/keep-going";
@@ -184,6 +185,7 @@ export async function findWatchingIds(paseo: PaseoApi, agents: TreeAgent[]) {
 /** 이 호스트 세션끼리의 구독(subscribe_agent)을 [구독한 세션, 대상 세션] 으로 읽는다. SDK 에 목록이 없어 데몬 DB 를 읽기 전용으로 본다. 못 읽으면 빈 목록. */
 async function agentSubscriptions(): Promise<[string, string][]> {
   try {
+    if (WINDOWS) return subscriptionRows(); // Windows 에는 sqlite3 명령이 없다.
     const out = await cli("sqlite3", [
       "-readonly",
       "-separator", "\t",

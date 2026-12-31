@@ -271,7 +271,8 @@ export async function appendHtmlCards(paseo: PaseoApi, agentId: string, items: T
   );
   const paths = htmlPathsIn(text)
     .map((p) => fullPath(p))
-    .filter((p) => !picked.has(p) && existsSync(p) && statSync(p).isFile() && !existsSync(join(dirname(p), "results.json")));
+    // Windows 에서 `//호스트/…` 는 네트워크 폴더다. 답변에 적혔다고 그 컴퓨터에 접속하지 않는다.
+    .filter((p) => !p.startsWith("\\\\") && !picked.has(p) && existsSync(p) && statSync(p).isFile() && !existsSync(join(dirname(p), "results.json")));
   for (const path of paths.slice(0, MAX_CARDS)) {
     await handle.timeline.append({ type: "plugin", id: `html-file:${path}`, kind: HTML_FILE_KIND, version: 1, data: { path, at: Date.now() } });
   }

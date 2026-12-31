@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import fs, { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { REPO } from "../fakes.mjs";
 import { BIN, command, context, HOME, load, put, WINDOWS } from "./setup.mjs";
@@ -90,6 +92,24 @@ test("홈 폴더 아래에서 띄운 서버의 포트·폴더·명령줄·환경
   assert.deepEqual(await readEnv(inside.child.pid, "PASEO_TERMINAL_ID"), [null]);
 });
 
+/** Windows 의 win-procs 가 낸 목록(found)을 change 로 고쳐 주는 동안 run 을 돌린다. */
+async function withWinProcs(change, run) {
+  const path = join(SHARE, "bin/win-procs");
+  renameSync(`${path}.exe`, `${path}-real.exe`);
+  command(path, `
+    import { execFileSync } from "node:child_process";
+    const args = process.argv.slice(2);
+    const found = JSON.parse(execFileSync(${JSON.stringify(`${path}-real.exe`)}, args, { encoding: "utf8", maxBuffer: 1e8 }));
+    ${change}
+    console.log(JSON.stringify(found));`);
+  try {
+    await run();
+  } finally {
+    rmSync(`${path}.cmd`);
+    renameSync(`${path}-real.exe`, `${path}.exe`);
+  }
+}
+
 test("보관된 세션이 남긴 서버만 끈다", { skip: NO_PS || (LINUX && "ps 가 환경 변수를 내지 않는다") }, async () => {
   const { findLeftoverServers, stopLeftoverServers } = await server("leftover-servers");
   const agents = [
@@ -115,6 +135,15 @@ test("보관된 세션이 남긴 서버만 끈다", { skip: NO_PS || (LINUX && "
   await until(() => !alive(left) && !alive(terminal));
   assert.ok(kept.every(alive), "남겨야 할 서버를 껐다");
   assert.deepEqual(await findLeftoverServers(paseo), []);
+  if (!WINDOWS) return;
+  // 주인을 알아보는 사이 같은 번호를 다른 프로세스가 받았다.
+  const reused = await serve(cwd, { PASEO_AGENT_ID: "s-done" });
+  await withWinProcs('if (args.includes("--pid") && !args.includes("--env")) for (const p of found) p.started += 1;', async () => {
+    assert.deepEqual(pids(await findLeftoverServers(paseo)), [reused.child.pid]);
+    await stopLeftoverServers(paseo);
+  });
+  await new Promise((wait) => setTimeout(wait, 500));
+  assert.ok(alive(reused), "다른 프로세스가 된 번호를 껐다");
 });
 
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
@@ -143,8 +172,8 @@ function worktree(name) {
 
 test("끝난 하위 세션의 워크트리만 치우고, 쓰는 중이거나 커밋 안 한 작업이 있으면 남긴다", { skip: NO_PS }, async () => {
   const { findLeftoverWorktrees, removeLeftoverWorktrees } = await server("leftover-worktrees");
-  const names = ["a1", "a1b", "named", "dirty", "ahead", "live", "top"];
-  const [a1, a1b, named, dirty, ahead, live, top] = names.map(worktree);
+  const names = ["a1", "a1b", "named", "dirty", "ahead", "live", "top", "sub"];
+  const [a1, a1b, named, dirty, ahead, live, top, sub] = names.map(worktree);
   // 끝난 워크트리의 node_modules 는 바깥 폴더로 이어진 연결과 긴 경로를 품는다. 연결 너머는 남아야 한다.
   const shared = put(join(HOME, "공용", "keep.txt"), "남음");
   symlinkSync(join(HOME, "공용"), join(a1, "node_modules", "linked"), "junction");
@@ -155,22 +184,36 @@ test("끝난 하위 세션의 워크트리만 치우고, 쓰는 중이거나 커
   put(join(ahead, "b.txt"), "b\n");
   git(ahead, "add", "b.txt");
   git(ahead, "commit", "-qm", "푸시 안 함");
+  // 서브모듈 안의 커밋이 푸시됐는지는 알 수 없다.
+  mkdirSync(join(sub, "lib"));
+  git(sub, "update-index", "--add", "--cacheinfo", `160000,${git(sub, "rev-parse", "HEAD")},lib`);
+  git(sub, "commit", "-qm", "서브모듈");
+  git(sub, "push", "-q", "origin", "sub");
+  // 앞선 점검이 지우다 만 것.
+  const removing = join(HOME, ".paseo", "worktrees", ".removing");
+  if (WINDOWS) put(join(removing, "left", "node_modules", "a.js"), "");
   const workspaces = names.map((name) => ({ id: `w-${name}`, workspaceKind: "worktree", workspaceDirectory: name === "a1" ? join("~", ".paseo", "worktrees", "r1", name) : join(worktrees, name) }));
   const agents = names.map((name) => ({ id: name, status: "idle", cwd: join(worktrees, name), workspaceId: `w-${name}`, archivedAt: name === "live" ? null : HOUR_AGO, parentAgentId: name === "top" ? null : "parent" }));
   const paseo = daemon({ agents, workspaces });
   // 데몬은 워크스페이스나 폴더로 걸러 준다.
   paseo.agents.list = async ({ filter }) => ({ entries: agents.filter((a) => a.workspaceId === filter.workspaceId || a.cwd === filter.cwd).map((agent) => ({ agent })) });
 
-  await until(async () => (await findLeftoverWorktrees(paseo)).length === 3); // 띄운 프로세스가 목록에 나올 때까지
+  await until(async () => (await findLeftoverWorktrees(paseo)).length === 4); // 띄운 프로세스가 목록에 나올 때까지
   const found = await findLeftoverWorktrees(paseo);
-  assert.deepEqual(found.map(({ dir, unsaved }) => [dir, unsaved]), [[a1, false], [dirty, true], [ahead, true]]);
+  assert.deepEqual(found.map(({ dir, unsaved }) => [dir, unsaved]), [[a1, false], [dirty, true], [ahead, true], [sub, false]]);
+  if (WINDOWS) {
+    // 셸이나 개발 도구가 어디를 쓰는지 읽을 수 없으면 아무것도 지우지 않는다.
+    await withWinProcs('for (const p of found) if (p.command?.includes("setInterval")) p.cwd = null;', () => removeLeftoverWorktrees(paseo));
+    for (const dir of [a1, dirty, ahead]) assert.ok(existsSync(join(dir, "node_modules")), dir);
+  }
   await removeLeftoverWorktrees(paseo);
   assert.ok(!existsSync(a1) && !existsSync(`${a1}.removing`));
+  if (WINDOWS) assert.deepEqual(readdirSync(removing), []);
   assert.equal(readFileSync(shared, "utf8"), "남음");
   assert.ok(!git(repo, "worktree", "list", "--porcelain").split("\n").some((line) => line.endsWith("/a1")), "git 에 기록이 남았다");
   for (const dir of [dirty, ahead]) assert.ok(existsSync(join(dir, ".env")) && !existsSync(join(dir, "node_modules")), dir);
   assert.ok(existsSync(join(dirty, "새 파일.txt")) && existsSync(join(ahead, "b.txt")));
-  for (const dir of [a1b, named, live, top]) assert.ok(existsSync(join(dir, "node_modules", "pkg", "index.js")), dir);
+  for (const dir of [a1b, named, live, top, sub]) assert.ok(existsSync(join(dir, "node_modules", "pkg", "index.js")), dir);
 });
 
 test("Windows: 목록으로는 알 수 없어도 파일을 연 프로세스가 있으면 워크트리를 하나도 지우지 않는다", { skip: !WINDOWS && "파일을 열어도 폴더를 지울 수 있다" }, async () => {
@@ -228,6 +271,17 @@ test("package.json 의 dev 를 로그인 셸로 켜고 그 포트를 찾아낸�
   assert.deepEqual((await getAppServers(paseo, "w")).apps.map(({ port, outside }) => [port, outside]), [[own.port, true]]);
 });
 
+test("다른 세션이 끝나기를 기다리는 세션은 일하는 중으로 본다", { skip: !WINDOWS && spawnSync("sqlite3", ["-version"]).error && "sqlite3 가 없다" }, async () => {
+  mkdirSync(join(HOME, ".paseo"), { recursive: true });
+  const db = new DatabaseSync(join(HOME, ".paseo", "paseo.db"));
+  db.exec("CREATE TABLE agent_subscriptions (subscriber_agent_id TEXT, target_agent_id TEXT, target_server_id TEXT)");
+  db.exec("INSERT INTO agent_subscriptions VALUES ('waits', 'busy', NULL), ('other-host', 'busy', 'srv'), ('over', 'done', NULL)");
+  db.close();
+  const { findWatchingIds } = await server("watch");
+  const agents = [["waits", "idle"], ["other-host", "idle"], ["over", "idle"], ["busy", "running"], ["done", "idle"]].map(([id, status]) => ({ id, status, archivedAt: null }));
+  assert.deepEqual([...(await findWatchingIds(daemon({}), agents))], ["waits"]);
+});
+
 test("PR 웹훅 전달기를 붙이고, 내려갈 때 gh 가 띄운 프로세스까지 끈다", async () => {
   const beat = join(HOME, "beat");
   command(join(SHARE, "bin/gh"), `
@@ -279,7 +333,7 @@ test("세션이 적은 경로를 절대 경로로 바꾼다", () => {
   assert.equal(fullPath("b", join(HOME, "a")), join(HOME, "a", "b"));
   assert.ok(samePath(HOME, HOME) && !samePath(HOME, join(HOME, "a")));
   if (!WINDOWS) return assert.equal(fullPath("/c/a"), "/c/a");
-  assert.equal(fullPath("/c/Users/runner/a.html"), "c:\\Users\\runner\\a.html");
+  assert.equal(fullPath("/c/Users/runner/a.html"), "C:\\Users\\runner\\a.html");
   assert.equal(fullPath("C:/Users/runner"), "C:\\Users\\runner");
   assert.ok(samePath("c:/Repo", "C:\\repo\\"));
 });
@@ -296,17 +350,32 @@ test("화면과 함께 쓰는 경로 함수는 어느 컴퓨터의 경로든 받
   assert.equal(pathWithin("c:\\Repo\\src\\a.ts", "C:/repo"), "src/a.ts");
 });
 
-test("답변에 적힌 HTML 파일을 찾아 레포 안의 자산만 실어 준다", async () => {
+test("답변에 적힌 HTML 파일을 찾아 레포 안의 자산만 실어 준다", async (t) => {
   const { htmlPathsIn } = await load("dispatch-board/shared/html-file.ts");
   assert.deepEqual(htmlPathsIn("`~/a.html` (C:\\b\\c.html) [보기](C:/d/e.htm) https://x.y/z.html"), ["~/a.html", "C:\\b\\c.html", "C:/d/e.htm"]);
   makeRepo();
+  /** 같은 파일을 Windows 의 네트워크 폴더로 적은 것. */
+  const share = (path) => `\\\\localhost\\${path.replace(":", "$")}`;
   put(join(repo, "out", "style.css"), "body { color: red }");
   put(join(HOME, "밖.css"), "body { color: blue }");
-  const page = put(join(repo, "out", "page.html"), '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="/out/style.css"><link rel="stylesheet" href="../../../밖.css">');
-  const { readHtmlFile } = await server("html-file");
+  const page = put(join(repo, "out", "page.html"), '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="/out/style.css"><link rel="stylesheet" href="../../../밖.css">' + `<link rel="stylesheet" href="${share(join(HOME, "밖.css"))}">`);
+  const { readHtmlFile, appendHtmlCards } = await server("html-file");
   const { html } = await readHtmlFile({ path: page });
   assert.equal(html.match(/color: red/g).length, 2);
   assert.ok(!html.includes("color: blue"));
+
+  const cards = [];
+  const paseo = { agents: { ref: () => ({ timeline: { append: async (row) => cards.push(row.data.path) } }) } };
+  // 답변의 경로는 빈칸에서 끝나 임시 홈에 둘 수 없다.
+  const plain = mkdtempSync(join(tmpdir(), "cards-"));
+  t.after(() => rmSync(plain, { recursive: true }));
+  const [picked, report] = ["picked.html", "report.html"].map((name) => put(join(plain, name), ""));
+  const bash = (path) => (WINDOWS ? path.replaceAll("\\", "/").replace(/^([A-Z]):/, (_, drive) => `/${drive.toLowerCase()}`) : path);
+  await appendHtmlCards(paseo, "a", [
+    { type: "tool_call", name: "design_pick", detail: { input: { paths: [picked] } } },
+    { type: "assistant_message", text: [bash(picked), bash(report), ...(WINDOWS ? [share(report).replaceAll("\\", "/")] : [])].map((path) => `\`${path}\``).join("\n") },
+  ]);
+  assert.deepEqual(cards, [report]);
 });
 
 test("컴포넌트를 esbuild 로 묶어 카드로 띄운다", async () => {

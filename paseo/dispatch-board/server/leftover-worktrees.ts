@@ -1,4 +1,6 @@
-import { rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { expandHome, isInside, rename, WINDOWS } from "./core/system";
@@ -17,6 +19,8 @@ import { winProcs, type WinProcess } from "./ports";
  */
 
 const worktrees = () => paseoFile("worktrees");
+/** Windows 에서 지우기로 한 폴더를 옮겨 두는 곳. 지우다 앱이 꺼져도 다음 점검이 여기 남은 것을 마저 지운다. */
+const removing = () => paseoFile("worktrees", ".removing");
 /** 다시 만들 수 있는 폴더. 커밋·푸시 안 한 작업이 있어 워크트리를 남길 때도 지운다(용량의 대부분). */
 const REBUILDABLE = /(?:^|\/)(?:node_modules|\.next|\.turbo)\/$/;
 
@@ -41,8 +45,9 @@ async function windowsProcessText() {
   const unknown = (found: WinProcess[]) => found.filter((p) => p.cwd === null && TOOL.test(p.name)).map((p) => p.pid);
   // 조회하는 사이 끝난 프로세스도 읽지 못한 것으로 나와 한 번 더 본다.
   const first = unknown(all);
-  if (first.length && unknown(await winProcs("--pid", first.join(","))).length) return null;
-  return all.map((p) => `${p.cwd ?? ""}\n${p.command ?? ""}`).join("\n");
+  const again = first.length ? await winProcs("--pid", first.join(",")) : [];
+  if (unknown(again).length) return null;
+  return [...all, ...again].map((p) => `${p.cwd ?? ""}\n${p.command ?? ""}`).join("\n");
 }
 
 /**
@@ -107,25 +112,45 @@ export async function findLeftoverWorktrees(paseo: PaseoApi): Promise<LeftoverWo
 }
 
 /**
- * Windows 에서 폴더째 지운다. 그 안을 작업 폴더로 쓰거나 파일을 연 프로세스가 있으면 이름을 바꾸지 못하므로, 하나도 지우기 전에 던지고 그대로 남는다.
- * git 은 폴더 연결(junction)을 따라 들어가 그 너머의 원본까지 지울 수 있고 긴 경로에서 멈추므로, 연결만 지우는 Node 로 지운다.
+ * Windows 에서 폴더를 removing 으로 옮긴다. 그 안을 작업 폴더로 쓰거나 파일을 연 프로세스가 있으면 이름을 바꾸지 못하므로, 하나도 지우기 전에
+ * 던지고 그대로 남는다.
  */
-async function removeFolder(path: string, moved = async (): Promise<unknown> => undefined) {
-  const from = resolve(path);
-  const away = `${from}.removing`;
-  await rename(from, away);
-  await moved().catch(async (error: unknown) => {
-    await rename(away, from);
+async function moveAway(path: string) {
+  await mkdir(removing(), { recursive: true });
+  await rename(resolve(path), join(removing(), randomUUID()));
+}
+
+/** git 은 폴더 연결(junction)을 따라 들어가 그 너머의 원본까지 지울 수 있고 긴 경로에서 멈추므로, 연결만 지우는 Node 로 지운다. */
+async function emptyRemoving() {
+  for (const name of await readdir(removing()).catch(() => [])) {
+    await rm(join(removing(), name), { recursive: true, force: true, maxRetries: 5 }).catch((error: unknown) => {
+      console.error("[dispatch-board] 옮겨 둔 폴더 삭제 실패, 다음 점검에서 다시 지움", error instanceof Error ? error.message : error);
+    });
+  }
+}
+
+/** Windows 에서 워크트리를 지운다. 폴더를 먼저 옮기면 git 이 안을 볼 수 없으므로, 강제하지 않은 `git worktree remove` 가 막는 것을 여기서 막는다. */
+async function removeWindowsWorktree(dir: string, forget: () => Promise<unknown>) {
+  if ((await cli("git", ["-C", dir, "status", "--porcelain", "--ignore-submodules=none"])).trim()) throw new Error("커밋 안 한 변경이 생겼습니다");
+  const modules = (await cli("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-path", "modules"])).trim();
+  if (existsSync(modules) || /^160000 /m.test(await cli("git", ["-C", dir, "ls-files", "--stage"]))) throw new Error("서브모듈이 있습니다");
+  // 기록을 지우기 전에는 되돌릴 수 있게 옆에 둔다. removing 에 든 것은 묻지 않고 지운다.
+  const aside = `${dir}.removing`;
+  await rename(dir, aside);
+  try {
+    await forget(); // 폴더가 없으면 git 은 워크트리 기록만 지운다.
+  } catch (error) {
+    await rename(aside, dir);
     throw error;
-  });
-  await rm(away, { recursive: true, force: true, maxRetries: 5 });
+  }
+  await moveAway(aside);
 }
 
 export async function removeLeftoverWorktrees(paseo: PaseoApi) {
   for (const { dir, unsaved, rebuildable } of await findLeftoverWorktrees(paseo)) {
     try {
       if (unsaved) {
-        for (const path of rebuildable) await (WINDOWS ? removeFolder(path) : rm(path, { recursive: true, force: true }));
+        for (const path of rebuildable) await (WINDOWS ? moveAway(path) : rm(path, { recursive: true, force: true }));
         console.log(`[dispatch-board] 끝난 하위 세션 워크트리의 의존성·빌드 캐시 ${rebuildable.length}개 삭제(커밋·푸시 안 한 작업이 있어 워크트리는 남김): ${dir}`);
         continue;
       }
@@ -133,13 +158,11 @@ export async function removeLeftoverWorktrees(paseo: PaseoApi) {
       // 워크스페이스 보관은 폴더 삭제가 실패해도 기록은 보관해, 남은 폴더가 다음 점검에서 빠지므로 쓰지 않는다.
       const gitDir = (await cli("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"])).trim();
       const forget = () => cli("git", ["--git-dir", gitDir, "worktree", "remove", dir], { timeout: REMOVE_TIMEOUT_MS });
-      if (!WINDOWS) await forget();
-      // 폴더를 옮긴 뒤에는 git 이 변경을 볼 수 없어 바로 앞에서 다시 본다. 폴더가 없으면 git 은 워크트리 기록만 지운다.
-      else if ((await cli("git", ["-C", dir, "status", "--porcelain"])).trim()) continue;
-      else await removeFolder(dir, forget);
+      await (WINDOWS ? removeWindowsWorktree(dir, forget) : forget());
       console.log(`[dispatch-board] 끝난 하위 세션 워크트리 삭제: ${dir}`);
     } catch (error) {
       console.error(`[dispatch-board] 끝난 하위 세션 워크트리 정리 실패: ${dir}`, error instanceof Error ? error.message : error);
     }
   }
+  if (WINDOWS) await emptyRemoving();
 }

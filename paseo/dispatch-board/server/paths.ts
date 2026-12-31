@@ -27,7 +27,11 @@ export const usageLogFile = (name: string) => dataPath(opened(), `usage-log/${na
 export const paseoFile = (...path: string[]) => join(paseoHome(opened()), ...path);
 
 /** 세션이 명령이나 답변에 적은 경로를 절대 경로로. Windows 의 세션은 Git Bash 라 `C:\…` 를 `/c/…` 로도 적는다. */
-export const fullPath = (path: string, from = "") => resolve(from, expandHome(WINDOWS ? path.replace(/^\/([a-z])(?:\/|$)/i, "$1:/") : path));
+export function fullPath(path: string, from = "") {
+  if (!WINDOWS) return resolve(from, expandHome(path));
+  // 같은 파일이 두 이름이 되지 않게 드라이브 글자는 대문자로 맞춘다.
+  return resolve(from, expandHome(path.replace(/^\/([a-z])(?:\/|$)/i, "$1:/"))).replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+}
 
 /** 같은 폴더인지. Windows 에서는 구분자와 대소문자를 가리지 않는다. */
 export const samePath = (a: string, b: string) => isInside(a, b) && isInside(b, a);
