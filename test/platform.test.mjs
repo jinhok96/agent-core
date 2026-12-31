@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { WINDOWS, launch, removeFile, replaceFile } from "../lib/platform.mjs";
-import { buildShims, firstGh, python3Command, registerUserPath } from "../lib/windows.mjs";
+import { buildTools, firstGh, python3Command, registerUserPath } from "../lib/windows.mjs";
 import { REPO, script } from "./fakes.mjs";
 
 const only = { skip: !WINDOWS && "Windows 에만 있는 단계" };
@@ -80,13 +80,30 @@ test("python3.exe 는 Python 3 을 부르고 인자·입력·종료 코드를 �
   assert.ok(python3Command());
   const share = setup(t);
   mkdirSync(join(share, "bin"));
-  writeFileSync(join(share, "bin/shim.rs"), readFileSync(join(REPO, "bin/shim.rs")));
+  for (const name of ["shim.rs", "win-procs.rs"]) copyFileSync(join(REPO, "bin", name), join(share, "bin", name));
   writeFileSync(join(share, "bin/python3.exe"), "옛것");
-  buildShims(share, ["bin/shim.rs"]);
+  buildTools(share, ["bin/shim.rs"]);
   const code = "import sys; print(sys.version_info[0], sys.argv[1:], sys.stdin.read()); sys.exit(5)";
   const result = spawnSync(join(share, "bin/python3.exe"), ["-c", code, "a b", 'c"d'], { encoding: "utf8", input: "in" });
   assert.deepEqual([result.stdout.trim(), result.status], [`3 ['a b', 'c"d'] in`, 5], result.stderr);
-  assert.deepEqual(readdirSync(join(share, "bin")).sort(), ["gh.exe", "python3.exe", "shim.rs"]);
+  assert.deepEqual(readdirSync(join(share, "bin")).sort(), ["gh.exe", "paseo.exe", "python3.exe", "shim.rs", "win-procs.exe", "win-procs.rs"]);
+});
+
+test("python3 과 python 이 .bat 로만 있어도 자식 프로세스가 부를 python3.exe 를 만든다", only, (t) => {
+  const real = execFileSync("python", ["-c", "import sys; sys.stdout.buffer.write(sys.executable.encode())"], { encoding: "utf8" });
+  const root = setup(t);
+  const share = join(root, "share");
+  const shims = join(root, "shims");
+  for (const dir of [join(share, "bin"), shims]) mkdirSync(dir, { recursive: true });
+  for (const name of ["shim.rs", "win-procs.rs"]) copyFileSync(join(REPO, "bin", name), join(share, "bin", name));
+  for (const name of ["python3.bat", "python.bat"]) writeFileSync(join(shims, name), `@"${real}" %*\r\n`);
+  const path = process.env.PATH;
+  t.after(() => (process.env.PATH = path));
+  // py.exe 가 있는 Windows 폴더도 뺀다.
+  process.env.PATH = [shims, join(process.env.SystemRoot, "System32")].join(delimiter);
+  buildTools(share, []);
+  const result = spawnSync(join(share, "bin/python3.exe"), ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" });
+  assert.deepEqual([result.stdout.trim(), result.status], ["3", 0], result.stderr);
 });
 
 test("사용자 PATH 는 맨 앞에 한 번만 넣고 있던 값은 풀지 않고 남긴다", only, (t) => {

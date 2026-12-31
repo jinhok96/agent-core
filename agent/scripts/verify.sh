@@ -29,7 +29,9 @@ explicit=1
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "git 저장소 안에서 실행하세요" >&2; exit 2; }
 cd "$root" || exit 2
 # 워크트리마다 폴더를 나눠, 다른 세션이 같은 패키지를 동시에 검증해도 로그·종료 코드 파일이 겹치지 않게 한다.
-logdir="${TMPDIR:-/tmp}/verify/$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
+tmp=${TMPDIR:-/tmp}
+[[ $OSTYPE == msys* || $OSTYPE == cygwin* ]] && tmp=$(cygpath -m "$tmp")  # 파일을 읽는 도구는 Git Bash 의 /tmp 를 모른다
+logdir="$tmp/verify/$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
 mkdir -p "$logdir"
 
 # 패키지 이름 -> 정의된 스크립트 목록

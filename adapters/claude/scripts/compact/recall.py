@@ -8,8 +8,12 @@
 """
 import json
 import math
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import host  # noqa: E402,F401
 
 LIMIT = 8          # 검색 결과 개수
 SNIPPET = 700      # 결과마다 보여 줄 글자 수
@@ -18,7 +22,7 @@ SHOW = 6000        # --show 로 보여 줄 글자 수
 
 def records(path):
     names, skip = {}, set()
-    for i, line in enumerate(open(path, errors="ignore")):
+    for i, line in enumerate(open(path, errors="ignore", encoding="utf-8")):
         try:
             d = json.loads(line)
         except Exception:

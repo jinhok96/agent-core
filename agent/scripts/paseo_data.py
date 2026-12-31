@@ -8,6 +8,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import host  # noqa: E402,F401
+
 
 def config():
     try:
@@ -19,7 +22,7 @@ def config():
 
 def data_path(name):
     home = os.environ.get("PASEO_HOME") or "~/.paseo"
-    return os.path.expanduser(config().get("paseoData", {}).get(name) or f"{home}/plugin-data/{name}")
+    return os.path.expanduser(config().get("paseoData", {}).get(name) or f"{home}/plugin-data/{name}").replace(os.sep, "/")
 
 
 if __name__ == "__main__":

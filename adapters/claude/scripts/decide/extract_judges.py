@@ -4,6 +4,8 @@
 프롬프트를 고칠 때 본 표본과 다른 기간의 표본(예: 28 14 holdout)으로 한 번 더 채점한다.
 대화 원문이 들어 있어 이 기기 밖이나 git 에 두지 않는다. 자르는 길이는 플러그인 서버 코드와 같게 둔다."""
 import glob, json, os, random, re, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from host import TMP_PROJECT  # noqa: E402
 
 OUT = os.path.expanduser("~/.claude/state/decide/judges")
 AUTO = re.compile(r"^(\[(auto-resume|session-keeper|하위 세션 직접 입력|하위 턴 종료|scheduled-resume|compact|계속|secrets_run)|<task-notification|Paseo change request|Agent [0-9a-f]{8})")
@@ -21,7 +23,7 @@ def text_of(c):
 
 def turns(path):
     out = []
-    for line in open(path, errors="ignore"):
+    for line in open(path, errors="ignore", encoding="utf-8"):
         if '"type":"user"' not in line and '"type":"assistant"' not in line:
             continue
         try:
@@ -49,7 +51,7 @@ def main(days, until=0, part=""):
     now = time.time()
     progress, asks, routine = [], [], []
     for path in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl"))):
-        if not until * 86400 <= now - os.path.getmtime(path) < days * 86400 or "-private-tmp" in path or "-var-folders" in path:
+        if not until * 86400 <= now - os.path.getmtime(path) < days * 86400 or any(name in path for name in TMP_PROJECT) or "-var-folders" in path:
             continue
         all_turns = turns(path)
         if not all_turns:
@@ -74,7 +76,7 @@ def main(days, until=0, part=""):
     auto, user = [p for p in progress if p["auto"]], [p for p in progress if not p["auto"]]
     pick = lambda rows, n: random.sample(rows, min(n, len(rows)))
     for file, rows in {"progress": pick(user, 110) + pick(auto, 90), "asks": pick(asks, 40), "routine": pick(routine, 90)}.items():
-        with open(f"{out}/{file}.jsonl", "w") as f:
+        with open(f"{out}/{file}.jsonl", "w", encoding="utf-8") as f:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
         print(file, len(rows))
     print("모집단: 사용자 턴", len(user), "자동 턴", len(auto), "부탁 묶음", len(asks))

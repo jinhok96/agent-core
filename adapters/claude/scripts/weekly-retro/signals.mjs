@@ -21,6 +21,7 @@
 // 거부는 CLI 가 찍는 toolDenialKind 로 센다(interrupted·cancelled 는 거부가 아니다). 훅은 기록에 남은 실행의
 // durationMs 로 센다 — 출력 없이 성공한 실행은 기록에 남지 않으므로 횟수는 하한이다.
 import fs from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +30,9 @@ if (!start || !end || !outDir) {
   console.error('사용법: signals.mjs <시작> <끝> <출력 폴더>');
   process.exit(1);
 }
-const ROOT = path.join(process.env.HOME, '.claude/projects');
+const ROOT = path.join(homedir(), '.claude/projects');
+// 시험 공간의 기록 폴더는 이것으로 시작한다. Windows 는 Git Bash 의 /tmp 도 사용자 임시 폴더다.
+const TMP_PROJECT = process.platform === 'win32' ? `${tmpdir().replace(/[^a-zA-Z0-9]/g, '-')}-` : '-private-tmp-';
 const startMs = Date.parse(start);
 const CAP_EVENTS = 40; // 세션당 발췌 사건 수 상한
 const clip = (s, n) => {
@@ -251,7 +254,7 @@ function listSessions() {
   for (const p of fs.readdirSync(ROOT).sort()) {
     const dir = path.join(ROOT, p);
     if (!fs.statSync(dir).isDirectory()) continue;
-    if (p.startsWith('-private-tmp-')) {
+    if (p.startsWith(TMP_PROJECT)) {
       skippedTmp += fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl') && fs.statSync(path.join(dir, f)).mtimeMs >= startMs).length;
       continue;
     }

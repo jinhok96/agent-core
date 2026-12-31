@@ -3,6 +3,8 @@
 
 설치한 파일(model-guide/)을 고치면 다음 apply 가 막히므로 측정은 따로 둔다."""
 import collections, datetime, glob, json, os, statistics, sys, time
+sys.path.insert(0, os.path.expanduser("~/.claude/scripts"))
+import host  # noqa: E402,F401
 
 DAYS = 14
 HOME = os.path.expanduser("~/.claude")
@@ -14,8 +16,8 @@ ctx, turns, subs, compacts = [], [], 0, 0
 for path in glob.glob(f"{HOME}/projects/**/*.jsonl", recursive=True):
     if os.path.getmtime(path) < cut:
         continue
-    is_sub, peak, users, seen = "/subagents/" in path, 0, 0, set()
-    for line in open(path, errors="ignore"):
+    is_sub, peak, users, seen = f"{os.sep}subagents{os.sep}" in path, 0, 0, set()
+    for line in open(path, errors="ignore", encoding="utf-8"):
         try:
             row = json.loads(line)
         except ValueError:
@@ -52,6 +54,6 @@ lines = [
     "- 도구 호출 비중: " + ", ".join(f"{t} {n * 100 / total:.0f}%" for t, n in tools.most_common(8)),
 ]
 os.makedirs(os.path.dirname(DOC), exist_ok=True)
-with open(DOC, "w") as f:
+with open(DOC, "w", encoding="utf-8") as f:
     f.write("\n".join(lines) + "\n")
 print("\n".join(lines))

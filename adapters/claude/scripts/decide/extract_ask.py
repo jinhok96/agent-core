@@ -2,6 +2,8 @@
 """transcript 에서 턴 끝 마지막 어시스턴트 텍스트를 뽑아 ask-guard 채점용 데이터셋(jsonl)을 만든다.
 사용: extract_ask.py <일수> <출력.jsonl>"""
 import json, os, re, sys, time, glob
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import host  # noqa: E402,F401
 
 ASK = re.compile(r"(할까요|하실까요|드릴까요|볼까요|둘까요|갈까요|넣을까요|뺄까요|좋을까요|어떨까요|될까요|정해 주세요|골라 주세요|선택해 주세요|결정해 주세요|알려 주세요|말씀해 주세요|원하시면|[가-힣]\s*\?)")
 FENCE = re.compile(r"```[\s\S]*?```"); INLINE = re.compile(r"`[^`\n]*`")
@@ -24,7 +26,7 @@ def text_of(c):
 
 def turns(path):
     cur = None
-    for line in open(path, errors="ignore"):
+    for line in open(path, errors="ignore", encoding="utf-8"):
         try: m = json.loads(line)
         except Exception: continue
         if m.get("isSidechain"): continue
@@ -50,7 +52,7 @@ def turns(path):
 days, out = int(sys.argv[1]), sys.argv[2]
 cut = time.time() - days * 86400
 n = 0
-with open(out, "w") as f:
+with open(out, "w", encoding="utf-8") as f:
     for p in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
         if os.path.getmtime(p) < cut: continue
         for i, t in enumerate(turns(p)):

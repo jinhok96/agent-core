@@ -17,13 +17,14 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from extract import extract, render  # noqa: E402
+from extract import extract, render  # noqa: E402  (scripts/ 도 import 자리에 넣는다)
+from host import NO_WINDOW, WINDOWS, slash  # noqa: E402
 
 JUDGE_AT = 250_000
 HARD_AT = 350_000
 REMIND_STEP = 50_000
 NOTIFY_AT = 100_000
-STATE = os.path.expanduser("~/.claude/state/compact")
+STATE = slash(os.path.expanduser("~/.claude/state/compact"))
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "compact-instructions.md")
 
 
@@ -33,12 +34,12 @@ def key(inp):
 
 def path(inp, ext):
     os.makedirs(STATE, exist_ok=True)
-    return os.path.join(STATE, f"{key(inp)}.{ext}")
+    return f"{STATE}/{key(inp)}.{ext}"
 
 
 def load(inp):
     try:
-        return json.load(open(path(inp, "json")))
+        return json.load(open(path(inp, "json"), encoding="utf-8"))
     except Exception:
         return {}
 
@@ -46,7 +47,7 @@ def load(inp):
 def save(inp, st):
     # 같은 세션의 훅(병렬 도구 호출의 PostToolUse 등)이 겹쳐 읽어도 반쯤 쓴 파일을 보지 않게 바꿔 끼운다.
     p = path(inp, "json")
-    with open(f"{p}.{os.getpid()}.tmp", "w") as f:
+    with open(f"{p}.{os.getpid()}.tmp", "w", encoding="utf-8") as f:
         json.dump(st, f)
     os.replace(f"{p}.{os.getpid()}.tmp", p)
 
@@ -80,7 +81,7 @@ def context_tokens(transcript):
 def live_git(cwd):
     def run(*a):
         try:
-            return subprocess.run(["git", "-C", cwd, *a], capture_output=True, text=True, timeout=10).stdout.strip()
+            return subprocess.run(["git", "-C", cwd, *a], capture_output=True, text=True, timeout=10, encoding="utf-8").stdout.strip()
         except Exception:
             return ""
     if not cwd or run("rev-parse", "--is-inside-work-tree") != "true":
@@ -222,7 +223,7 @@ def on_precompact(inp):
     except Exception as e:
         # 옛 스냅샷이 이번 compact 직전 상태로 복원되지 않게 실패를 남긴다.
         snap = f"# 기계 추출 실패\n\n`{type(e).__name__}: {e}`. 트랜스크립트를 recall.py 로 찾아 확인합니다.\n"
-    open(path(inp, "md"), "w").write(snap)
+    open(path(inp, "md"), "w", encoding="utf-8").write(snap)
     st = load(inp)
     st.pop("queued_at", None)
     carry = merged_messages(inp.get("custom_instructions"))
@@ -231,7 +232,7 @@ def on_precompact(inp):
         st["carry_at"] = time.time()
     st["reminded_ctx"] = 0
     save(inp, st)
-    print(open(TEMPLATE).read())
+    print(open(TEMPLATE, encoding="utf-8").read())
 
 
 # Claude Code 는 훅 출력이 1만 자를 넘으면 통째로 파일로 빼고 앞 2KB 만 보여 준다(파일로 빠진 최소 출력 10,235자).
@@ -304,12 +305,13 @@ def on_restore(inp):
         return
     header = ("[compact 뒤 복원] 아래는 compact 직전에 저장한 상태입니다. 믿을 순서: 기계 추출(트랜스크립트·git 원문) > 세션 메모 > 요약. "
               "세션 메모는 모델이 쓴 것이라 틀릴 수 있으니, 기계 추출과 다르면 기계 추출을 따릅니다.\n")
-    snap_text = open(snap).read()
-    notes_text = open(notes).read() if os.path.exists(notes) else ""
+    snap_text = open(snap, encoding="utf-8").read()
+    notes_text = open(notes, encoding="utf-8").read() if os.path.exists(notes) else ""
     transcript = inp.get("transcript_path")
     recall_text = ""
     if transcript:
-        recall = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recall.py")
+        transcript = slash(transcript)
+        recall = slash(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recall.py"))
         recall_text = (f"\n## compact 전 원문 검색\ncompact 전 대화·도구 결과 원문은 `{transcript}` 에 그대로 있습니다. 요약·메모에 없는 세부"
                        f"(경로·값·에러 원문·결정 이유·사용자 발언)가 필요하면 추측하지 말고 `python3 {recall} {transcript} <검색어...>` 로 찾고, "
                        "`--show <번호>` 로 기록 전체를 봅니다.\n")
@@ -328,7 +330,12 @@ def on_restore(inp):
     wake_text = ""
     if wake and os.environ.get("PASEO_AGENT_ID"):
         # 지금은 compact 턴 안이다. paseo send 는 이 턴이 끝난 뒤 큐로 들어가 세션을 깨운다. 따로 보내도 큐에서 합쳐지므로 한 번에 보낸다.
-        subprocess.Popen(["paseo", "send", key(inp), "--no-wait", "--prompt", "\n\n".join(wake)],
+        message = ["--prompt", "\n\n".join(wake)]
+        if WINDOWS:  # paseo.cmd 는 줄바꿈이 든 인자를 받지 못한다
+            message = ["--prompt-file", path(inp, "wake.md")]
+            with open(message[1], "w", encoding="utf-8") as f:
+                f.write("\n\n".join(wake))
+        subprocess.Popen(["paseo", "send", key(inp), "--no-wait", *message], creationflags=NO_WINDOW,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         wake_text = "\n[compact 뒤 재개] 이 세션에 아래 메시지를 다시 보냈습니다:\n" + "\n\n".join(wake) + "\n"
     age = os.path.getmtime(snap) - os.path.getmtime(notes) if notes_text else 0

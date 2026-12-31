@@ -23,6 +23,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { hasPageJs, oddLines, watched } from './ab-look.mjs';
+import { agentBrowserPath, shellScript } from './host.mjs';
 
 const [file, ...flags] = process.argv.slice(2);
 if (!file) {
@@ -35,10 +36,11 @@ const lastFile = file.replace(/\.json$/, '') + '.last.json';
 const started = Date.now();
 
 // Paseo 세션의 AGENT_BROWSER_CONFIG 는 사용자 브라우저 탭(webview)에 붙는 설정이라, 프로브는 떼고 따로 헤드리스로 띄운다.
+const AB = agentBrowserPath();
 const env = { ...process.env };
 delete env.AGENT_BROWSER_CONFIG;
 const ab = (args, input) =>
-  execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', input, env, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1 << 26 })
+  execFileSync(AB, ['--session', session, ...args], { encoding: 'utf8', input, env, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1 << 26 })
     .split('\n')
     .filter((l) => !/^--- (END_)?AGENT_BROWSER_PAGE_CONTENT/.test(l))
     .join('\n')
@@ -50,7 +52,7 @@ const errText = (e) => {
 };
 
 // 로그인 상태(--state)는 브라우저를 띄울 때만 먹으므로, 세션이 없으면 빈 페이지로 먼저 띄운다.
-if (!execFileSync('agent-browser', ['session', 'list'], { encoding: 'utf8' }).split('\n').some((l) => l.trim() === session)) {
+if (!execFileSync(AB, ['session', 'list'], { encoding: 'utf8' }).split('\n').some((l) => l.trim() === session)) {
   ab([...(probe.state ? ['--state', probe.state] : []), 'open', 'about:blank']);
 }
 const results = {};
@@ -68,7 +70,7 @@ for (const vp of probe.viewports ?? [null]) {
         else if (!hasPageJs()) ab(action.slice(1));
         else for (const line of watched(ab, action.slice(1)) ?? ['페이지가 새로 열려 지켜보지 못함']) motions.push(`${key} ${action.slice(1).join(' ')}: ${line}`);
       }
-      execFileSync(`${homedir()}/.claude/scripts/ab-settle.sh`, [String(probe.settle ?? 10), '--session', session], { stdio: 'ignore', env });
+      execFileSync(...shellScript(`${homedir()}/.claude/scripts/ab-settle.sh`, [String(probe.settle ?? 10), '--session', session]), { stdio: 'ignore', env });
       const js = jsOf(page.eval ?? probe.eval);
       const out = ab(['eval', '--stdin'], `(async () => JSON.stringify(await (${js})))()`);
       results[key] = JSON.parse(JSON.parse(out));

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(__file__))
 from decide import decide  # noqa: E402
 from ask_question import ask_request  # noqa: E402
+from host import TMP_PROJECT  # noqa: E402  (scripts/ 는 decide 가 import 자리에 넣는다)
 
 CACHE = os.path.expanduser("~/.claude/state/decide/ask_eval_cache.jsonl")
 ENGINES = {"gold": ("opus", "high"), "haiku": ("haiku", "low")}
@@ -15,7 +16,7 @@ ENGINES = {"gold": ("opus", "high"), "haiku": ("haiku", "low")}
 def load_cache():
     c = {}
     if os.path.exists(CACHE):
-        for line in open(CACHE):
+        for line in open(CACHE, encoding="utf-8"):
             r = json.loads(line)
             c[(r["id"], r["engine"])] = r
     return c
@@ -31,8 +32,8 @@ def run(item, engine):
 
 
 def main():
-    rows = [json.loads(l) for l in open(sys.argv[1])]
-    rows = [r for r in rows if not r["project"].startswith("-private-tmp")]
+    rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8")]
+    rows = [r for r in rows if not r["project"].startswith(TMP_PROJECT)]
     neg_n = int(sys.argv[2]) if len(sys.argv) > 2 else 300
     random.seed(7)
     pos = [r for r in rows if r["regex"]]
@@ -41,7 +42,7 @@ def main():
     cache = load_cache()
     todo = [(it, e) for it in sample for e in ENGINES if (it["id"], e) not in cache or cache[(it["id"], e)]["ask"] is None]
     print(f"표본 {len(sample)} (정규식 양성 {len(pos)}, 음성 {len(neg)}), 새로 부를 것 {len(todo)}", file=sys.stderr)
-    with ThreadPoolExecutor(8) as ex, open(CACHE, "a") as f:
+    with ThreadPoolExecutor(8) as ex, open(CACHE, "a", encoding="utf-8") as f:
         for r in ex.map(lambda a: run(*a), todo):
             f.write(json.dumps(r, ensure_ascii=False) + "\n"); f.flush()
             cache[(r["id"], r["engine"])] = r

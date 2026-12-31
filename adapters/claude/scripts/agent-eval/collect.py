@@ -3,6 +3,7 @@
 이어서 follow.py(보고 뒤 부모 세션이 한 일을 붙임) → adopt.py(코드 리뷰 지적이 반영됐는지 Sonnet 이 판정).
 최종 보고는 대개 글이 아니라 SubagentHandback 도구의 message 에 있다."""
 import sys,glob,json,os,re,importlib.util,datetime
+from cases import FORK
 H=os.path.expanduser('~/.claude')
 sp=importlib.util.spec_from_file_location('ta',H+'/scripts/token-audit.py');ta=importlib.util.module_from_spec(sp);sp.loader.exec_module(ta)
 since=sys.argv[1]
@@ -13,10 +14,10 @@ def ts(s): return datetime.datetime.fromisoformat(s.replace('Z','+00:00'))
 def one(m):
     j=m[:-10]+'.jsonl'
     if not os.path.exists(j): return
-    try: meta=json.load(open(m))
+    try: meta=json.load(open(m, encoding='utf-8'))
     except Exception: return
     use={};first=last=None;prompts=[];tools=[];terr=0;final='';hand='';ctx=0;models={}
-    for l in open(j,errors='ignore'):
+    for l in open(j,errors='ignore', encoding='utf-8'):
         try:r=json.loads(l)
         except: continue
         t=r.get('timestamp')
@@ -41,15 +42,15 @@ def one(m):
     for mo,u in use.values():
         c+=ta.cost(mo,u); models[mo]=models.get(mo,0)+1
         ctx=max(ctx,sum(u.get(k,0) or 0 for k in('input_tokens','cache_read_input_tokens','cache_creation_input_tokens')))
-    parts=m.split('/projects/')[1].split('/')
+    parts=m.replace(os.sep,'/').split('/projects/')[1].split('/')
     return json.dumps(dict(type=meta.get('agentType'),desc=meta.get('description'),tid=meta.get('toolUseId'),proj=parts[0],sess=parts[1],file=j,first=first,last=last,sec=(ts(last)-ts(first)).total_seconds(),cost=round(c,4),calls=len(use),tools=len(tools),terr=terr,ctx=ctx,models=models,nprompt=len(prompts),prompt=prompts[0] if prompts else '',plen=len(prompts[0]) if prompts else 0,final=final,flen=len(final),tl=tools,finished=meta.get('finished')),ensure_ascii=False)
 
 if __name__=='__main__':
     import multiprocessing as mp,time
     lim=time.time()-86400*30
     ms=[m for m in glob.glob(H+'/projects/*/*/subagents/**/*.meta.json',recursive=True) if os.path.getmtime(m)>lim]
-    with mp.get_context('fork').Pool(8) as p: rows=[x for x in p.imap_unordered(one,ms,8) if x]
-    os.makedirs(H+'/state/agent-eval',exist_ok=True);open(H+'/state/agent-eval/runs.jsonl','w').write('\n'.join(rows)+'\n');print(len(rows))
+    with mp.get_context(FORK).Pool(8) as p: rows=[x for x in p.imap_unordered(one,ms,8) if x]
+    os.makedirs(H+'/state/agent-eval',exist_ok=True);open(H+'/state/agent-eval/runs.jsonl','w', encoding='utf-8').write('\n'.join(rows)+'\n');print(len(rows))
     import collections as C,statistics as S
     g=C.defaultdict(list)
     for x in rows: x=json.loads(x);g[x['type'] or '-'].append(x)

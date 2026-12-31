@@ -6,9 +6,11 @@
 결과는 judges/cache.jsonl 에 쌓아 다시 돌리면 이어 한다(프롬프트가 바뀌면 새로 부른다). 어긋난 것은 judges/<판정>-<이름>.miss.txt 에 적는다."""
 import collections, hashlib, json, os, re, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from host import TMP  # noqa: E402
 
 DIR = os.path.expanduser("~/.claude/state/decide/judges")
-CORE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../config.json")))["core"]
+CORE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../config.json"), encoding="utf-8"))["core"]
 SERVER = f"{CORE}/paseo/dispatch-board/server"
 CALLER = f"{CORE}/adapters/claude/paseo/small-model.ts"
 FILES = {"progress": "progress.ts", "asks": "asks.ts", "routine": "routine-result.ts"}
@@ -27,14 +29,14 @@ console.log(JSON.stringify({system:eval(pre+at('SYSTEM_PROMPT'))+'\n\n'+JSON.par
 
 
 def prompts(kind, server):
-    out = subprocess.run(["node", "-e", LOAD, server, FILES[kind], CALLER], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["node", "-e", LOAD, server, FILES[kind], CALLER], capture_output=True, text=True, check=True, encoding="utf-8").stdout
     return json.loads(out)
 
 
 def load_cache():
     if not os.path.exists(CACHE):
         return {}
-    return {r["key"]: r for r in map(json.loads, open(CACHE))}
+    return {r["key"]: r for r in map(json.loads, open(CACHE, encoding="utf-8"))}
 
 
 cache = load_cache()
@@ -49,14 +51,14 @@ def ask(p, text, model, effort):
     for _ in range(2):
         t0 = time.time()
         try:
-            d = json.loads(subprocess.run(cmd, input=f"<자료>\n{text}\n</자료>", capture_output=True, text=True, timeout=120, cwd="/tmp").stdout)
+            d = json.loads(subprocess.run(cmd, input=f"<자료>\n{text}\n</자료>", capture_output=True, text=True, timeout=120, cwd=TMP, encoding="utf-8").stdout)
         except (ValueError, subprocess.TimeoutExpired):
             continue
         if d.get("structured_output"):
             r = {"key": key, "out": d["structured_output"], "ms": int((time.time() - t0) * 1000), "cost": d.get("total_cost_usd") or 0}
             with lock:
                 cache[key] = r
-                with open(CACHE, "a") as f:
+                with open(CACHE, "a", encoding="utf-8") as f:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")
             return r
     return {"out": None, "ms": 0, "cost": 0}
@@ -115,7 +117,7 @@ def compare(kind, g, h, text):
 
 def main():
     (kind, _, part), specs = sys.argv[1].partition("/"), sys.argv[2:]
-    rows = [json.loads(l) for l in open(f"{DIR}/{part}/{kind}.jsonl")]
+    rows = [json.loads(l) for l in open(f"{DIR}/{part}/{kind}.jsonl", encoding="utf-8")]
     golds = [s for s in specs if s.startswith("gold=")]
     specs = [s for s in specs if s not in golds]
     base = prompts(kind, os.path.expanduser(golds[0][5:]) if golds else SERVER)
@@ -134,7 +136,7 @@ def main():
             p = prompts(kind, os.path.expanduser(server) if server else SERVER)
             got = list(ex.map(lambda c: ask(p, c[1], "haiku", effort), cases))
             diff, total, table = collections.Counter(), 0, collections.Counter()
-            with open(f"{DIR}/{part}/{kind}-{name}.miss.txt", "w") as f:
+            with open(f"{DIR}/{part}/{kind}-{name}.miss.txt", "w", encoding="utf-8") as f:
                 for (i, text, g), h in zip(cases, got):
                     if not h["out"]:
                         diff["실패"] += 1

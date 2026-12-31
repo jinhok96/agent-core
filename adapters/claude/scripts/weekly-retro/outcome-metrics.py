@@ -34,6 +34,7 @@ _spec = importlib.util.spec_from_file_location("token_audit", os.path.join(os.pa
 token_audit = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(token_audit)
 
+from host import TMP_CWD  # noqa: E402
 from paseo_data import data_path  # noqa: E402
 
 BIG_RESULT = 30_000
@@ -42,7 +43,7 @@ CTX_LIMIT = 350_000
 
 def read_jsonl(path):
     out = []
-    with open(path, errors="replace") as f:
+    with open(path, errors="replace", encoding="utf-8") as f:
         for line in f:
             try:
                 out.append(json.loads(line))
@@ -106,10 +107,10 @@ def transcript_metrics(start, end, root=f"{HOME}/.claude/projects"):
     for path in glob.glob(f"{root}/*/*.jsonl"):
         recs = read_jsonl(path)
         ts, cwd = session_meta(recs)
-        if not ts or not (start <= ts < end) or cwd.startswith("/private/tmp"):
+        if not ts or not (start <= ts < end) or cwd.startswith(TMP_CWD):
             continue
         s = session_stats(recs)
-        s["where"] = "(worktree)" if "/worktrees/" in cwd else cwd.replace(HOME, "~")
+        s["where"] = "(worktree)" if "/worktrees/" in cwd.replace(os.sep, "/") else cwd.replace(HOME, "~")
         sessions.append(s)
         for k, v in s["big"].items():
             big[k] = big.get(k, 0) + v
@@ -165,12 +166,12 @@ def github_repos(projects=None):
     if not os.path.exists(projects):
         return []
     paths = []
-    for p in json.load(open(projects))["projects"]:
+    for p in json.load(open(projects, encoding="utf-8"))["projects"]:
         paths += [p["main"], *p.get("subs", [])]
     repos = []
     for path in dict.fromkeys(paths):
         try:
-            url = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+            url = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
         except OSError:
             continue
         if "github.com" in url:
@@ -182,23 +183,23 @@ def github_repos(projects=None):
 def fetch_prs(slug, start, end, snap_dir):
     path = f"{snap_dir}/{slug.replace('/', '__')}.json"
     if os.path.exists(path):
-        return json.load(open(path))
+        return json.load(open(path, encoding="utf-8"))
     p = subprocess.run(
         ["gh", "pr", "list", "--repo", slug, "--state", "merged", "--author", "@me", "--limit", "500",
          "--search", f"merged:{start[:10]}..{end[:10]}", "--json", "number,createdAt,mergedAt,baseRefName"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     if p.returncode != 0:
         return {"error": p.stderr.strip()[:200]}
     prs = json.loads(p.stdout)
     for pr in prs:  # 목록 쿼리에 commits 를 넣으면 GraphQL 노드 한도를 넘는다
         c = subprocess.run(["gh", "api", f"repos/{slug}/pulls/{pr['number']}/commits", "--paginate",
-                            "--jq", ".[].commit.committer.date"], capture_output=True, text=True)
+                            "--jq", ".[].commit.committer.date"], capture_output=True, text=True, encoding="utf-8")
         if c.returncode != 0:
             return {"error": c.stderr.strip()[:200]}
         pr["commits"] = [{"committedDate": d} for d in c.stdout.split()]
     os.makedirs(snap_dir, exist_ok=True)
-    json.dump(prs, open(path, "w"), ensure_ascii=False, indent=1)
+    json.dump(prs, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return prs
 
 
@@ -266,8 +267,8 @@ def main(argv):
     m = {"start": start, "end": end, "transcripts": transcript_metrics(start, end), "hook_failures": hook_failures(start, end), "prs": None}
     if "--no-gh" not in argv:
         m["prs"] = pr_metrics({s: fetch_prs(s, start, end, f"{out}/gh") for s in github_repos()}, start, end)
-    json.dump(m, open(f"{out}/outcome-metrics.json", "w"), ensure_ascii=False, indent=1)
-    open(f"{out}/outcome-metrics.md", "w").write(render(m))
+    json.dump(m, open(f"{out}/outcome-metrics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    open(f"{out}/outcome-metrics.md", "w", encoding="utf-8").write(render(m))
     print(render(m))
 
 

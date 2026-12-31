@@ -4,9 +4,13 @@
 cut_line 을 주면 그 줄 앞까지만 본다(검증용).
 """
 import json
+import os
 import re
 import sys
 from collections import OrderedDict
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import host  # noqa: E402,F401
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 CHECK_RE = re.compile(r"\b(test|vitest|jest|lint|eslint|tsc|check-types|typecheck|verify\.sh|build|playwright|pytest)\b")
@@ -43,7 +47,7 @@ def extract(path, cut=None):
     todos, last_text, branch, cwd, agents = None, "", None, None, OrderedDict()
     turns, decisions, turn_text = [], [], ""  # 턴마다 마지막 어시스턴트 글(결론·보고), AskUserQuestion 답
     pending = {}  # tool_use_id -> (name, input)
-    for i, line in enumerate(open(path, errors="ignore")):
+    for i, line in enumerate(open(path, errors="ignore", encoding="utf-8")):
         if cut is not None and i >= cut:
             break
         try:
