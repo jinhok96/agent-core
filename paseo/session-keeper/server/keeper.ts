@@ -1,14 +1,10 @@
-import { execFile } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { currentState } from "./attention";
+import { expandHome, PASEO, run, WINDOWS } from "./core/system";
 
 /** @getpaseo/client 는 설치본에 없어 Paseo 가 주는 타입에서 꺼낸다. */
 type PaseoApi = PluginServerContext["paseo"];
-
-const run = promisify(execFile);
 
 const MIN = 60_000;
 /** 캐시 TTL 1시간보다 앞서 갱신한다. */
@@ -65,18 +61,6 @@ function lastPingReason(now: number, pings: number): string | null {
   return null;
 }
 
-/** 맨 앞은 레포 소유자에 맞는 계정으로 부르는 gh 래퍼(agent-core 의 bin/gh)다. 없으면 뒤의 gh 를 그대로 쓴다. */
-const PATH = [
-  `${process.env.HOME}/.local/share/agent-core/bin`,
-  "/opt/homebrew/bin",
-  "/usr/local/bin",
-  "/usr/bin",
-  "/bin",
-  `${process.env.HOME}/.local/bin`,
-  process.env.PATH ?? "",
-].join(":");
-const PASEO = process.env.PASEO_CLI ?? `${process.env.HOME}/.local/bin/paseo`;
-
 interface AgentState {
   /** 마지막 턴이 끝난 시각. 이 플러그인이 본 턴만 기록한다. */
   lastTurnEndAt?: number;
@@ -119,17 +103,18 @@ export function createKeeper(paseo: PaseoApi, stateFile: string, boardFile: stri
   function save() {
     const tmp = `${stateFile}.tmp`;
     writeFileSync(tmp, JSON.stringify(state, null, 1));
-    renameSync(tmp, stateFile);
+    try {
+      renameSync(tmp, stateFile);
+    } catch (err) {
+      // Windows 는 다른 프로그램이 이 파일을 읽는 중이면 바꾸지 못한다. 값은 메모리에 있으니 다음 저장이 함께 쓴다.
+      if (!WINDOWS) throw err;
+      log(`상태 저장을 미룸: ${String(err)}`);
+    }
   }
 
   function entry(id: string): AgentState {
     state[id] ??= { pings: 0 };
     return state[id];
-  }
-
-  async function cli(cmd: string, args: string[], cwd?: string) {
-    const { stdout } = await run(cmd, args, { cwd, env: { ...process.env, PATH }, timeout: 60_000 });
-    return stdout;
   }
 
   /**
@@ -169,11 +154,11 @@ export function createKeeper(paseo: PaseoApi, stateFile: string, boardFile: stri
   async function prUrlsOf(agent: ListedAgent): Promise<string[]> {
     const labeled = [...new Set((agent.labels?.pr ?? "").split(/[\s,]+/).filter(Boolean))];
     if (labeled.length) return labeled;
-    const cwd = agent.cwd.replace(/^~/, process.env.HOME ?? "~");
+    const cwd = expandHome(agent.cwd);
     try {
-      const branch = (await cli("git", ["-C", cwd, "branch", "--show-current"])).trim();
+      const branch = (await run("git", ["-C", cwd, "branch", "--show-current"])).trim();
       if (!branch || /^(main|master|dev|develop|release\/.*)$/.test(branch)) return [];
-      const out = await cli("gh", ["pr", "view", branch, "--json", "url"], cwd);
+      const out = await run("gh", ["pr", "view", branch, "--json", "url"], { cwd });
       return [(JSON.parse(out) as { url: string }).url];
     } catch {
       return [];
@@ -191,7 +176,7 @@ export function createKeeper(paseo: PaseoApi, stateFile: string, boardFile: stri
     if (!urls.length) return;
     try {
       const states = await Promise.all(
-        urls.map(async (url) => (JSON.parse(await cli("gh", ["pr", "view", url, "--json", "state"])) as { state: string }).state),
+        urls.map(async (url) => (JSON.parse(await run("gh", ["pr", "view", url, "--json", "state"])) as { state: string }).state),
       );
       if (states.every((state) => state === "MERGED")) {
         e.mergedPr = label || urls[0];
@@ -209,7 +194,7 @@ export function createKeeper(paseo: PaseoApi, stateFile: string, boardFile: stri
    */
   async function hasQuota(agentId: string): Promise<boolean | null> {
     try {
-      const reports = JSON.parse(await cli(PASEO, ["usage", "--agent", agentId, "--json"])) as {
+      const reports = JSON.parse(await run(PASEO, ["usage", "--agent", agentId, "--json"])) as {
         report?: { status: string; windows?: { id: string; label: string; summary?: boolean; usedPct?: number; remainingPct?: number }[] };
       }[];
       const report = reports[0]?.report;
@@ -244,7 +229,7 @@ export function createKeeper(paseo: PaseoApi, stateFile: string, boardFile: stri
     const done = doneSessions();
     let agents: ListedAgent[];
     try {
-      agents = JSON.parse(await cli(PASEO, ["ls", "-g", "--json"])) as ListedAgent[];
+      agents = JSON.parse(await run(PASEO, ["ls", "-g", "--json"])) as ListedAgent[];
     } catch (err) {
       log(`에이전트 목록 실패: ${String(err)}`);
       return;
@@ -286,7 +271,7 @@ export function createKeeper(paseo: PaseoApi, stateFile: string, boardFile: stri
         e.pingPending = true;
         save();
         const last = lastPingReason(now, e.pings);
-        await cli(PASEO, ["send", agent.id, "--no-wait", "--prompt", last ? lastPingPrompt(last) : PING_PROMPT]);
+        await run(PASEO, ["send", agent.id, "--no-wait", "--prompt", last ? lastPingPrompt(last) : PING_PROMPT]);
         log(`${agent.id} 캐시 핑 ${e.pings + 1}/${MAX_PINGS} (무활동 ${Math.round(idle / MIN)}분)${last ? `, 마지막 핑: ${last}` : ""}`);
       } catch (err) {
         e.pingPending = false;

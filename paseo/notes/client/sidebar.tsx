@@ -579,7 +579,7 @@ export function Sidebar({
       icon: "Copy",
       label: "파일 경로 복사",
       run: () =>
-        void copyText(`${root}/${entry.path}`).then(
+        void copyText(root.includes("\\") ? `${root}\\${entry.path.replaceAll("/", "\\")}` : `${root}/${entry.path}`).then(
           () => toast.show("경로를 복사했습니다. 세션에 붙여 넣어 참고하게 할 수 있습니다"),
           () => toast.error("복사하지 못했습니다"),
         ),
@@ -699,7 +699,7 @@ export function Sidebar({
       >
         <Icon name="HardDrive" size={13} color={theme.colors.foregroundMuted} />
         <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foregroundMuted, fontSize: font(theme).meta }}>
-          {root.replace(/^\/Users\/[^/]+/, "~")}
+          {root.replace(/^(\/Users\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/, "~")}
         </Text>
       </Pressable>
 

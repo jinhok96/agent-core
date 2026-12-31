@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
-import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { PAGE_EXT, parentOf, titleOf, type LayoutState, type NoteEntry } from "../shared/contracts";
 import { quickHash } from "../shared/hash";
+import { rename, WINDOWS } from "./core/system";
 
 /** 메모장 폴더. 진입점이 맨 먼저 openRoot 로 정한다. */
 export let ROOT = "";
@@ -20,10 +21,13 @@ export function openRoot(dir: string) {
 }
 const UNTITLED = "제목 없음";
 
+/** Windows 가 다른 파일로 읽는 이름. `a:b.md` 는 a 파일의 숨은 스트림에, `nul.md` 는 장치에 쓰여 내용이 사라진다. */
+const NOT_WINDOWS_NAME = /[<>:"|?*]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
+
 /** 상대 경로를 검사해 정규화한다. 숨김(.)·상위(..) 경로는 받지 않는다. 루트는 빈 문자열. */
 export function clean(path: string) {
-  const parts = path.split("/").filter((p) => p !== "");
-  for (const p of parts) if (p.startsWith(".")) throw new Error(`잘못된 경로입니다: ${path}`);
+  const parts = path.split(WINDOWS ? /[\\/]/ : "/").filter((p) => p !== "");
+  for (const p of parts) if (p.startsWith(".") || (WINDOWS && NOT_WINDOWS_NAME.test(p))) throw new Error(`잘못된 경로입니다: ${path}`);
   return parts.join("/");
 }
 
@@ -33,8 +37,8 @@ function abs(path: string) {
 
 /** 파일 이름으로 쓸 수 없는 글자를 뺀다. */
 function cleanName(name: string) {
-  const cleaned = name.replace(/[/\\:\n\r\t]/g, " ").replace(/^\.+/, "").trim();
-  return cleaned.slice(0, 120) || UNTITLED;
+  const cleaned = name.replace(WINDOWS ? /[/\\:\n\r\t<>"|?*]/g : /[/\\:\n\r\t]/g, " ").replace(/^\.+/, "").trim().slice(0, 120);
+  return (WINDOWS ? cleaned.replace(/[. ]+$/, "") : cleaned) || UNTITLED;
 }
 
 async function exists(path: string) {
@@ -86,7 +90,7 @@ function editOrder(fn: (order: Order) => void) {
 /** dir 바로 아래 항목을 사이드바 순서로. */
 async function children(dir: string, order: Order) {
   const items = (await readdir(abs(dir), { withFileTypes: true }).catch(() => []))
-    .filter((item) => !item.name.startsWith(".") && (item.isDirectory() || (item.isFile() && item.name.endsWith(PAGE_EXT))))
+    .filter((item) => !item.name.startsWith(".") && !(WINDOWS && NOT_WINDOWS_NAME.test(item.name)) && (item.isDirectory() || (item.isFile() && item.name.endsWith(PAGE_EXT))))
     .map((item) => ({ name: item.name, folder: item.isDirectory() }));
   const rank = new Map((order[dir] ?? []).map((name, i) => [name, i]));
   return items.sort((a, b) => {
@@ -237,8 +241,9 @@ export async function renameEntry(path: string, name: string) {
   const to = posix.join(parentOf(from), cleanName(name) + ext);
   if (to === from) return from;
   // 대소문자만 바꾸는 경우 macOS 에서는 같은 파일로 보이므로, 같은 파일(inode)일 때만 겹침 검사를 건너뛴다.
-  const target = await stat(abs(to)).catch(() => null);
-  if (target && target.ino !== (await stat(abs(from))).ino) throw new Error("같은 이름이 이미 있습니다");
+  // Windows 의 파일 번호는 number 로 읽으면 뒷자리가 잘려 다른 파일과 같아질 수 있다.
+  const target = await stat(abs(to), { bigint: true }).catch(() => null);
+  if (target && target.ino !== (await stat(abs(from), { bigint: true })).ino) throw new Error("같은 이름이 이미 있습니다");
   await rename(abs(from), abs(to));
   await reorderAfter(from, to);
   return to;
