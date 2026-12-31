@@ -45,15 +45,15 @@ function report(name, found) {
 }
 
 /** 바뀐 것을 빌드한다. 설치나 빌드가 도중에 멈추면 기록에 남아 다음 apply 가 다시 돌린다. */
-function buildChanged(target, build) {
-  build(target, readManifest(target).unbuilt ?? []);
+async function buildChanged(target, build) {
+  await build(target, readManifest(target).unbuilt ?? []);
   markBuilt(target);
 }
 
 /** 바뀐 플러그인의 build 를 돌린다. */
-const buildPlugins = (files) => (target, changed) => {
+const buildPlugins = (files) => async (target, changed) => {
   const ids = new Set(changed.map((path) => /^paseo\/([^/]+)\//.exec(path)?.[1]));
-  for (const id of ids) if (files.has(`paseo/${id}/paseo-plugin.json`)) buildPlugin(join(target, "paseo", id));
+  for (const id of ids) if (files.has(`paseo/${id}/paseo-plugin.json`)) await buildPlugin(join(target, "paseo", id));
 };
 
 const OPTIONS = {
@@ -114,9 +114,9 @@ async function main() {
     }
     if (command === "apply") {
       // 훅이 먼저다. 플러그인 빌드가 실패해도 막는 훅은 돌아야 한다.
-      if (adapter.build) buildChanged(main, adapter.build);
+      if (adapter.build) await buildChanged(main, adapter.build);
       if (WINDOWS) buildTools(shared, readManifest(shared).unbuilt ?? []);
-      buildChanged(shared, buildPlugins(files));
+      await buildChanged(shared, buildPlugins(files));
       if (save) console.log(`되돌리기: ${SELF} restore ${copyQuote(kept.dir)}`);
     }
   } finally {

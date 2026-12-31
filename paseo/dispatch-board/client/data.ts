@@ -256,9 +256,9 @@ export function useIsUnarchived(): (agent: { id: string; status: string }) => bo
   const failed = query.isError;
   return useMemo(() => {
     // 목록을 못 받으면(조회 실패) 세션 줄이 다음 푸시까지 모두 숨지 않게 closed 만 보관으로 친다.
-    if (!ids) return failed ? (agent) => agent.status !== "closed" : () => false;
+    if (!ids) return failed ? (agent: { status: string }) => agent.status !== "closed" : () => false;
     const archived = idSetOf(ids);
-    return (agent) => !archived.has(agent.id);
+    return (agent: { id: string }) => !archived.has(agent.id);
   }, [ids, failed]);
 }
 
