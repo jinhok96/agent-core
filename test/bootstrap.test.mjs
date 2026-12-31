@@ -36,6 +36,18 @@ test("bootstrap 은 빈 홈에서 계정 분리·설치·등록까지 하고, �
   assert.match(read(join(home, ".gitconfig")).trim(), /accounts\.inc$/);
 });
 
+test("Windows 는 Paseo 의 플러그인 전체 스위치가 꺼져 있으면 켜는 명령을 알린다", { skip: !WINDOWS && "Windows 의 안내" }, (t) => {
+  const { home, profile, run } = setup(t);
+  const listed = (status, enabled = true) => writeFileSync(join(home, "plugins.json"), JSON.stringify([{ id: "notes", path: join(home, ".local/share/agent-core/paseo/notes"), enabled, status }]));
+  const told = () => /pluginsEnabled true/.test(run("bootstrap", "--profile", profile).stdout);
+  listed("disabled");
+  assert.ok(told());
+  listed("running");
+  assert.ok(!told());
+  listed("disabled", false);
+  assert.ok(!told(), "하나만 끈 플러그인은 알리지 않는다");
+});
+
 test("bootstrap 은 로그인하지 않았거나 도구가 없으면 할 일을 알리고 아무것도 만들지 않는다", (t) => {
   const { home, run } = setup(t);
   const result = run("bootstrap", "--profile", "someone/their-profile");

@@ -164,7 +164,7 @@ export function BrowserPanel({ theme, host: daemon, workspaceId, params, revisio
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border }}>
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text style={{ color: colors.foreground, fontSize: 13 }}>이 탭을 진짜 브라우저로 쓰려면 터미널에서 아래 명령을 한 번 실행하고, Paseo 를 완전히 종료했다가 다시 여세요. 포트가 열려 있는 동안 이 컴퓨터의 다른 프로그램이 Paseo 를 조작할 수 있습니다.</Text>
-            <Text selectable style={{ color: colors.foregroundMuted, fontSize: 12, fontFamily: "monospace" }}>{PORT_COMMAND}</Text>
+            <Text selectable style={{ color: colors.foregroundMuted, fontSize: 12, fontFamily: "Menlo, Consolas, monospace" }}>{PORT_COMMAND}</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={() => void navigator.clipboard?.writeText(PORT_COMMAND).then(() => setNotice("copied"), () => {})}>
             <Text style={{ color: colors.foreground, fontSize: 13 }}>{notice === "copied" ? "복사했습니다" : "명령 복사"}</Text>

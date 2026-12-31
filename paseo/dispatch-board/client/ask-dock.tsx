@@ -13,7 +13,7 @@ import { DesignPane } from "./design-pick";
 import { ApprovalPane } from "./edit-approval";
 import { FormPane } from "./ask-form";
 import { type Quote, QuoteList, quotesOf } from "./quote-dock";
-import { Button, controlHeight, FieldInput, font, Icon, RADIUS, SPACE, TOUCH, WEIGHT } from "./ui";
+import { Button, controlHeight, FieldInput, font, Icon, PLAIN_MONO, RADIUS, SPACE, TOUCH, WEIGHT } from "./ui";
 import { chatTestId, DOCK_PREFIX, reportUse } from "./web";
 
 /*
@@ -156,7 +156,7 @@ function OptionPreview({ theme, compact, name, text }: { theme: PluginTheme; com
     <View style={{ alignItems: "flex-start", gap: SPACE[1], marginTop: SPACE[1] }}>
       {/* 여백을 글에 두면 줄인 글의 다음 줄이 여백에 비친다. */}
       <View style={{ alignSelf: "stretch", padding: SPACE[2], borderRadius: RADIUS.md, backgroundColor: theme.colors.surface0 }}>
-        <Text numberOfLines={long && !open ? PREVIEW_LINES : undefined} style={{ color: theme.colors.foreground, fontFamily: "monospace", fontSize: font(theme).meta }}>
+        <Text numberOfLines={long && !open ? PREVIEW_LINES : undefined} style={{ color: theme.colors.foreground, fontFamily: PLAIN_MONO, fontSize: font(theme).meta }}>
           {text}
         </Text>
       </View>

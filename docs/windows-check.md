@@ -1,12 +1,12 @@
 # Windows 컴퓨터에서 확인할 것
 
-Windows 지원은 GitHub 의 Windows 러너에서 빌드와 테스트로만 확인했습니다. 실제 앱 화면, 로그인, 재부팅 뒤 동작은 보지 않았습니다. [new-computer.md](new-computer.md) 대로 설치한 컴퓨터에서 아래를 위에서부터 확인하고, 다른 것이 있으면 고칩니다.
+GitHub 의 Windows 러너는 빌드와 테스트만 확인합니다. 실제 컴퓨터(Windows 11 x64, Paseo 0.23.2)에서는 20, 23의 허락, 25~29, 31, 32를 빼고 확인했습니다. [new-computer.md](new-computer.md) 대로 설치한 컴퓨터에서 아래를 위에서부터 확인하고, 다른 것이 있으면 고칩니다.
 
 ## 설치와 계정
 
 | 번호 | 할 일 | 맞는 결과 |
 |---|---|---|
-| 1 | `bootstrap` 을 돌립니다 | 「남은 일」에 예약 작업 안내 말고는 없습니다 |
+| 1 | `bootstrap` 을 돌립니다 | 「남은 일」에 예약 작업 안내 말고는 없습니다. 플러그인이 꺼져 있다고 나오면 적힌 명령으로 켭니다 |
 | 2 | 새 터미널(Git Bash, PowerShell, cmd)과 다시 켠 Paseo 의 세션에서 `gh` 와 `python3 --version` 을 부릅니다 | 모두 설치본 `bin` 의 `gh.exe` 가 잡히고 Python 3 이 돕니다 |
 | 3 | 소유자가 다른 레포마다 `gh repo view` 와 `git config user.email` | 그 레포 소유자의 계정만 씁니다 |
 | 4 | 시간이 걸리는 `gh` 명령을 Ctrl+C 로 멈춥니다 | `gh` 와 래퍼가 함께 끝납니다 |

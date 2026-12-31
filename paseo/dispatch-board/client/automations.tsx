@@ -9,7 +9,7 @@ import { Empty, font, RADIUS, RUNNING_ICON, Segmented, SPACE, WEIGHT, type Tone 
 import { RunCalendar } from "./run-calendar";
 import { useFileChanges } from "./data";
 
-const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, monospace", default: "Menlo" });
+const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", default: "Menlo" });
 
 function jobState(job: AutomationJob): { tone: Tone; icon: string; label: string; rank: number } {
   if (!job.loaded) return { tone: "muted", icon: "CirclePause", label: "꺼짐", rank: 3 };

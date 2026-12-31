@@ -1,8 +1,8 @@
 // `npm run check:paseo` 가 돌리는 서버 테스트의 준비. .build/core 에 조립해 둔 플러그인 모듈을 그대로 불러온다.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, parse } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { realpath, WINDOWS } from "../../lib/platform.mjs";
@@ -14,14 +14,20 @@ export { WINDOWS, script };
 export const HOME = realpath(mkdtempSync(join(tmpdir(), "agent-core 홈-")));
 process.on("exit", () => rmSync(HOME, { recursive: true, force: true, maxRetries: 5 }));
 process.env.USERPROFILE = HOME;
-if (WINDOWS) delete process.env.HOME;
-else process.env.HOME = HOME;
+if (WINDOWS) {
+  delete process.env.HOME;
+  // HOME 이 없으면 Git Bash 는 USERPROFILE 보다 이 둘을 먼저 보고, 쓰는 사람의 .bashrc 를 읽는다.
+  process.env.HOMEDRIVE = parse(HOME).root.slice(0, 2);
+  process.env.HOMEPATH = HOME.slice(2);
+} else process.env.HOME = HOME;
 for (const key of ["PASEO_CLI", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR"]) delete process.env[key];
 
 /** PATH 맨 앞의 폴더. 가짜 명령을 여기에 둔다. */
 export const BIN = join(HOME, "fake bin");
 mkdirSync(BIN);
-process.env.PATH = [BIN, process.env.PATH].join(delimiter);
+// Paseo 를 쓰는 Windows 컴퓨터에는 진짜 paseo 가 PATH 에 있어, 가짜를 홈의 .local/bin 에 두는 테스트가 그것을 부른다.
+const real = (dir) => WINDOWS && ["paseo.exe", "paseo.cmd"].some((name) => existsSync(join(dir, name)));
+process.env.PATH = [BIN, ...process.env.PATH.split(delimiter).filter((dir) => !real(dir))].join(delimiter);
 
 export function put(path, text) {
   mkdirSync(dirname(path), { recursive: true });

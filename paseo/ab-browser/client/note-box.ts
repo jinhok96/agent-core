@@ -62,7 +62,7 @@ export function showNoteBox(
   const box = document.createElement("div");
   box.style.cssText = `position:absolute;left:8px;right:8px;${extra.top ? "top" : "bottom"}:8px;max-height:${extra.tune ? "72%" : "calc(100% - 16px)"};overflow:auto;box-sizing:border-box;z-index:10;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid ${c.line};border-radius:10px;background:${c.bg};color:${c.fg};box-shadow:0 6px 24px rgba(0,0,0,.25);font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif`;
   const quote = document.createElement("div");
-  quote.style.cssText = `border-left:3px solid ${c.accent};padding:2px 8px;color:${c.muted};font:12px/1.45 ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
+  quote.style.cssText = `border-left:3px solid ${c.accent};padding:2px 8px;color:${c.muted};font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
   const cite = (name: string) => {
     quote.textContent = `${name}  ·  ${url}`;
     quote.title = `${name}\n${url}`;

@@ -11,7 +11,7 @@ import { useFileChanges } from "./data";
 import { Cell, DetailBlock, DetailHead, GroupHead, ListDetail, ListRow, Refresh, StateText, useSelection } from "./list-detail";
 import { ago, Button, Empty, font, Icon, RADIUS, RUNNING_ICON, SPACE, toneColor, WEIGHT, type Tone } from "./ui";
 
-const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, monospace", default: "Menlo" });
+const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", default: "Menlo" });
 const DEPLOY_KEY = ["deploy-status"];
 
 type Mark = { tone: Tone; icon: string; label: string };

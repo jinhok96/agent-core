@@ -12,7 +12,7 @@ import { ago, Button, font, Icon, RADIUS, RUNNING_ICON, SPACE, toneColor, WEIGHT
  * GitHub 실행 단계(대기열 → 준비 → 주요 step)에 이어, 배포 실행은 ECS 가 새 태스크로 바꿔 실제 사이트가 새 버전을 줄 때까지를 한 단계로 붙인다.
  */
 
-const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, monospace", default: "Menlo" });
+const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", default: "Menlo" });
 
 /** 앱별로 나누지 않고 대상 하나를 통째로 올리는 실행. */
 const isWhole = (run: PipelineRun) => !(APP_WORKFLOWS as readonly string[]).includes(run.workflow);

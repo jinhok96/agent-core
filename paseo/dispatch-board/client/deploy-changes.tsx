@@ -11,7 +11,7 @@ import { Button, font, RADIUS, SPACE, WEIGHT } from "./ui";
  * 빌드·배포 실행 하나를 누가 시작했고 어떤 PR·커밋이 담겼는지. 실행 상세와 앱 상세가 함께 쓴다.
  */
 
-const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, monospace", default: "Menlo" });
+const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", default: "Menlo" });
 /** 처음에 보일 커밋 수. 나머지는 「더 보기」를 눌러야 나온다. */
 const FIRST_COMMITS = 8;
 

@@ -11,7 +11,7 @@ import { TranscriptModal } from "./routine-board";
 import { RADIUS, SPACE, font } from "./ui";
 import { RUN_CALENDAR_PAGE } from "./run-calendar-page";
 
-export const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, monospace", default: "Menlo" });
+export const MONO = Platform.select({ web: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", default: "Menlo" });
 const CALENDAR_KEY = ["run-calendar"];
 
 function isDark(hex: string): boolean {

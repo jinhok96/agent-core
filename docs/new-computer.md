@@ -84,6 +84,8 @@ git -C ~/repos/<프로필 레포> config user.email    # 그 프로필 계정의
 paseo plugin ls                                   # 모두 running
 ```
 
+모두 `disabled` 면 Paseo 의 플러그인 전체 스위치가 꺼진 것입니다(처음 설치한 Paseo 의 기본값). `paseo daemon config set pluginsEnabled true` 로 켭니다.
+
 Windows 는 PowerShell 에서도 `(Get-Command gh).Source` 가 `…\.local\share\agent-core\bin\gh.exe` 인지 봅니다.
 
 - LLM 서비스의 새 세션을 열어 지침과 스킬이 보이는지 봅니다.
