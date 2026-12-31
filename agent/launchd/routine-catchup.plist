@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>{{label}}</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>{{target}}/scripts/routine-gate/catchup.sh</string></array>
+  <key>StartInterval</key><integer>900</integer>
+  <!-- 네트워크 설정이 바뀌면(와이파이 재연결 등) 바로 한 번 더 본다 -->
+  <key>WatchPaths</key><array><string>/Library/Preferences/SystemConfiguration</string></array>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>{{home}}/Library/Logs/routine-catchup.log</string>
+  <key>StandardErrorPath</key><string>{{home}}/Library/Logs/routine-catchup.log</string>
+</dict></plist>
