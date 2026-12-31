@@ -311,12 +311,13 @@ export function startUsageCapture(send: (events: UsageEvent[]) => Promise<unknow
 
   // 오류 경계가 잡은 React 오류는 window error 로 오지 않고 console.error 로만 남는다.
   const originalConsoleError = console.error;
+  let stopped = false;
   let lastConsole = "";
-  console.error = (...args: unknown[]) => {
+  const patchedConsoleError = (...args: unknown[]) => {
     try {
       const first = args[0];
       const message = cut(first instanceof Error ? first.message : typeof first === "string" ? first : JSON.stringify(first), 300) ?? "";
-      if (message !== lastConsole) {
+      if (!stopped && message !== lastConsole) {
         lastConsole = message;
         const err = args.find((a) => a instanceof Error) as Error | undefined;
         push("error.console", { message, stack: cut(err?.stack, 2000) });
@@ -326,6 +327,7 @@ export function startUsageCapture(send: (events: UsageEvent[]) => Promise<unknow
     }
     originalConsoleError.apply(console, args);
   };
+  console.error = patchedConsoleError;
 
   // 화면이 멈춘 시간: 200ms 넘는 긴 작업을 남긴다(어느 화면이 버벅이는지).
   let longTasks: any = null;
@@ -346,22 +348,24 @@ export function startUsageCapture(send: (events: UsageEvent[]) => Promise<unknow
   let lastPath = currentPath();
   const routeChanged = (how: string) => {
     const path = currentPath();
-    if (path === lastPath) return;
+    if (stopped || path === lastPath) return;
     push("route", { from: lastPath, how });
     lastPath = path;
   };
   const originalPush = history.pushState;
   const originalReplace = history.replaceState;
-  history.pushState = function (...args: unknown[]) {
+  const patchedPush = function (this: unknown, ...args: unknown[]) {
     const result = originalPush.apply(this, args);
     routeChanged("push");
     return result;
   };
-  history.replaceState = function (...args: unknown[]) {
+  const patchedReplace = function (this: unknown, ...args: unknown[]) {
     const result = originalReplace.apply(this, args);
     routeChanged("replace");
     return result;
   };
+  history.pushState = patchedPush;
+  history.replaceState = patchedReplace;
   on(window, "popstate", () => routeChanged("pop"), false);
   on(window, "hashchange", () => routeChanged("hash"), false);
 
@@ -375,12 +379,14 @@ export function startUsageCapture(send: (events: UsageEvent[]) => Promise<unknow
   });
 
   return () => {
+    stopped = true;
     for (const [target, type, fn, capture] of listeners) target.removeEventListener(type, fn, capture);
     if (resizeTimer) clearTimeout(resizeTimer);
-    console.error = originalConsoleError;
+    // 다른 호스트의 것이 그 위에 또 감쌌으면 건드리지 않는다. 남은 것은 stopped 라 기록하지 않는다.
+    if (console.error === patchedConsoleError) console.error = originalConsoleError;
     longTasks?.disconnect();
-    history.pushState = originalPush;
-    history.replaceState = originalReplace;
+    if (history.pushState === patchedPush) history.pushState = originalPush;
+    if (history.replaceState === patchedReplace) history.replaceState = originalReplace;
     push("session.stop");
     flush();
   };

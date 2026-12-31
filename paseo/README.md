@@ -70,6 +70,16 @@ macOS·Linux·Windows 의 차이는 `server/core/system.ts`(원본 `_shared/serv
 - Windows 에서 `.cmd` 에 줄바꿈이 든 인자를 넘기면 `run` 이 던집니다. 긴 글은 `input` 이나 파일로 넘깁니다.
 - 경로를 `/` 로 자르거나 이어 붙이지 않고 `node:path` 로 다룹니다. 화면 코드는 서버가 준 경로에 `\` 가 있을 수 있다고 봅니다.
 
+## 여러 호스트
+
+앱이 여러 호스트에 붙어 있으면 같은 플러그인이 호스트마다 따로 돕니다. 사이드바 맨 위의 「호스트 전환」(dispatch-board)으로 한 호스트를 고르면 Paseo 의 사이드바가 그 호스트로 고정되고,
+`client/core/pinned-host.ts`(원본 `_shared/client/pinned-host.ts`)가 다른 호스트의 것을 숨깁니다. 웹·데스크톱에서만 되고, 고정하지 않았거나 호스트가 하나면 아무것도 바뀌지 않습니다.
+
+- 사이드바나 화면 전체에 나오는 것(사이드바 항목·뷰, 떠다니는 버튼, 알림음)이 있는 플러그인은 진입점을 `export default (client) => whileShown(client, contribute)` 로 내보냅니다. Paseo 는 호스트가 없는 화면에서 사이드바 항목을 첫 호스트의 것으로 그리기 때문입니다.
+- `whileShown` 은 다른 호스트로 고정되면 `contribute` 가 돌려준 함수를 부르고 등록한 것을 모두 뺍니다. 돌아오면 같은 모듈에서 다시 부르므로 두 번 불러도 되게 씁니다.
+- 워크스페이스와 세션 안에만 붙는 플러그인(`ab-browser`·`run-terminal` 등)은 감싸지 않습니다. 그 호스트의 화면에서만 나오고, 내리면 숨은 호스트의 세션이 쓰던 브라우저 탭과 실행이 끊깁니다.
+- 세션·워크스페이스·프로젝트·터미널 목록은 `@getpaseo/plugin/client` 대신 `client/core/hosts.ts` 의 `useAgents`·`useWorkspaces`·`useProjects`·`useTerminals` 로 읽습니다.
+
 ## 확인
 
 ```bash

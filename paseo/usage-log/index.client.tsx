@@ -2,6 +2,7 @@ import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plug
 import { useEffect } from "react";
 import { Platform } from "react-native";
 import { SidebarFooterIcon } from "@getpaseo/plugin/client/ui";
+import { whileShown } from "./client/core/pinned-host";
 import { StatsScreen } from "./client/stats-screen";
 import { startNativeCapture } from "./client/native";
 import { startUsageCapture } from "./client/web";
@@ -17,7 +18,10 @@ function ChatVisit() {
   return null;
 }
 
-export default function contribute(client: PluginClientContext) {
+/** 사이드바를 다른 호스트로 고정한 동안에는 나오지 않는다. */
+export default (client: PluginClientContext) => whileShown(client, contribute);
+
+function contribute(client: PluginClientContext) {
   client.addScreen({ id: "stats", title: "사용 통계", Component: StatsScreen });
   client.addSidebarFooterIcon({ id: "stats", title: "사용 통계", Component: StatsItem });
   const send: Parameters<typeof startUsageCapture>[0] = (events) => client.rpc(appendEvents, { events });

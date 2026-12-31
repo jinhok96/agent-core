@@ -2,6 +2,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
 import { answer, greet, say, stop, watchBot, type BotAction, type BotState, type News, type Talk } from "../shared/contracts";
 import { faceSvg, ghostSvg, LOOKS, type Mood } from "../shared/look";
+import { getPinnedHost } from "./core/pinned-host";
 import { link, onLink, setGhost } from "./link";
 import { CSS } from "./style";
 
@@ -95,7 +96,10 @@ export function startGhost(client: PluginClientContext): () => void {
   /** 말풍선이 무엇을 보이는지. talk 는 봇과의 대화, notice 는 봇이 먼저 건 말. */
   let mode: "talk" | "notice" | null = null;
   let mood: Mood | null = null;
-  let asleep = localStorage.getItem(ASLEEP_KEY) === "1";
+  // 한 호스트로 고정한 동안 나오는 것은 그 호스트의 몽실이다. 재워 둔 것도 호스트마다 기억한다(처음에는 고정하지 않았을 때의 값을 따른다).
+  const pinned = getPinnedHost();
+  const asleepKey = pinned ? `${ASLEEP_KEY}:${pinned}` : ASLEEP_KEY;
+  let asleep = (localStorage.getItem(asleepKey) ?? localStorage.getItem(ASLEEP_KEY)) === "1";
   let draft = "";
   let picked: Record<string, string[]> = {};
   let at = { x: 0, y: 0 };
@@ -445,7 +449,7 @@ export function startGhost(client: PluginClientContext): () => void {
   };
   const sleep = (value: boolean) => {
     asleep = value;
-    localStorage.setItem(ASLEEP_KEY, value ? "1" : "0");
+    localStorage.setItem(asleepKey, value ? "1" : "0");
     // 재운 동안의 기다림은 깨어나서 다시 살핀다.
     queue.length = 0;
     nagged.clear();

@@ -1,9 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useProjects, useRpc, type PluginScreenProps } from "@getpaseo/plugin/client";
+import { useRpc, type PluginScreenProps } from "@getpaseo/plugin/client";
 import { ProjectIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useProjects } from "./core/hosts";
 import { listUserProjects, OTHER_PROJECT_LABEL, saveUserProjects, type BoardCard, type UserProject } from "../shared/contracts";
 import { Kanban } from "./kanban";
 import { Cell, DetailHead, ListDetail, ListRow, useAutosave, useSelection } from "./list-detail";

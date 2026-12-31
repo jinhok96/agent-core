@@ -1,9 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useAgent, useAgents, useComposers, useRpc, type PluginClientContext, type PluginComposer, type PluginComposerPillItemProps, type PluginComposerPillPopoverProps } from "@getpaseo/plugin/client";
+import { useAgent, useComposers, useRpc, type PluginClientContext, type PluginComposer, type PluginComposerPillItemProps, type PluginComposerPillPopoverProps } from "@getpaseo/plugin/client";
 import { AgentChat, ComposerPill, Markdown, ScrollView, type AgentChatProps } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { answerQuestion, ASK_CARD_KEY, cardIdsOf, getAskCard, LOST_QUESTION, pendingRequestsOf, setAskCardOpen, type AskCard, type AskQuestion } from "../shared/ask-dock";
 import { getEditApprovals, type EditApprovalItem } from "../shared/edit-approval";
 import { addDock, answerOf, askState, patchAsk, addOpenItem, seedAsk, splitLabel, useAskState, useFirstOpen, useHasDock } from "./ask-state";

@@ -1,8 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useAgents, useRpc, type AgentRef } from "@getpaseo/plugin/client";
+import { useRpc, type AgentRef } from "@getpaseo/plugin/client";
 import { Icon, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { NEW_CARD_TITLE, openSession, type BoardCard, type ScheduledStart } from "../shared/contracts";
 import { useChildRefs } from "./agent-index";
 import { CardAttachments } from "./attachments";

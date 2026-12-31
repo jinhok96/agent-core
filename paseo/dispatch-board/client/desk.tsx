@@ -1,8 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useAgents, useRpc, type AgentRef, type PluginClientContext, type PluginScreenProps, type PluginSidebarItemProps } from "@getpaseo/plugin/client";
+import { useRpc, type AgentRef, type PluginClientContext, type PluginScreenProps, type PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { clearAttention, isRoutineLabels } from "../shared/contracts";
 import { useIsUnarchived, usePending } from "./data";
 import { anchorAt, nextSlots, sidebarSorted } from "./desk-slots";

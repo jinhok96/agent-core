@@ -11,3 +11,4 @@
 - 훅(`agent/hooks`, `adapters/claude/hooks`)을 고치면 `npm run test:hooks` 도 돌립니다. secret-guard 처럼 막는 훅은 고치기 전 바이너리와 `test/hooks/compare.mjs` 로 견줍니다.
 - 스크립트·루틴(`agent/scripts`, `agent/routines`, `adapters/claude/scripts`)을 고치면 `npm run test:scripts` 도 돌립니다. 레포 이름·주소·측정값은 코드에 쓰지 않고 프로필의 `scripts` 칸에서 읽습니다.
 - `paseo/` 나 `examples/profile/paseo/` 를 고치면 `npm ci --ignore-scripts && npm run check:paseo` 도 돌립니다. 형식은 `paseo/README.md` 에 있습니다.
+- CI 는 Linux 에서만 돕니다. Windows 에서 달라지는 코드를 고치면 위 확인을 Windows PC 에서 돌립니다.

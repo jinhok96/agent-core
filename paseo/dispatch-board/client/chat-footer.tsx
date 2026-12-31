@@ -1,5 +1,6 @@
-import { useAgent, useAgents, type PluginChatFooterItemProps } from "@getpaseo/plugin/client";
+import { useAgent, type PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { Pressable, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { BOARD_COLUMNS, formatResumeAt, isWorking, scheduledResumeAt } from "../shared/contracts";
 import { useIsUnarchived, usePending } from "./data";
 import { openCardEditor } from "./screens";

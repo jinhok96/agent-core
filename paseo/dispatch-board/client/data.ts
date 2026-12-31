@@ -1,6 +1,7 @@
-import { useAgents, useRpc, useTerminals, type PluginClientContext } from "@getpaseo/plugin/client";
+import { useRpc, type PluginClientContext } from "@getpaseo/plugin/client";
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useAgents, useTerminals } from "./core/hosts";
 import {
   fileChanges,
   getPrStatus,

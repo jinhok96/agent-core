@@ -1,6 +1,7 @@
-import { useAgent, useAgents, useWorkspace, type PluginClientContext, type PluginComposerPillItemProps } from "@getpaseo/plugin/client";
+import { useAgent, useWorkspace, type PluginClientContext, type PluginComposerPillItemProps } from "@getpaseo/plugin/client";
 import { ComposerPill } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
+import { useAgents } from "./core/hosts";
 import { isRoutineLabels } from "../shared/contracts";
 import { useIsUnarchived, usePending } from "./data";
 import { agentState, pendingState, useAgo } from "./ui";

@@ -1,6 +1,5 @@
 import {
   useAgent,
-  useAgents,
   useWorkspace,
   type AgentRef,
   type PluginSidebarItemProps,
@@ -9,6 +8,7 @@ import {
 import { Icon, SidebarRow, WorkspaceRowBadge, type WorkspaceRowBadgeTone } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
 import { findPlanRow, serversIn, useDevServers, useIsUnarchived, usePlans, usePrs } from "./data";
+import { useAgents } from "./core/hosts";
 import { useNavTiles } from "./nav-launch";
 import { prCompactLabel, prOverall, prSummary, shownPrs } from "./pr";
 import { cardProjectName, useUserProjects } from "./projects";

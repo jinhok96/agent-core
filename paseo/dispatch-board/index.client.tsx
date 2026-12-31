@@ -7,7 +7,9 @@ import { BrowserPanel, browserIdentity, browserParams, requestBrowserLaunch } fr
 import { registerAnswerMessage } from "./client/answer-message";
 import { registerCardMessage } from "./client/card-message";
 import { addHeaderItem } from "./client/compact-nav";
+import { whileShown } from "./client/core/pinned-host";
 import { orderHeaderButtons } from "./client/header-buttons";
+import { registerHostSwitch } from "./client/host-switch";
 import { startCompactNav } from "./client/nav-tiles";
 import { ChatFooter } from "./client/chat-footer";
 import { registerQuestionAnswers } from "./client/question-answer";
@@ -129,6 +131,15 @@ function visited(client: PluginClientContext): PluginClientContext["addScreen"] 
 }
 
 export default function contribute(client: PluginClientContext) {
+  const removeHostSwitch = registerHostSwitch(client);
+  const stop = whileShown(client, start);
+  return () => {
+    void stop();
+    void removeHostSwitch();
+  };
+}
+
+function start(client: PluginClientContext) {
   const [linked, ...others] = extensions.flatMap((extension) => extension.linked ?? []);
   if (others.length) throw new Error("세션에 이어진 것(linked)을 두는 확장이 둘 이상입니다");
   setLinked(linked);
