@@ -15,16 +15,22 @@
 
 ### Windows
 
-WSL 없이 Windows 에 바로 설치합니다. 위의 것에 더해 아래가 필요합니다.
+WSL 없이 Windows(x64)에 바로 설치합니다. ARM64 는 대상이 아닙니다. 설치를 마친 뒤 [Windows 확인 목록](windows-check.md)을 따라 봅니다.
 
-| 준비물 | 이유 |
+| 준비물 | 이유와 주의 |
 |---|---|
 | [Git for Windows](https://git-scm.com/download/win) | 훅과 셸 스크립트를 함께 설치되는 Git Bash 로 돌립니다 |
+| [Node.js](https://nodejs.org) 22.18 이상 | 설치 명령, 스크립트, 플러그인 빌드 |
 | [Python 3](https://www.python.org/downloads/windows) | 훅과 스크립트. `python3` 이라는 이름이 없으면 `apply` 가 만듭니다 |
-| Rust 의 Visual Studio C++ Build Tools | `rustup` 설치 프로그램이 묻습니다. 없으면 훅과 `gh` 래퍼 빌드가 `link.exe` 를 찾지 못해 멈춥니다 |
+| [Rust](https://rustup.rs) 와 Visual Studio C++ Build Tools | `rustup` 설치 프로그램이 Build Tools 를 묻습니다. 없으면 훅과 `gh` 래퍼 빌드가 `link.exe` 를 찾지 못해 멈춥니다 |
 | 사용자 범위로 설치한 gh | 아래 설명 |
+| [Claude Code](https://code.claude.com/docs/en/setup) | 설치한 뒤 한 번 켜 로그인합니다 |
+| [Paseo](https://paseo.sh/download) 데스크톱 앱 | 설치할 때 **현재 사용자용**을 고릅니다(모든 사용자용은 자동 업데이트가 올리지 않습니다). 켜서 로그인하고, 설정의 「통합」에서 「명령줄」(Paseo CLI)을 설치합니다. CLI 는 `%USERPROFILE%\.local\bin\paseo.cmd` 에 생기며 플러그인 등록에 씁니다 |
+| [agent-browser](https://github.com/vercel-labs/agent-browser) | 같이 보는 브라우저 탭과 화면 확인 스크립트. `npm install -g agent-browser` 뒤 `agent-browser install` |
 
-Windows 는 시스템 `PATH` 를 사용자 `PATH` 보다 먼저 봅니다. gh 를 MSI 로 설치하면 시스템 `PATH` 에 들어가 cmd 와 PowerShell 에서 `gh` 래퍼보다 먼저 잡히고, 레포와 다른 계정으로 부를 수 있습니다. 그래서 사용자 범위로 설치합니다.
+`jq` 는 필요 없습니다. Docker 는 쓸 때만 설치합니다.
+
+Windows 는 시스템 `PATH` 를 사용자 `PATH` 보다 먼저 봅니다. gh 를 MSI 로 설치하면 시스템 `PATH` 에 들어가 cmd 와 PowerShell 에서 `gh` 래퍼보다 먼저 잡히고, 레포와 다른 계정으로 부를 수 있습니다. 그래서 PowerShell 에서 사용자 범위로 설치합니다.
 
 ```powershell
 winget install --id GitHub.cli --scope user
@@ -32,7 +38,11 @@ winget install --id GitHub.cli --scope user
 
 MSI 로 이미 설치했으면 `winget uninstall --id GitHub.cli` 로 지우고 다시 설치합니다. `bootstrap` 이 마지막에 어느 gh 가 잡히는지 보고, 래퍼가 아니면 「남은 일」에 적습니다.
 
+환경 변수 `HOME` 을 직접 만들어 두었고 사용자 폴더와 다르면 `bootstrap` 이 멈춥니다. 지운 뒤 새 터미널에서 돌립니다.
+
 ## 2. 설치
+
+도구를 설치한 뒤 새 터미널을 열고, Paseo 앱을 켠 채로 돌립니다. Windows 에서는 `gh auth login` 은 **PowerShell** 에서(Git Bash 의 기본 창에서는 gh 가 묻는 질문에 답하지 못할 수 있습니다), 아래 명령은 **Git Bash** 에서 돌립니다(PowerShell 은 `~` 를 그대로 넘깁니다). `bootstrap` 이 다시 로그인하라고 알릴 때도 PowerShell 에서 합니다.
 
 ```bash
 git clone https://github.com/<소유자>/agent-core.git ~/repos/agent-core
@@ -55,6 +65,17 @@ node ~/repos/agent-core/bin/agent-core.mjs bootstrap --profile <소유자>/<프�
 
 git 의 기본 작성자(`user.name`·`user.email`)는 정하지 않습니다. 프로필의 `accounts` 에 없는 소유자의 레포에서는 git 이 작성자를 물어 계정이 섞이지 않습니다. 새 레포는 remote 를 먼저 달고 커밋합니다.
 
+### Windows 에서 설치한 뒤
+
+1. Paseo 를 완전히 종료했다가 다시 켭니다. 그래야 바뀐 `PATH` 를 받습니다.
+2. 같이 보는 브라우저 탭이 쓰는 디버깅 포트를 PowerShell 에서 한 번 열어 두고, Paseo 를 다시 켭니다. 사용자 환경 변수라 업데이트 뒤에도 남습니다. 포트가 열린 동안에는 이 컴퓨터의 다른 프로그램이 Paseo 앱을 조작할 수 있습니다.
+
+   ```powershell
+   setx PASEO_ELECTRON_FLAGS "--remote-debugging-port=9333 --remote-allow-origins=paseo://app"
+   ```
+
+3. 예약 작업은 `apply` 만으로 돌지 않습니다. 쓸 것만 [README 「예약 작업」](../README.md#예약-작업)의 `schtasks` 명령으로 등록합니다.
+
 ## 3. 확인
 
 ```bash
@@ -62,6 +83,8 @@ gh repo view --json nameWithOwner                 # 새 셸, 프로필 폴더에
 git -C ~/repos/<프로필 레포> config user.email    # 그 프로필 계정의 이메일
 paseo plugin ls                                   # 모두 running
 ```
+
+Windows 는 PowerShell 에서도 `(Get-Command gh).Source` 가 `…\.local\share\agent-core\bin\gh.exe` 인지 봅니다.
 
 - LLM 서비스의 새 세션을 열어 지침과 스킬이 보이는지 봅니다.
 - 예약 작업은 등록하지 않습니다. 쓸 것만 [README 「예약 작업」](../README.md#예약-작업)대로 등록합니다.

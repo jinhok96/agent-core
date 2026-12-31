@@ -2,6 +2,7 @@
 
 코딩 에이전트 환경(지침·스킬·서브에이전트·스크립트·루틴·[Paseo](https://paseo.sh) 플러그인)의 공용 원본입니다.
 회사·개인처럼 쓰는 곳에 따라 다른 것은 별도 프로필 레포에 두고, 설치할 때 둘을 합칩니다.
+macOS 와 Windows(x64, WSL 없이)에 설치합니다.
 
 | 위치 | 두는 것 |
 |---|---|
@@ -11,6 +12,7 @@
 | `examples/profile/` | 프로필 예시. CI 가 이것만으로 설치되는지 확인합니다 |
 
 - 새 컴퓨터에 설치하기: [docs/new-computer.md](docs/new-computer.md)
+- Windows 컴퓨터에서 확인할 것: [docs/windows-check.md](docs/windows-check.md)
 - 프로필의 규칙을 core 로 올리기: [docs/promote.md](docs/promote.md)
 - 쓰던 환경을 바꾸고 되돌리기: [docs/cutover.md](docs/cutover.md)
 
@@ -58,7 +60,7 @@ node bin/agent-core.mjs pin --profile ../my-profile    # 프로필이 쓰는 cor
 | `~/.local/share/agent-core/paseo/<id>` | 조립한 플러그인. `paseo plugin install <폴더>` 로 등록합니다 |
 | `~/.local/share/agent-core/launchd/<라벨>.plist` | 이 기기의 경로를 채운 launchd 작업(macOS). 아래처럼 직접 등록합니다 |
 | `~/.local/share/agent-core/task-scheduler/<라벨>.xml` | 이 기기의 경로를 채운 작업 스케줄러 작업(Windows). 아래처럼 직접 등록합니다 |
-| `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다(`bootstrap` 이 넣습니다) |
+| `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼(Windows 는 `gh.exe` 와 `paseo.exe`·`python3.exe` 같은 도우미). 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다(`bootstrap` 이 넣습니다) |
 
 시험할 때는 `--home <임시 폴더>` 를 줍니다. 홈 대신 그 폴더에 설치하고 기기 설정도 거기서 읽습니다.
 
@@ -74,7 +76,7 @@ node bin/agent-core.mjs pin --profile ../my-profile    # 프로필이 쓰는 cor
 
 `apply` 는 파일만 만들고 아무것도 등록하지 않습니다.
 
-- **루틴**: `~/.claude/scheduled-tasks/<이름>/SKILL.md` 를 읽히는 Paseo 예약(`paseo schedule create`)을 만듭니다. `community-briefing` 은 먼저 `npm ci --prefix ~/.claude/scheduled-tasks/community-briefing` 을, `weekly-retro` 는 `python3 -m pip install --user pyyaml` 을 한 번 돌립니다.
+- **루틴**: `~/.claude/scheduled-tasks/<이름>/SKILL.md` 를 읽히는 Paseo 예약(`paseo schedule create`)을 만듭니다. `community-briefing` 은 먼저 `npm ci --prefix ~/.claude/scheduled-tasks/community-briefing` 을, `weekly-retro` 는 `python3 -m pip install --user pyyaml` 을 한 번 돌립니다(Windows 는 Git Bash 에서).
 - **launchd**(macOS): 아래에서 라벨을 바꿔 등록합니다. 같은 일을 하는 옛 작업이 있으면 먼저 `launchctl bootout gui/$(id -u)/<옛 라벨>` 로 내립니다. `paseo-debug-guard` 는 빌드가 필요해 `~/.claude/scripts/paseo-debug-guard/install.sh` 가 등록까지 합니다.
 
 ```bash
@@ -86,7 +88,11 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<라벨>.plist
 
 ```powershell
 schtasks /create /f /tn "<라벨>" /xml "$HOME\.local\share\agent-core\task-scheduler\<라벨>.xml"
+schtasks /run /tn "<라벨>"      # 한 번 바로 돌려 보기
+schtasks /query /tn "<라벨>" /v /fo list    # 마지막 실행 시간과 결과
 ```
+
+라벨은 `task-scheduler` 폴더의 파일 이름에서 `.xml` 을 뺀 것입니다(`<launchdPrefix>.routine-catchup`, `<launchdPrefix>.paseo-auto-update`).
 
 `paseo-debug-guard` 는 Windows 에 없습니다. 대신 아래를 한 번 돌리고 Paseo 를 다시 켜면, 어떻게 열어도 디버깅 포트가 붙습니다.
 
