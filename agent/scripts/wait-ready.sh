@@ -10,6 +10,12 @@ set -u
 
 mode=${1:-}
 target=${2:-}
+listening() { lsof -nP -iTCP:"$target" -sTCP:LISTEN >/dev/null 2>&1; }
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+  procs=~/.local/share/agent-core/bin/win-procs.exe
+  [ -x "$procs" ] || { echo "$procs 가 없습니다. agent-core 의 apply 를 다시 돌립니다." >&2; exit 2; }
+  listening() { "$procs" --listening | grep -qE "\"port\":(${target//,/|})\}"; }
+fi
 case "$mode" in
   url)
     limit=${3:-180}
@@ -17,11 +23,11 @@ case "$mode" in
     ;;
   port)
     limit=${3:-120}
-    check() { lsof -nP -iTCP:"$target" -sTCP:LISTEN >/dev/null 2>&1; }
+    check() { listening; }
     ;;
   free)
     limit=${3:-30}
-    check() { ! lsof -nP -iTCP:"$target" -sTCP:LISTEN >/dev/null 2>&1; }
+    check() { ! listening; }
     ;;
   *)
     echo "쓰기: wait-ready.sh url <URL> [초] | port <포트> [초] | free <포트> [초]" >&2

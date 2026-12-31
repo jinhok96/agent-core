@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { agentBrowserPath } from './host.mjs';
 
 const DIR = `${homedir()}/.agent-browser/paseo/page-js`;
 export const hasPageJs = () => existsSync(`${DIR}/walk.js`);
@@ -39,7 +40,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(1);
   }
   const base = session === '-' ? [] : ['--config', `${homedir()}/.agent-browser/config.json`, '--session', session];
-  const ab = (a, input) => execFileSync('agent-browser', [...base, ...a], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
+  const ab = (a, input) => execFileSync(agentBrowserPath(), [...base, ...a], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
   try {
     if (what === 'watch') {
       const lines = watched(ab, args);

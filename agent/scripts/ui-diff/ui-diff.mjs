@@ -77,9 +77,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { WINDOWS, chromePath, winProcs } from '../host.mjs';
 import { writeHtml } from './report-html.mjs';
 
-const CHROME = process.env.UIDIFF_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.UIDIFF_CHROME ?? chromePath();
 const [configPath, outArg] = process.argv.slice(2);
 if (!configPath) {
   console.error('usage: node ui-diff.mjs <config.json> [outDir]');
@@ -135,11 +136,12 @@ const launchChrome = async () => {
   const hide = config.hideScrollbars || process.env.UIDIFF_HIDE_SCROLLBARS === '1' ? ['--hide-scrollbars'] : [];
   const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', ...hide, '--force-color-profile=srgb', '--font-render-hinting=none', '--lang=ko-KR', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-gpu-rasterization', 'about:blank'], { stdio: 'ignore' });
   const portFile = join(dir, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile); i++) await sleep(100);
+  const limit = WINDOWS ? 30 : 10; // Windows 는 백신 검사가 끼는 첫 실행이 10초를 넘기도 한다
+  for (let i = 0; i < limit * 10 && !existsSync(portFile); i++) await sleep(100);
   if (!existsSync(portFile)) {
     proc.kill();
-    rmSync(dir, { recursive: true, force: true });
-    throw new Error('Chrome 디버깅 포트를 10초 안에 받지 못함');
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    throw new Error(`Chrome 디버깅 포트를 ${limit}초 안에 받지 못함`);
   }
   const [port, path] = readFileSync(portFile, 'utf8').trim().split('\n');
   return { proc, dir, wsUrl: `ws://127.0.0.1:${port}${path}` };
@@ -1547,6 +1549,7 @@ const main = async () => {
       try {
         const { hostname, port } = new URL(config.after);
         if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname) || !port) return null;
+        if (WINDOWS) return winProcs('--listening').find((p) => p.ports.some((open) => open.port === Number(port)))?.cwd ?? null;
         const pid = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' }).stdout?.trim().split('\n')[0];
         if (!pid) return null;
         const cwdLine = spawnSync('lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn'], { encoding: 'utf8' }).stdout?.split('\n').find((l) => l.startsWith('n'));

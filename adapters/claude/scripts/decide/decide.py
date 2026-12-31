@@ -15,6 +15,8 @@
 엔진은 claude CLI(구독 인증)다. 설정·훅·MCP·도구를 모두 끄고 짧은 시스템 프롬프트만 쓴다.
 """
 import json, os, subprocess, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from host import NO_WINDOW, TMP  # noqa: E402
 
 LOG = os.path.expanduser("~/.claude/state/decide/calls.jsonl")
 SYSTEM = (
@@ -25,7 +27,7 @@ SYSTEM = (
 
 def small_model():
     try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../config.json")) as f:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../config.json"), encoding="utf-8") as f:
             return json.load(f)["models"]["small"]
     except (OSError, ValueError, KeyError):
         return "haiku"
@@ -63,7 +65,7 @@ def decide(req, timeout=30):
         "--json-schema", json.dumps(schema_for(req["questions"]), ensure_ascii=False), "--output-format", "json",
     ]
     t0 = time.time()
-    out = subprocess.run(cmd, input=prompt_for(req), capture_output=True, text=True, timeout=timeout, cwd="/tmp")
+    out = subprocess.run(cmd, input=prompt_for(req), capture_output=True, text=True, timeout=timeout, cwd=TMP, encoding="utf-8", creationflags=NO_WINDOW)
     ms = int((time.time() - t0) * 1000)
     try:
         d = json.loads(out.stdout)
@@ -78,7 +80,7 @@ def decide(req, timeout=30):
     }
     try:
         os.makedirs(os.path.dirname(LOG), exist_ok=True)
-        with open(LOG, "a") as f:
+        with open(LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     except OSError:
         pass

@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from decide import decide  # noqa: E402
 from compact_question import compact_request  # noqa: E402
 
-rows = [json.loads(l) for l in open(sys.argv[1])]
+rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8")]
 def run(r):
     req = compact_request(r["prompt"], r["last_text"], r["tools"]); req["model"] = "haiku"; req["effort"] = "low"
     res = decide(req, timeout=120)

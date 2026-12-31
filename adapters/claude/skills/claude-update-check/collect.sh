@@ -5,10 +5,15 @@
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/bin:/bin:$PATH"
 STATE="$HOME/.claude/state/claude-models.json"
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
+  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
+fi
 [ $# -gt 0 ] || set -- $(jq -r '.models | .opus, .sonnet, .haiku' "$STATE")
 [ $# -gt 0 ] || { echo "모델 ID 가 없습니다" >&2; exit 1; }
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/claude-docs.XXXXXX")
+[[ $OSTYPE == msys* || $OSTYPE == cygwin* ]] && out=$(cygpath -m "$out")  # 파일을 읽는 도구는 Git Bash 의 /tmp 를 모른다
 P=https://platform.claude.com/docs/en
 C=https://code.claude.com/docs/en
 urls=()

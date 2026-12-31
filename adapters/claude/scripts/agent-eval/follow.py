@@ -1,14 +1,15 @@
 """실행마다 부모가 보고를 받은 뒤 한 일(다음 사용자 말 또는 60개 행동까지)을 붙인다."""
 import json,glob,os,collections as C
+import cases
 H=os.path.expanduser('~/.claude');os.chdir(H+'/state/agent-eval')
-R=[json.loads(l) for l in open('runs.jsonl')]
+R=[json.loads(l) for l in open('runs.jsonl', encoding='utf-8')]
 by=C.defaultdict(list)
 for r in R: by[(r['proj'],r['sess'])].append(r)
 def one(k):
     p=f"{H}/projects/{k[0]}/{k[1]}.jsonl"
     if not os.path.exists(p): return []
     ev=[]
-    for l in open(p,errors='ignore'):
+    for l in open(p,errors='ignore', encoding='utf-8'):
         if '"type":"api-request"' in l[:40]: continue
         try:r=json.loads(l)
         except: continue
@@ -36,5 +37,5 @@ def one(k):
 if __name__=='__main__':
     import multiprocessing as mp
     with mp.get_context('fork').Pool(8) as p: rows=[r for v in p.imap_unordered(one,list(by)) for r in v]
-    open('follow.jsonl','w').write('\n'.join(json.dumps(r,ensure_ascii=False) for r in rows)+'\n')
+    open('follow.jsonl','w', encoding='utf-8').write('\n'.join(json.dumps(r,ensure_ascii=False) for r in rows)+'\n')
     print(len(rows),C.Counter(bool(r['after']) for r in rows))

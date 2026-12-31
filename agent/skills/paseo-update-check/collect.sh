@@ -9,11 +9,18 @@ REPO=getpaseo/paseo
 PLUGINS=${PASEO_PLUGINS:?플러그인 레포 경로를 넣습니다}
 SRC=~/.cache/paseo-src
 APP_RES=/Applications/Paseo.app/Contents/Resources
+app_version() { defaults read "$APP_RES/../Info.plist" CFBundleShortVersionString 2>/dev/null || echo ?; }
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
+  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
+  app_version() { powershell -NoProfile -Command '(Get-Item "$env:LOCALAPPDATA\Programs\Paseo\Paseo.exe" -ErrorAction Stop).VersionInfo.ProductVersion' 2>/dev/null | tr -d '\r' | grep . || echo ?; }
+fi
 
 from=${1:-$(cat "$PLUGINS/PASEO_VERSION" 2>/dev/null || jq -er '.devDependencies["@getpaseo/plugin"]' "$PLUGINS/package.json")}
 to=${2:-$(gh api "repos/$REPO/releases/latest" --jq .tag_name)}
 from=${from#v}; to=${to#v}
 out=$(mktemp -d /tmp/paseo-update-XXXX)
+[[ $OSTYPE == msys* || $OSTYPE == cygwin* ]] && out=$(cygpath -m "$out")  # 파일을 읽는 도구는 Git Bash 의 /tmp 를 모른다
 
 # 1. 릴리스 노트(from 초과 ~ to 이하)
 gh api "repos/$REPO/releases" --paginate --jq '.[] | select(.draft|not) | "\(.tag_name)"' \
@@ -60,7 +67,7 @@ stat_paths plugin-examples                                 > "$out/plugin-exampl
 # 4. 요약
 {
   echo "from=$from to=$to"
-  echo "설치된 앱: $(defaults read "$APP_RES/../Info.plist" CFBundleShortVersionString 2>/dev/null || echo ?) / 데몬 CLI: $(paseo --version 2>/dev/null || echo ?)"
+  echo "설치된 앱: $(app_version) / 데몬 CLI: $(paseo --version 2>/dev/null || echo ?)"
   echo "릴리스: $(tr '\n' ' ' < "$out/versions.txt")"
   for f in sdk.diff plugin-docs.diff design.diff claude-usage-source.diff app-usage.diff; do
     printf '%-26s %s줄\n' "$f" "$(wc -l < "$out/$f" | tr -d ' ')"

@@ -9,7 +9,16 @@
 #
 # DRY_RUN=1 이면 무엇이 바뀔지만 적는다.
 set -uo pipefail
+OLD_PATH=$PATH
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.local/bin"
+within30() { perl -e 'alarm 30; exec @ARGV' "$@"; }
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+  # 도구가 설치된 자리가 기기마다 달라 있던 PATH 를 이어 쓴다. 맨 앞의 폴더에 paseo 가 있다.
+  export PATH="$HOME/.local/share/agent-core/bin:$HOME/.local/bin:/usr/bin:$OLD_PATH"
+  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
+  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
+  within30() { timeout 30 "$@"; }  # perl 의 alarm 은 Windows 프로그램을 끝내지 못한다
+fi
 STATE="$HOME/.claude/state/claude-models.json"
 REVIEWED="$HOME/.claude/model-guide/VERSION"
 CORE=$(jq -r .core "$HOME/.claude/scripts/config.json")  # 고칠 원본이 있는 agent-core 레포
@@ -20,7 +29,7 @@ log() { echo "$(date '+%F %T') [claude-models] $*"; }
 
 # 받는 주소를 막아 두고 시작 정보(init)만 읽는다. 요청이 나가지 않아 요금도 사용량 창도 건드리지 않는다.
 resolve() {
-  (cd /tmp && ANTHROPIC_BASE_URL=http://127.0.0.1:9 CLAUDE_CODE_MAX_RETRIES=0 perl -e 'alarm 30; exec @ARGV' \
+  (cd /tmp && ANTHROPIC_BASE_URL=http://127.0.0.1:9 CLAUDE_CODE_MAX_RETRIES=0 within30 \
     claude -p --model "$1" --setting-sources "" --strict-mcp-config --tools "" --no-session-persistence \
     --output-format stream-json --verbose x </dev/null 2>/dev/null) |
     jq -r 'select(.type=="system" and .subtype=="init") | .model' | head -1

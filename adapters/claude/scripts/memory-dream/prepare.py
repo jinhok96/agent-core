@@ -14,11 +14,15 @@
 결과는 같은 입력에 같은 출력을 낸다(파일 목록·세션은 정렬).
 """
 import json
+import os
 import re
 import sqlite3
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from host import TMP_PROJECT  # noqa: E402
 
 HOME = Path.home()
 PROJECTS = HOME / ".claude" / "projects"
@@ -48,9 +52,9 @@ def worktree_map() -> dict:
     """Paseo 워크트리 세션 폴더 이름 -> 원본 레포 세션 폴더 이름."""
     base = HOME / ".paseo" / "projects"
     try:
-        roots = {p["projectId"]: p["rootPath"] for p in json.loads((base / "projects.json").read_text())}
+        roots = {p["projectId"]: p["rootPath"] for p in json.loads((base / "projects.json").read_text(encoding="utf-8"))}
         # 워크스페이스 기록은 Paseo 0.23 부터 paseo.db 에 있다.
-        db = sqlite3.connect(f"file:{HOME}/.paseo/paseo.db?mode=ro", uri=True)
+        db = sqlite3.connect(f"{(HOME / '.paseo' / 'paseo.db').as_uri()}?mode=ro", uri=True)
         try:
             spaces = [json.loads(r) for (r,) in db.execute("SELECT record_json FROM workspaces ORDER BY workspace_id")]
         finally:
@@ -67,7 +71,7 @@ def worktree_map() -> dict:
 
 def last_run() -> float:
     try:
-        return float(LAST_RUN.read_text().strip())
+        return float(LAST_RUN.read_text(encoding="utf-8").strip())
     except (FileNotFoundError, ValueError):
         return time.time() - 7 * 86400
 
@@ -128,7 +132,7 @@ def created(mem: Path, f: Path) -> str:
     import subprocess
     if (mem / ".git").is_dir():
         r = subprocess.run(["git", "-C", str(mem), "log", "--diff-filter=A", "--format=%cs", "--", f.name],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8")
         days = r.stdout.split()
         if days:
             return days[-1]
@@ -171,7 +175,7 @@ def main():
     groups: dict = {}
     for proj in sorted(p for p in PROJECTS.iterdir() if p.is_dir()):
         name = wt.get(proj.name, proj.name)
-        if name.startswith("-private-") or "scratch" in name or "paseo-worktrees" in name:
+        if name.startswith(("-private-", *TMP_PROJECT)) or "scratch" in name or "paseo-worktrees" in name:
             continue
         groups.setdefault(name, []).extend(s for s in proj.glob("*.jsonl") if s.stat().st_mtime > since)
 

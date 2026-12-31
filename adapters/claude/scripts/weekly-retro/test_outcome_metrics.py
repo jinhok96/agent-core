@@ -38,9 +38,9 @@ class TranscriptTest(unittest.TestCase):
         s2 = [{"timestamp": "2026-12-02T00:00:00Z", "cwd": "/private/tmp/x"}, call("m3", 0, 10_000)]  # 시험 공간 제외
         s3 = [{"timestamp": "2026-11-20T00:00:00Z", "cwd": "/repo"}, call("m4", 0, 10_000)]  # 구간 밖
         for name, recs in (("s1", s1), ("s2", s2), ("s3", s3)):
-            with open(os.path.join(proj, f"{name}.jsonl"), "w") as f:
+            with open(os.path.join(proj, f"{name}.jsonl"), "w", encoding="utf-8") as f:
                 f.write("\n".join(json.dumps(r) for r in recs))
-        with open(os.path.join(proj, "s1", "subagents", "a.jsonl"), "w") as f:
+        with open(os.path.join(proj, "s1", "subagents", "a.jsonl"), "w", encoding="utf-8") as f:
             f.write(json.dumps(call("m5", 0, 1_000_000)))
 
     def test_known_values(self):

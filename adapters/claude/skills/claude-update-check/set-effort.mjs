@@ -5,12 +5,13 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const [effort, ...ids] = process.argv.slice(2);
 if (!["low", "medium", "high"].includes(effort) || !ids.length) throw new Error("사용법: set-effort.mjs <low|medium|high> <루틴 id>...");
 const clientPath = process.env.PATH.split(delimiter).map((bin) => join(dirname(bin), "@getpaseo/client/dist/daemon-client.js")).find((path) => existsSync(path));
 if (!clientPath) throw new Error("npm exec --package=@getpaseo/client@<앱 버전> 으로 부릅니다");
-const { DaemonClient } = await import(clientPath);
+const { DaemonClient } = await import(pathToFileURL(clientPath));
 const client = new DaemonClient({ url: "ws://127.0.0.1:6767/ws", clientId: `set-effort-${randomUUID()}`, clientType: "cli" });
 await client.connect();
 try {

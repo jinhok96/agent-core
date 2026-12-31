@@ -11,19 +11,26 @@
 - 정리: 분배 세션이 보관되면(목록에서 사라지면) 다음 훅 실행 때 띄운 서버를 끄고 만든 워크트리를 지운다.
 훅은 백그라운드 작업만 띄우고 바로 끝난다. 얹기·병합이 실패하면 Paseo 알림으로 한 번 알린다.
 """
-import fcntl
 import glob
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
 import sys
 import time
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from host import NO_WINDOW, WINDOWS, sh, win_procs  # noqa: E402
 from paseo_data import data_path  # noqa: E402
+
+if WINDOWS:
+    import msvcrt
+else:
+    import fcntl
 
 HOME = os.path.expanduser("~")
 STATE = f"{HOME}/.claude/state/preview-sync"
@@ -32,6 +39,7 @@ INBOX = data_path("dispatch-board/notify-inbox")
 PUSH_RE = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?push\b")
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 FIRST_PORT = 3100
+MARK = "PREVIEW_SYNC_SERVER"  # Windows 에서 띄운 서버와 그 자식을 알아보는 환경 변수
 GC_EVERY = 600
 REASONS = {
     2: "확인 워크트리에 깨끗이 얹히지 않았습니다(같은 파일이 그쪽에서 바뀜)",
@@ -41,7 +49,7 @@ REASONS = {
 
 
 def git(cwd, *args):
-    r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, encoding="utf-8")
     return r.stdout.strip() if r.returncode == 0 else None
 
 
@@ -50,7 +58,7 @@ def common_dir(d):
 
 
 def agents(strict=False):
-    r = subprocess.run(["paseo", "ls", "-g", "--background", "--json"], capture_output=True, text=True, timeout=5)
+    r = subprocess.run(["paseo", "ls", "-g", "--background", "--json"], capture_output=True, text=True, timeout=5, encoding="utf-8")
     # strict 면 조회 실패(데몬 재시작 중 등)를 빈 목록과 구분한다. gc 가 살아 있는 세션 자원을 지우지 않게.
     if strict and (r.returncode != 0 or not r.stdout.strip()):
         raise RuntimeError(f"paseo ls 실패: {r.stderr.strip()[:200]}")
@@ -60,7 +68,7 @@ def agents(strict=False):
 def labels(agent):
     path = f"{STATE}/agents/{agent}.json"
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         pass
@@ -69,7 +77,7 @@ def labels(agent):
         return {}
     keep = {k: v for k, v in (me.get("labels") or {}).items() if k in ("dispatch", "task", "paseo.parent-agent-id")}
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(keep, f)
     return keep
 
@@ -80,47 +88,82 @@ def notify(name, title, body, agent, open_browser=None):
     item = {"title": title, "body": body, "agentId": agent}
     if open_browser:
         item["openBrowser"] = open_browser
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(item, f, ensure_ascii=False)
-    os.rename(tmp, f"{INBOX}/{name}.json")
+    os.replace(tmp, f"{INBOX}/{name}.json")
 
 
 def notify_once(pid, key, agent, body):
     mark = f"{STATE}/{pid}.warn"
     try:
-        with open(mark) as f:
+        with open(mark, encoding="utf-8") as f:
             if f.read() == key:
                 return
     except OSError:
         pass
-    with open(mark, "w") as f:
+    with open(mark, "w", encoding="utf-8") as f:
         f.write(key)
     notify(f"preview-sync-{pid}-{int(time.time())}", f"미리 반영 안 됨 · {pid}", body, agent)
 
 
 def load(path, default):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return default
 
 
 def save(path, data):
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f)
 
 
-def alive(pid):
+def marked(server):
+    """띄운 서버와 그 자식의 번호(Windows). 번호는 금방 다시 쓰이고 셸을 거치면 부모 관계도 끊겨, 환경 변수에 남긴 표시로 찾는다."""
+    return [p["pid"] for p in win_procs("--env", MARK) if (p["env"] or {}).get(MARK) == server["mark"]]
+
+
+def alive(server):
+    if WINDOWS:
+        return bool(marked(server))
     try:
-        os.kill(pid, 0)
+        os.kill(server["pid"], 0)
         return True
     except OSError:
         return False
 
 
+def stop(server):
+    if WINDOWS:
+        for pid in marked(server):
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, creationflags=NO_WINDOW)
+        for _ in range(50):  # 다 끝나야 작업 폴더를 지울 수 있다
+            if not alive(server):
+                break
+            time.sleep(0.1)
+        return
+    try:
+        os.killpg(server["pid"], signal.SIGTERM)
+    except OSError:
+        pass
+
+
+def lock_file(file):
+    """다른 실행이 끝날 때까지 기다려 잠근다. 파일이 닫히면 풀린다."""
+    if not WINDOWS:
+        return fcntl.flock(file, fcntl.LOCK_EX)
+    while True:
+        try:
+            return msvcrt.locking(file.fileno(), msvcrt.LK_LOCK, 1)  # 10초 동안 1초마다 해 보고 안 되면 OSError
+        except OSError:
+            pass
+
+
 def free_port(skip=()):
     port = FIRST_PORT
+    if WINDOWS:  # 다른 주소(127.0.0.1, ::)에서 듣는 포트에도 bind 가 된다
+        skip = {*skip, *(open_port["port"] for p in win_procs("--listening") for open_port in p["ports"])}
     while True:
         if port in skip:  # 이미 배정했지만 서버가 아직 잡지 않은 포트
             port += 1
@@ -134,7 +177,9 @@ def free_port(skip=()):
 
 
 def node_cwds():
-    out = subprocess.run(["lsof", "-a", "-c", "node", "-d", "cwd", "-Fn"], capture_output=True, text=True).stdout
+    if WINDOWS:
+        return {os.path.normcase(os.path.realpath(p["cwd"])) for p in win_procs("--name", "node") if p["cwd"]}
+    out = subprocess.run(["lsof", "-a", "-c", "node", "-d", "cwd", "-Fn"], capture_output=True, text=True, encoding="utf-8").stdout
     return {os.path.realpath(l[1:]) for l in out.splitlines() if l.startswith("n")}
 
 
@@ -152,7 +197,7 @@ def resolve_target(top, plan, parent):
         return None, False
     setup = load(f"{target}/paseo.json", {}).get("worktree", {}).get("setup")
     if setup:
-        subprocess.run(["sh", "-c", setup], cwd=target, capture_output=True)
+        subprocess.run([sh(), "-c", setup], cwd=target, capture_output=True, creationflags=NO_WINDOW)
     return target, True
 
 
@@ -171,17 +216,19 @@ def ensure_servers(plan, target, top, agent, parent_id, created, parent_ws):
         if sc.get("type") != "service" or app is None:
             continue
         cur = st["servers"].get(name)
-        if cur and alive(cur["pid"]):
+        if cur and alive(cur):
             continue
         if running is None:
             running = node_cwds()
-        if any(c == f"{target}/apps/{app}" or c.startswith(f"{target}/apps/{app}/") for c in running):
+        home = os.path.normcase(f"{target}/apps/{app}")
+        if any(c == home or c.startswith(home + os.sep) for c in running):
             continue  # 그 워크트리에서 이미 누가 띄웠다
         port = free_port({sv.get("port") for sv in st["servers"].values()})
-        log = open(f"{STATE}/{plan}-{name}.log", "a")
-        p = subprocess.Popen(["sh", "-c", cmd], cwd=target, env={**os.environ, "PASEO_PORT": str(port)},
+        log = open(f"{STATE}/{plan}-{name}.log", "a", encoding="utf-8")
+        mark = {MARK: str(uuid.uuid4())} if WINDOWS else {}
+        p = subprocess.Popen([sh(), "-c", cmd], cwd=target, env={**os.environ, "PASEO_PORT": str(port), **mark}, creationflags=NO_WINDOW,
                              stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-        st["servers"][name] = {"pid": p.pid, "port": port}
+        st["servers"][name] = {"pid": p.pid, "port": port, **({"mark": mark[MARK]} if mark else {})}
         notify(f"preview-server-{plan}-{name}-{int(time.time())}", f"미리보기 서버 · {plan} {name}",
                f"http://localhost:{port} 에서 작업 세션 변경이 검증 전에 보입니다. 워크트리 {target}", agent,
                {"url": f"http://localhost:{port}", "workspaceId": parent_ws} if parent_ws else None)
@@ -200,21 +247,20 @@ def gc():
         if st.get("parent") in live:
             continue
         for sv in st.get("servers", {}).values():
-            try:
-                os.killpg(sv["pid"], signal.SIGTERM)
-            except OSError:
-                pass
+            stop(sv)
         t = st.get("target")
         if st.get("created") and t and os.path.isdir(t):
             main = os.path.dirname(common_dir(t) or "")
             subprocess.run(["git", "-C", main, "worktree", "remove", "--force", t], capture_output=True)
+            if WINDOWS:  # git 은 junction(pnpm 의 node_modules)과 그것이 든 폴더를 남긴다. rmtree 는 가리키는 곳을 두고 링크만 지운다
+                shutil.rmtree(t, ignore_errors=True)
         os.remove(path)
 
 
 def worker(mode, top, plan, task, agent, parent_id, seq):
     pid = f"{plan}-{task}"
-    with open(f"{STATE}/{plan}.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with open(f"{STATE}/{plan}.lock", "w", encoding="utf-8") as lock:
+        lock_file(lock)
         if mode == "gc":
             gc()
             return
@@ -226,13 +272,14 @@ def worker(mode, top, plan, task, agent, parent_id, seq):
         target, created = resolve_target(top, plan, parent)
         if not target or os.path.realpath(top) == target:
             return
+        run = [sh(), SCRIPT] if WINDOWS else [SCRIPT]
         if mode == "apply":
-            r = subprocess.run([SCRIPT, "apply", target, pid], cwd=top, capture_output=True, text=True)
+            r = subprocess.run([*run, "apply", target, pid], cwd=top, capture_output=True, text=True, encoding="utf-8")
         else:
             sha = git(top, "rev-parse", "HEAD")
             if not sha or not git(top, "branch", "-r", "--contains", sha):
                 return  # 푸시가 실패했거나 HEAD 가 아닌 것을 푸시했다
-            r = subprocess.run([SCRIPT, "pushed", target, pid, sha], cwd=top, capture_output=True, text=True)
+            r = subprocess.run([*run, "pushed", target, pid, sha], cwd=top, capture_output=True, text=True, encoding="utf-8")
         if r.returncode == 0:
             try:
                 os.remove(f"{STATE}/{pid}.warn")
@@ -245,8 +292,8 @@ def worker(mode, top, plan, task, agent, parent_id, seq):
 
 
 def spawn(*args):
-    log = open(f"{STATE}/worker.log", "a")
-    subprocess.Popen([sys.executable, __file__, "--worker", *args],
+    log = open(f"{STATE}/worker.log", "a", encoding="utf-8")
+    subprocess.Popen([sys.executable, __file__, "--worker", *args], creationflags=NO_WINDOW,
                      stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
 
 
@@ -255,7 +302,7 @@ def main():
     os.makedirs(STATE, exist_ok=True)
     mark = f"{STATE}/gc.at"
     if glob.glob(f"{STATE}/*.servers.json") and time.time() - (os.path.getmtime(mark) if os.path.exists(mark) else 0) > GC_EVERY:
-        open(mark, "w").close()
+        open(mark, "w", encoding="utf-8").close()
         spawn("gc", "", "gc", "", "", "", "")
     agent = os.environ.get("PASEO_AGENT_ID")
     if ev.get("agent_id") or not agent:
