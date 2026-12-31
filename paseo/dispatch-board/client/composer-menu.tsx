@@ -11,7 +11,7 @@ import type { KanbanColumn } from "./kanban";
 import { ResumePanel } from "./schedule-start";
 import { openCardEditor } from "./screens";
 import { StoryPopover, useStoryGlance } from "./story";
-import { COLUMN_ICON, font, Icon, SPACE } from "./ui";
+import { COLUMN_ICON, font, SPACE } from "./ui";
 import { useBoard } from "./work-board";
 
 /** 작성창 「메뉴」 pill 팝오버: 지금 보고 있는 세션의 카드 메뉴. 세션 안에서 여니 「세션으로 이동」은 뺀다. */

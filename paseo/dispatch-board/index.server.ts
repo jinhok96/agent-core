@@ -419,7 +419,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(listActivity, async () => ({ items: getActivity(), subagents: getSubagents() }));
   server.handle(listUserProjects, async (_input, { paseo }) => ({ projects: await loadProjects(), repos: await listRepoCandidates(paseo) }));
   server.handle(openRepoProject, async (input, { paseo }) => ({ workspaceId: (await paseo.workspaces.open(input.path)).id }));
-  server.handle(saveUserProjects, async (input, { paseo }) => {
+  server.handle(saveUserProjects, async (input) => {
     attach();
     const saved = await saveProjects(input.projects);
     syncCards(); // 세션 카드의 자동 프로젝트를 새 정의로 다시 맞춘다.

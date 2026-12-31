@@ -303,7 +303,7 @@ function turnListInto(ctx: Ctx, kind: "bullet" | "ordered"): Command {
 
 /** 목록 항목이면 목록 밖 본문으로 꺼낸 뒤 next 를 한다. 목록 밖이면 next 만 한다. */
 function outOfList(ctx: Ctx, next: CommandKey | null): Command {
-  return (state, dispatch, view) => {
+  return (state, _dispatch, view) => {
     const commands = ctx.get(commandsCtx);
     if (listAt(state)) {
       // 중첩 목록이면 한 단계씩 꺼내 맨 바깥 본문이 될 때까지 반복한다.

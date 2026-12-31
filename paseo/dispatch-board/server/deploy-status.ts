@@ -538,6 +538,7 @@ function readSavedStatus(): DeployStatus | null {
 
 /** 플러그인이 뜰 때(startDeployStatus) 저장해 둔 것으로 바꾼다. */
 let status = emptyStatus();
+// biome-ignore lint/correctness/noUnusedVariables: 이 줄 아래의 ??= 가 예약이 걸려 있는지 읽는다.
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let runErrors: string[] = [];
 let liveErrors: string[] = [];

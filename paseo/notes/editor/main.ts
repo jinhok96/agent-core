@@ -497,7 +497,9 @@ async function createEditor(text: string) {
       },
     },
   });
+  // biome-ignore lint/correctness/useHookAtTopLevel: 이름만 use 로 시작하고 React 훅이 아니다.
   useNotion(crepe.editor);
+  // biome-ignore lint/correctness/useHookAtTopLevel: 이름만 use 로 시작하고 React 훅이 아니다.
   useCallout(crepe.editor);
   crepe.on((listener) => {
     listener.markdownUpdated(() => {

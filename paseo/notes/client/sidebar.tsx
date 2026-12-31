@@ -479,6 +479,8 @@ export function Sidebar({
   // 페이지가 많아도 처음엔 ROW_PAGE 줄만 그리고, 끝 가까이 내리면 더 그린다. 찾는 말을 바꾸면 처음으로 돌아간다.
   const [limit, setLimit] = useState(ROW_PAGE);
   useEffect(() => setLimit(ROW_PAGE), [filter]);
+  // busy 상태는 다음 렌더에 반영되므로, Enter·더블클릭 같은 연타는 ref 로 막는다.
+  const running = useRef(false);
   if (!layout) return null;
   const activePane = layout.panes.find((p) => p.id === layout.activePane);
   const activePath = activePane?.active ?? null;
@@ -495,8 +497,6 @@ export function Sidebar({
     setName(titleOf(entry.path));
   };
   const closeMenu = () => setTarget(null);
-  // busy 상태는 다음 렌더에 반영되므로, Enter·더블클릭 같은 연타는 ref 로 막는다.
-  const running = useRef(false);
   const run = async (fn: () => Promise<unknown>) => {
     if (running.current) return;
     running.current = true;
