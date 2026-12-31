@@ -1,0 +1,52 @@
+{
+  "before": "http://localhost:3141",
+  "after": "http://localhost:3142",
+  "record": {
+    "before": "/tmp/ui-diff/writes-before.jsonl",
+    "after": "/tmp/ui-diff/writes-after.jsonl"
+  },
+  "writes": "stub",
+  "passWrites": ["/auth/", "/token", "/refresh", "/login"],
+  "ignoreWrites": ["/page-views$"],
+  "freezeTime": "2026-11-12T10:00:00+09:00",
+  "login": {
+    "url": "http://localhost:3141/login",
+    "actions": [
+      { "type": "$UIDIFF_EMAIL", "into": "placeholder:이메일" },
+      { "type": "$UIDIFF_PASSWORD", "into": "placeholder:비밀번호" },
+      { "click": "3일간 보지 않기", "optional": true, "timeoutMs": 1500 },
+      { "click": "로그인" },
+      { "wait": 1500 }
+    ],
+    "expectUrl": "^(?!.*/login)"
+  },
+  "viewports": { "pc": [1440, 900], "mobile": [390, 844] },
+  "mask": ["[data-sonner-toaster]"],
+  "ignoreText": ["^\\s*스크롤하세요\\s*$"],
+  "ignoreRequests": ["widget\\.example\\.com"],
+  "scenarios": [
+    { "name": "list", "path": "/items", "viewports": ["pc", "mobile"], "actions": [{ "click": "3일간 보지 않기", "optional": true, "timeoutMs": 1500 }] },
+    { "name": "list-p2", "path": "/items", "actions": [{ "click": "2" }] },
+    { "name": "list-table-bar", "path": "/items", "actions": [{ "scrollTo": "css-selector-of-table-wrapper", "scrollLeft": "end" }], "capture": "viewport", "measure": ["css-selector-of-table-wrapper"] },
+    { "name": "list-filter", "path": "/items", "actions": [{ "click": "전체 상태" }] },
+    { "name": "create-modal", "path": "/items", "actions": [{ "click": "등록하기" }], "capture": "viewport" },
+    { "name": "detail-modal-long", "path": "/items", "actions": [{ "click": "css:tbody tr" }], "capture": "element", "captureSelector": "[role=dialog]" },
+    {
+      "name": "w-item-delete",
+      "path": "/items",
+      "actions": [
+        { "click": "css:tbody input[type=checkbox]", "nth": 1 },
+        { "click": "선택 삭제" },
+        { "click": "삭제하기" }
+      ]
+    },
+    {
+      "name": "w-item-create",
+      "path": "/items/new",
+      "actions": [
+        { "type": "[ui-diff] 쓰기 비교", "into": "css:input[name=name]" },
+        { "click": "저장하기" }
+      ]
+    }
+  ]
+}
