@@ -1,6 +1,6 @@
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DATA } from "./config";
+import { expandHome } from "./system";
 
 /** 데몬의 폴더(PASEO_HOME). dataDir 이 `<PASEO_HOME>/plugin-data/<id>` 라 거기서 거슬러 올라간다. */
 export const paseoHome = (server: { readonly dataDir: string }) => dirname(dirname(server.dataDir));
@@ -12,5 +12,5 @@ export const paseoHome = (server: { readonly dataDir: string }) => dirname(dirna
  */
 export function dataPath(server: { readonly dataDir: string }, name: `${string}/${string}`, fallback?: string): string {
   const moved = DATA[name] ?? fallback;
-  return moved === undefined ? join(dirname(server.dataDir), name) : moved.replace(/^~(?=\/|$)/, homedir());
+  return moved === undefined ? join(dirname(server.dataDir), name) : expandHome(moved);
 }

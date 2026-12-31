@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
@@ -6,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { dirname, extname, join, relative, sep } from "node:path";
+import { run, WINDOWS } from "./core/system";
 
 /*
  * 파일 탭에서 연 HTML 을 상대경로까지 살려 보여 주는 로컬 HTTP 서버. 127.0.0.1 에서만 듣는다.
@@ -81,9 +81,7 @@ addEventListener("resize",()=>{if(innerHeight===0)hidden=true;else if(hidden){hi
 }catch{}})()</script>`;
 
 function gitRoot(dir: string) {
-  return new Promise<string | null>((resolve) => {
-    execFile("git", ["-C", dir, "rev-parse", "--show-toplevel"], { timeout: 5000 }, (error, stdout) => resolve(error ? null : stdout.trim() || null));
-  });
+  return run("git", ["-C", dir, "rev-parse", "--show-toplevel"], { timeout: 5000 }).then((out) => out.trim() || null, () => null);
 }
 
 /**
@@ -91,7 +89,8 @@ function gitRoot(dir: string) {
  * (`/repo/~/Documents/a.html`). 마지막 `~` 조각부터를 홈 폴더 기준으로 바꾼다.
  */
 function expandHome(path: string) {
-  const parts = path.split(sep);
+  // Windows 의 앱은 구분자를 / 로도 넘긴다.
+  const parts = path.split(WINDOWS ? /[\\/]/ : sep);
   const at = parts.lastIndexOf("~");
   return at < 0 ? path : join(homedir(), ...parts.slice(at + 1));
 }
