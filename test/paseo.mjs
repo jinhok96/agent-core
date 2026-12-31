@@ -5,9 +5,9 @@
  * Paseo 는 client/·server/·shared/ 경계를 어긴 import 를 거절하는데 타입 검사로는 잡히지 않아 실제 컴파일러를 쓴다.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { availableParallelism } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -37,16 +37,23 @@ const jobs = sets.flatMap((profile) => {
   return readdirSync(root).map((id) => ({ name: `${profile.name}/${id}`, dir: join(root, id) }));
 });
 
+/** 뜨면서 문서에 리스너를 거는 화면 플러그인. 다른 플러그인은 문서가 없어야 화면 밖에서 조용히 지나간다. */
+const NEEDS_DOCUMENT = new Set(["composer-send"]);
+const withDocument = (bundle) => `((document) => ${bundle.trim().replace(/;$/, "")})({ addEventListener() {}, removeEventListener() {} })`;
+
 const load = createRequire(join(server, "package.json"));
 /** 화면 모듈 대역. esbuild 가 namespace 를 복사하지 않고 프로토타입으로 읽게 해 어떤 이름이든 내준다. */
-const screenModule = (os) => Object.create(new Proxy({ Platform: { OS: os } }, { get: (known, key) => known[key] ?? (() => null) }));
+const subscribe = () => ({ remove() {} });
+const native = { Dimensions: { get: () => ({ width: 390, height: 844, scale: 1 }), addEventListener: subscribe }, AppState: { currentState: "active", addEventListener: subscribe } };
+native.PixelRatio = { get: () => 2, getFontScale: () => 1 };
+const screenModule = (os) => Object.create(new Proxy({ ...native, Platform: { OS: os, select: (by) => by[os] ?? by.default } }, { get: (known, key) => known[key] ?? (() => null) }));
 const forScreen = (os) => (id) => (/^react|^@tanstack|\/client/.test(id) ? screenModule(os) : load(id));
 
 /** 진입점을 불러 등록한 것의 이름을 모은다. */
 async function start(bundle, require, dir) {
   const contributed = [];
   const recorder = new Proxy(
-    { dataDir: join(dir, ".data"), host: { id: "test", label: "test" } },
+    { dataDir: join(dir, ".data"), host: { id: "test", label: "test" }, rpc: async () => ({}) },
     { get: (known, key) => known[key] ?? ((what) => (contributed.push(`${String(key)}(${what?.name ?? what?.id ?? what})`), () => {})) },
   );
   const stop = await (0, eval)(bundle)(require).default(recorder);
@@ -59,11 +66,18 @@ const failed = [];
 async function check({ name, dir }) {
   try {
     buildPlugin(dir);
+    // 설치본처럼 레포 밖에서 컴파일한다. 안에서 하면 루트 node_modules 가 설치본에 없는 패키지를 메운다.
+    const outside = join(mkdtempSync(join(tmpdir(), "check-paseo-")), "plugin");
+    cpSync(dir, outside, { recursive: true, verbatimSymlinks: true });
     const [compiled] = await Promise.all([
-      compileDirectoryPlugin(dir, PLUGIN_SDK),
-      promisify(execFile)(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", dir]),
+      compileDirectoryPlugin(outside, PLUGIN_SDK).finally(() => rmSync(dirname(outside), { recursive: true, force: true })),
+      // 화면 밖에서 도는 묶음(editor/·terminal/)은 설정이 따로라 함께 검사한다.
+      ...[dir, ...readdirSync(dir).map((sub) => join(dir, sub)).filter((sub) => !sub.endsWith("node_modules") && existsSync(join(sub, "tsconfig.json")))].map(
+        (project) => promisify(execFile)(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", project]),
+      ),
     ]);
-    const parts = [["서버", compiled.serverBundle, load], ["웹", compiled.clientBundle, forScreen("web")], ["휴대폰", compiled.clientBundle, forScreen("ios")]];
+    const client = compiled.clientBundle && NEEDS_DOCUMENT.has(name.split("/")[1]) ? withDocument(compiled.clientBundle) : compiled.clientBundle;
+    const parts = [["서버", compiled.serverBundle, load], ["웹", client, forScreen("web")], ["휴대폰", client, forScreen("ios")]];
     const started = [];
     for (const [label, bundle, require] of parts) if (bundle) started.push(`\n  ${label}: ${(await start(bundle, require, dir)).join(" ")}`);
     console.log(`통과  ${name}${started.join("")}`);

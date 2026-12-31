@@ -1,0 +1,9 @@
+{
+  "id": "claude-usage-labels",
+  "name": "Claude usage labels",
+  "description": "내장 Claude 사용량 소스의 라벨을 5h→세션 초기화 시각, wk→주간 초기화까지 남은 일수로 바꾼 사용량 소스",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  }
+}

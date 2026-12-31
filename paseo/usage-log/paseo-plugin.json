@@ -1,0 +1,9 @@
+{
+  "id": "usage-log",
+  "name": "사용 기록",
+  "description": "Paseo 앱에서 누른 것·본 화면·오류와 데몬의 세션 이벤트를 이 기기의 jsonl 파일에 쌓아 두고 사용 통계 화면에서 차트로 봄",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  }
+}

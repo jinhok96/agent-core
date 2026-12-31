@@ -1,0 +1,9 @@
+{
+  "id": "secret-manager",
+  "name": "시크릿 관리",
+  "description": "시크릿·환경변수를 암호화해 보관하고, 에이전트는 평문을 보지 않고 명령에 주입만 하게 함",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  }
+}
