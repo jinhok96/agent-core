@@ -11,7 +11,7 @@ const POWERSHELL = join(process.env.SystemRoot ?? "C:\\Windows", "System32/Windo
 
 /**
  * 오류는 글만 표준 오류에 남긴다. 입력(키·명령)은 오류에 섞지 않는다.
- * PowerShell 7 에서 띄운 데몬은 PSModulePath 에 7 의 모듈이 앞에 있어 Windows PowerShell 의 기본 명령까지 로드하지 못한다. 자기 모듈만 보게 한다.
+ * PowerShell 7 에서 띄운 데몬은 PSModulePath 에 7 의 모듈이 앞에 있어 Windows PowerShell 이 기본 명령을 로드하지 못할 수 있다. 자기 모듈만 보게 한다.
  */
 const invocation = (body: string) => [
   "-NoLogo",
