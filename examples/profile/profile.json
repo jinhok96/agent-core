@@ -2,7 +2,7 @@
   "name": "example",
   "core": "HEAD",
   "provider": "claude",
-  "models": { "main": "opus", "small": "haiku", "review": "opus" },
+  "models": { "main": "opus", "mid": "sonnet", "small": "haiku", "review": "opus" },
   "overrides": [],
   "hooks": {
     "sharedTrees": [

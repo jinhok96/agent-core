@@ -2,6 +2,7 @@
 
 `paseo/<id>/` 하나가 플러그인 하나입니다. `agent-core apply` 가 프로필의 확장과 공용 모듈을 합쳐 `~/.local/share/agent-core/paseo/<id>` 에 설치합니다.
 소스 폴더에는 만들어지는 파일이 없으므로 그대로 등록하지 않습니다.
+화면과 기능을 세션 에이전트가 다루는 방법은 [AGENT-GUIDE.md](AGENT-GUIDE.md) 에 있습니다.
 
 ## 만들어지는 파일
 

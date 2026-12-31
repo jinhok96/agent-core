@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { lintCommits, lintTree, rules } from "../lib/lint.mjs";
 import { mergeShared } from "../lib/install.mjs";
-import { mergeSettings } from "../lib/profile.mjs";
+import { mergeSettings, readFiles } from "../lib/profile.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // 훅 안에서 돌면 git 이 GIT_DIR·GIT_INDEX_FILE 을 넘겨 임시 레포 대신 이 레포를 건드리므로 지운다.
@@ -172,4 +172,26 @@ test("오염 검사는 커밋할 내용과, 뒤에서 지운 줄·작성자까�
     git("add", ".");
     assert.equal(lintTree(repo, rules({ publicOnly: true })).length, 1);
   }
+});
+
+test("agent/ 의 문서는 특정 서비스의 모델 이름을 쓰지 않고, 스킬과 에이전트는 이름·설명·역할을 갖춘다", () => {
+  const agent = join(REPO, "agent");
+  const files = [...readFiles(agent)].map(([path, file]) => [path, file.content.toString()]);
+  // agent/scripts 는 서비스 기록을 읽는 코드가 있어 문서만 본다.
+  for (const [path, text] of files.filter(([p]) => p.endsWith(".md")))
+    assert.doesNotMatch(text, /\b(?:opus|sonnet|haiku|fable|gpt-\d|gemini)\b/i, path);
+  const front = (text, key) => text.match(/^---\n([\s\S]*?)\n---\n/)?.[1].match(new RegExp(`^${key}: *(.+)$`, "m"))?.[1];
+  for (const [path, text] of files.filter(([p]) => /^skills\/[^/]+\/SKILL\.md$/.test(p) || /^agents\/[^/]+\.md$/.test(p))) {
+    const [top, name] = path.replace(/\.md$/, "").split("/");
+    assert.equal(front(text, "name"), name, path);
+    assert.ok(front(text, "description"), path);
+    if (top === "agents") assert.match(front(text, "model") ?? "", /^(?:main|mid|small|review)$/, path);
+  }
+});
+
+test("프로필은 core 스킬에 profile.md 를 더할 수 있다", (t) => {
+  const { target, run } = sandbox(t);
+  assert.equal(run("apply").status, 0);
+  assert.match(readFileSync(join(target, "skills/commit/profile.md"), "utf8"), /ACME-/);
+  assert.match(readFileSync(join(target, "skills/commit/SKILL.md"), "utf8"), /`profile\.md` 가 있으면/);
 });
