@@ -1,0 +1,1592 @@
+{
+ "metrics": {
+  "a.click.first": {
+   "value": 831.115,
+   "runs": [
+    830.11,
+    832.12
+   ],
+   "spread": 0.2,
+   "n": 18,
+   "p50": [
+    521.05,
+    534.95
+   ],
+   "detail": {
+    "플러그인이 늘린 시간": {
+     "value": 655.51,
+     "p50": 377.25,
+     "n": 18
+    },
+    "플러그인 있음": {
+     "value": 832.12,
+     "p50": 534.95,
+     "max": 873.6,
+     "n": 18
+    },
+    "플러그인 없음": {
+     "value": 176.61,
+     "p50": 157.7,
+     "max": 182.3,
+     "n": 18
+    },
+    "스택으로 잡힌 플러그인 JS": {
+     "value": 7.41,
+     "p50": 5.32,
+     "max": 8.23,
+     "n": 18
+    },
+    "스타일 계산(장면 전체)": {
+     "플러그인 있음": {
+      "ms": 17268.3,
+      "횟수": 4860
+     },
+     "플러그인 없음": {
+      "ms": 1584.3,
+      "횟수": 3658
+     }
+    }
+   },
+   "from": {
+    "at": "2026-12-25T05:52:50.618Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     1.7,
+     2.2
+    ],
+    "runs": 2
+   }
+  },
+  "a.click.first.bare": {
+   "value": 175.89,
+   "runs": [
+    175.17,
+    176.61
+   ],
+   "spread": 0.8,
+   "n": 18,
+   "p50": [
+    159.1,
+    157.7
+   ],
+   "from": {
+    "at": "2026-12-25T05:52:50.618Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     1.7,
+     2.2
+    ],
+    "runs": 2
+   }
+  },
+  "a.click.again": {
+   "value": 485.18,
+   "runs": [
+    482.44,
+    487.92
+   ],
+   "spread": 1.1,
+   "n": 38,
+   "p50": [
+    410.7,
+    403.1
+   ],
+   "detail": {
+    "플러그인이 늘린 시간": {
+     "value": 368.89,
+     "p50": 291,
+     "n": 38
+    },
+    "플러그인 있음": {
+     "value": 487.92,
+     "p50": 403.1,
+     "max": 491.5,
+     "n": 38
+    },
+    "플러그인 없음": {
+     "value": 119.03,
+     "p50": 112.1,
+     "max": 121.8,
+     "n": 38
+    },
+    "스택으로 잡힌 플러그인 JS": {
+     "value": 3.82,
+     "p50": 2.63,
+     "max": 4.47,
+     "n": 38
+    },
+    "스타일 계산(장면 전체)": {
+     "플러그인 있음": {
+      "ms": 17268.3,
+      "횟수": 4860
+     },
+     "플러그인 없음": {
+      "ms": 1584.3,
+      "횟수": 3658
+     }
+    }
+   },
+   "from": {
+    "at": "2026-12-25T05:52:50.618Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     1.7,
+     2.2
+    ],
+    "runs": 2
+   }
+  },
+  "a.click.again.bare": {
+   "value": 118.99,
+   "runs": [
+    118.95,
+    119.03
+   ],
+   "spread": 0.1,
+   "n": 38,
+   "p50": [
+    112.55,
+    112.1
+   ],
+   "from": {
+    "at": "2026-12-25T05:52:50.618Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     1.7,
+     2.2
+    ],
+    "runs": 2
+   }
+  },
+  "a.board.open": {
+   "value": 218.105,
+   "runs": [
+    217.53,
+    218.68
+   ],
+   "spread": 0.5,
+   "n": 20,
+   "detail": {
+    "그중 플러그인 JS": {
+     "value": 12.65,
+     "p50": 10.89,
+     "max": 15.12,
+     "n": 20
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.menu.open": {
+   "value": 124.945,
+   "runs": [
+    127,
+    122.89
+   ],
+   "spread": 3.3,
+   "n": 24,
+   "detail": {
+    "보드 카드": {
+     "value": 125.42,
+     "p50": 115,
+     "max": 130.7,
+     "n": 12
+    },
+    "사이드바 줄": {
+     "value": 101.59,
+     "p50": 81.85,
+     "max": 123.2,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.change.js": {
+   "value": 11.82,
+   "runs": [
+    12.8,
+    10.84
+   ],
+   "spread": 16.6,
+   "n": 40,
+   "p50": [
+    5.61,
+    5.54
+   ],
+   "detail": {
+    "많이 쓴 곳(20회 합)": [
+     {
+      "frame": "dispatch-board rowMatchesAgent:54:23036",
+      "ms": 29.5
+     },
+     {
+      "frame": "dispatch-board listener:54:19821",
+      "ms": 24.8
+     },
+     {
+      "frame": "dispatch-board useSession:54:66672",
+      "ms": 18.1
+     },
+     {
+      "frame": "dispatch-board usePending:54:23427",
+      "ms": 17.3
+     },
+     {
+      "frame": "dispatch-board useArchivedQuery:54:21338",
+      "ms": 16.6
+     },
+     {
+      "frame": "dispatch-board (anonymous):54:21528",
+      "ms": 12.5
+     },
+     {
+      "frame": "dispatch-board queryFn:54:23594",
+      "ms": 9.7
+     },
+     {
+      "frame": "dispatch-board useAgentStates:772:47012",
+      "ms": 8.5
+     }
+    ]
+   },
+   "from": {
+    "at": "2026-12-25T05:52:50.618Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     1.7,
+     2.2
+    ],
+    "runs": 2
+   }
+  },
+  "a.change.js.all": {
+   "value": 42.77,
+   "runs": [
+    46.69,
+    38.85
+   ],
+   "spread": 18.3,
+   "n": 40,
+   "p50": [
+    17.71,
+    20.75
+   ],
+   "detail": {
+    "플러그인 있음": {
+     "value": 60.67,
+     "p50": 33.04,
+     "max": 70.36,
+     "n": 40
+    },
+    "플러그인 없음": {
+     "value": 21.82,
+     "p50": 12.29,
+     "max": 53.92,
+     "n": 40
+    },
+    "스택으로 잡힌 플러그인 JS": {
+     "value": 10.84,
+     "p50": 5.54,
+     "max": 11.87,
+     "n": 40
+    },
+    "스타일 계산(장면 전체)": {
+     "플러그인 있음": {
+      "ms": 1482,
+      "횟수": 394
+     },
+     "플러그인 없음": {
+      "ms": 72.2,
+      "횟수": 163
+     }
+    }
+   },
+   "from": {
+    "at": "2026-12-25T05:52:50.618Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     1.7,
+     2.2
+    ],
+    "runs": 2
+   }
+  },
+  "a.change.rows": {
+   "value": 23,
+   "runs": [
+    23,
+    23
+   ],
+   "spread": 0,
+   "n": 12,
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.change.dup": {
+   "value": 0,
+   "runs": [
+    0,
+    0
+   ],
+   "spread": 0,
+   "n": 12,
+   "detail": {
+    "변화 1건당 평균": {
+     "plans.list {}": 0.33,
+     "projects.list {}": 0.33
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.long": {
+   "value": 46,
+   "runs": [
+    45,
+    46
+   ],
+   "spread": 2.2,
+   "n": 202,
+   "detail": {
+    "장면별": {
+     "세션 열기": 30,
+     "상태 변화": 0,
+     "보드": 16,
+     "메뉴": 0
+    },
+    "플러그인 없을 때": {
+     "세션 열기": 0,
+     "상태 변화": 0
+    },
+    "가장긴것": [
+     {
+      "at": 152484.79999995232,
+      "ms": 286,
+      "plugin": 2.9,
+      "top": [
+       {
+        "frame": "dispatch-board (anonymous):770:13936",
+        "ms": 0.8
+       },
+       {
+        "frame": "dispatch-board useRelation:770:8111",
+        "ms": 0.3
+       }
+      ]
+     },
+     {
+      "at": 148809.29999995232,
+      "ms": 279,
+      "plugin": 3.1,
+      "top": [
+       {
+        "frame": "dispatch-board (anonymous):770:13936",
+        "ms": 0.6
+       },
+       {
+        "frame": "dispatch-board (anonymous):770:10635",
+        "ms": 0.6
+       }
+      ]
+     },
+     {
+      "at": 150029.40000009537,
+      "ms": 275,
+      "plugin": 2.3,
+      "top": [
+       {
+        "frame": "dispatch-board (anonymous):770:13936",
+        "ms": 0.9
+       },
+       {
+        "frame": "dispatch-board currentRoute:7:22371",
+        "ms": 0.3
+       }
+      ]
+     },
+     {
+      "at": 151269.79999995232,
+      "ms": 275,
+      "plugin": 3.2,
+      "top": [
+       {
+        "frame": "dispatch-board (anonymous):770:13936",
+        "ms": 0.8
+       },
+       {
+        "frame": "dispatch-board (anonymous):770:10635",
+        "ms": 0.6
+       }
+      ]
+     },
+     {
+      "at": 168797.90000009537,
+      "ms": 273,
+      "plugin": 3.6,
+      "top": [
+       {
+        "frame": "dispatch-board openAgent:772:49860",
+        "ms": 0.9
+       },
+       {
+        "frame": "dispatch-board AgentIndexProvider:54:64005",
+        "ms": 0.3
+       }
+      ]
+     }
+    ]
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.rpc": {
+   "value": 65.8,
+   "runs": [
+    75.61,
+    55.99
+   ],
+   "spread": 29.8,
+   "n": 12,
+   "detail": {
+    "가장느린것": "board.complete",
+    "projects.list": {
+     "value": 5.49,
+     "p50": 4.3,
+     "max": 12.75,
+     "n": 40
+    },
+    "plans.list": {
+     "value": 14.24,
+     "p50": 11.95,
+     "max": 16.65,
+     "n": 40
+    },
+    "board.get": {
+     "value": 6.69,
+     "p50": 5,
+     "max": 8.03,
+     "n": 40
+    },
+    "board.get(전체)": {
+     "value": 7.78,
+     "p50": 5.78,
+     "max": 8.32,
+     "n": 40
+    },
+    "board.complete": {
+     "value": 55.99,
+     "p50": 46.16,
+     "max": 65.33,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.reload": {
+   "value": 74.09,
+   "runs": [
+    67.71,
+    80.47
+   ],
+   "spread": 17.2,
+   "n": 4,
+   "detail": {
+    "projects.list": {
+     "value": 15.23,
+     "p50": 13.19,
+     "max": 15.54,
+     "n": 4
+    },
+    "plans.list": {
+     "value": 80.47,
+     "p50": 71.78,
+     "max": 81.23,
+     "n": 4
+    },
+    "board.get": {
+     "value": 29.15,
+     "p50": 22.49,
+     "max": 30.18,
+     "n": 4
+    },
+    "리로드 자체": {
+     "value": 2407.16,
+     "p50": 2370.96,
+     "max": 2415.55,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "a.idle": {
+   "value": 0.001,
+   "runs": [
+    0.002,
+    0
+   ],
+   "spread": 200,
+   "detail": {
+    "dispatch-board 화면": 0
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "b.rpc": {
+   "value": 36.675,
+   "runs": [
+    36.84,
+    36.51
+   ],
+   "spread": 0.9,
+   "n": 40,
+   "detail": {
+    "가장느린것": "sessions.archived-ids",
+    "sessions.archived-ids": {
+     "value": 36.51,
+     "p50": 28.19,
+     "max": 40.59,
+     "n": 40
+    },
+    "sessions.pending": {
+     "value": 5.33,
+     "p50": 4.04,
+     "max": 5.7,
+     "n": 40
+    },
+    "schedules.list": {
+     "value": 5.1,
+     "p50": 4.27,
+     "max": 5.52,
+     "n": 40
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "b.change.dup": {
+   "value": 3,
+   "runs": [
+    3,
+    3
+   ],
+   "spread": 0,
+   "n": 12,
+   "detail": {
+    "변화 1건당 평균": {
+     "sessions.pending {}": 1.58,
+     "sessions.archived-ids {\"hash\":\"e8e78618473e64af2b5f0182913f2d61cb66cd38\"}": 1.5,
+     "schedules.list {\"runs\":20,\"liveOnly\":true}": 1
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "b.reload": {
+   "value": 204.46,
+   "runs": [
+    220.98,
+    187.94
+   ],
+   "spread": 16.2,
+   "n": 4,
+   "detail": {
+    "sessions.archived-ids": {
+     "value": 187.94,
+     "p50": 176.85,
+     "max": 189,
+     "n": 4
+    },
+    "sessions.pending": {
+     "value": 14.74,
+     "p50": 12.61,
+     "max": 15.03,
+     "n": 4
+    },
+    "schedules.list": {
+     "value": 151.09,
+     "p50": 146.4,
+     "max": 151.61,
+     "n": 4
+    },
+    "리로드 자체": {
+     "value": 2359.97,
+     "p50": 2238.79,
+     "max": 2362.86,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "b.memory": {
+   "value": 82.167,
+   "runs": [
+    82.4,
+    82.2,
+    81.9
+   ],
+   "spread": 0.6,
+   "detail": {
+    "막 띄운 뒤 footprint": 197.7,
+    "막 띄운 뒤 RSS(참고)": 288.2,
+    "몰아 하는 동안 최대 RSS(참고)": 407.5,
+    "끝 RSS(참고)": 269.9,
+    "잰 때(뜬 뒤 초)": 41.7
+   },
+   "from": {
+    "at": "2026-12-25T08:14:31.613Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     2.7,
+     2.6
+    ],
+    "runs": 3
+   }
+  },
+  "b.idle": {
+   "value": 0.237,
+   "runs": [
+    0.241,
+    0.233
+   ],
+   "spread": 3.4,
+   "detail": {
+    "dispatch-board 프로세스": 0.018,
+    "session-keeper 프로세스": 0.215,
+    "session-keeper 화면": 0
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "c.type.js": {
+   "value": 0.095,
+   "runs": [
+    0,
+    0.19
+   ],
+   "spread": 200,
+   "n": 120,
+   "detail": {
+    "플러그인 있음": {
+     "value": 4.66,
+     "p50": 3.02,
+     "max": 28.23,
+     "n": 120
+    },
+    "플러그인 없음": {
+     "value": 4.47,
+     "p50": 3.08,
+     "max": 5.11,
+     "n": 120
+    },
+    "스택으로 잡힌 플러그인 JS": {
+     "value": 0.31,
+     "p50": 0,
+     "max": 0.61,
+     "n": 120
+    },
+    "스타일 계산(장면 전체)": {
+     "플러그인 있음": {
+      "ms": 51.3,
+      "횟수": 247
+     },
+     "플러그인 없음": {
+      "ms": 30.5,
+      "횟수": 255
+     }
+    },
+    "많이 쓴 곳(120자 합)": [
+     {
+      "frame": "dispatch-board onSelection:7:38828",
+      "ms": 4.6
+     },
+     {
+      "frame": "dispatch-board onUserEdit:382:5612",
+      "ms": 2.5
+     },
+     {
+      "frame": "dispatch-board (anonymous):772:63986",
+      "ms": 0.6
+     },
+     {
+      "frame": "dispatch-board patched:54:919",
+      "ms": 0.3
+     },
+     {
+      "frame": "dispatch-board ComposerMarker:772:63868",
+      "ms": 0.3
+     }
+    ]
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "c.card.first": {
+   "value": 537.245,
+   "runs": [
+    521.73,
+    552.76
+   ],
+   "spread": 5.8,
+   "n": 12,
+   "p50": [
+    379.75,
+    435.65
+   ],
+   "detail": {
+    "첫 프레임이 붙을 때까지": {
+     "value": 392.63,
+     "p50": 278.25,
+     "max": 398.3,
+     "n": 12
+    },
+    "그중 플러그인 JS": {
+     "value": 7.46,
+     "p50": 4.17,
+     "max": 8.17,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-25T06:02:59.287Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     2.1,
+     4.4
+    ],
+    "runs": 2
+   }
+  },
+  "c.card.again": {
+   "value": 442.47,
+   "runs": [
+    428.6,
+    456.34
+   ],
+   "spread": 6.3,
+   "n": 12,
+   "p50": [
+    303.6,
+    302.55
+   ],
+   "detail": {
+    "첫 프레임이 붙을 때까지": {
+     "value": 319.2,
+     "p50": 214.05,
+     "max": 332.4,
+     "n": 12
+    },
+    "그중 플러그인 JS": {
+     "value": 6.52,
+     "p50": 2.67,
+     "max": 7.99,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-25T06:02:59.287Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     2.1,
+     4.4
+    ],
+    "runs": 2
+   }
+  },
+  "c.card.other": {
+   "value": 398.43,
+   "runs": [
+    393.98,
+    402.88
+   ],
+   "spread": 2.2,
+   "n": 12,
+   "p50": [
+    252.5,
+    261.4
+   ],
+   "detail": {
+    "가장느린것": "component-playground",
+    "ask-form": {
+     "value": 321.98,
+     "p50": 227.95,
+     "max": 334.9,
+     "n": 12,
+     "detail": {
+      "첫 프레임이 붙을 때까지": {
+       "value": 317.46,
+       "p50": 223.1,
+       "max": 330.5,
+       "n": 12
+      },
+      "그중 플러그인 JS": {
+       "value": 2.54,
+       "p50": 1.44,
+       "max": 2.54,
+       "n": 12
+      }
+     }
+    },
+    "component-playground": {
+     "value": 402.88,
+     "p50": 261.4,
+     "max": 437.2,
+     "n": 12,
+     "detail": {
+      "첫 프레임이 붙을 때까지": {
+       "value": 393.02,
+       "p50": -69812.25,
+       "max": 430.2,
+       "n": 12
+      },
+      "그중 플러그인 JS": {
+       "value": 7.02,
+       "p50": 2.44,
+       "max": 7.64,
+       "n": 12
+      }
+     }
+    }
+   },
+   "from": {
+    "at": "2026-12-25T06:02:59.287Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     2.1,
+     4.4
+    ],
+    "runs": 2
+   }
+  },
+  "c.stream": {
+   "value": 29.275,
+   "runs": [
+    31.08,
+    27.47
+   ],
+   "spread": 12.3,
+   "detail": {
+    "플러그인 있음 %": 41.22,
+    "플러그인 없음 %": 13.76,
+    "스택으로 잡힌 플러그인 JS %": 0.02,
+    "스타일 계산(장면 전체)": {
+     "플러그인 있음": {
+      "ms": 5020,
+      "횟수": 1149
+     },
+     "플러그인 없음": {
+      "ms": 109.8,
+      "횟수": 1231
+     }
+    },
+    "많이 쓴 곳": [
+     {
+      "frame": "dispatch-board (anonymous):7:32714",
+      "ms": 0.9
+     },
+     {
+      "frame": "dispatch-board hide:7:37337",
+      "ms": 0.3
+     },
+     {
+      "frame": "dispatch-board (anonymous):7:32853",
+      "ms": 0.3
+     },
+     {
+      "frame": "dispatch-board (anonymous):7:32830",
+      "ms": 0.3
+     },
+     {
+      "frame": "dispatch-board touchesQueue:7:32684",
+      "ms": 0.3
+     }
+    ]
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "c.leak": {
+   "value": 0,
+   "runs": [
+    0,
+    0
+   ],
+   "spread": 0,
+   "n": 20,
+   "detail": {
+    "늘어난 수": {
+     "interval": 0,
+     "timeout": 0,
+     "listener": 0,
+     "observer": 0,
+     "subscription": 0,
+     "webview": 0,
+     "iframe": 0,
+     "detached": 0
+    },
+    "처음": {
+     "interval": 1,
+     "timeout": 0,
+     "listener": 17,
+     "observer": 2,
+     "subscription": 3,
+     "webview": 0,
+     "iframe": 16,
+     "detached": 1070
+    },
+    "데운뒤": {
+     "interval": 1,
+     "timeout": 0,
+     "listener": 17,
+     "observer": 2,
+     "subscription": 3,
+     "webview": 0,
+     "iframe": 16,
+     "detached": 1070
+    },
+    "끝": {
+     "interval": 1,
+     "timeout": 0,
+     "listener": 17,
+     "observer": 2,
+     "subscription": 3,
+     "webview": 0,
+     "iframe": 16,
+     "detached": 1070
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "c.long": {
+   "value": 0,
+   "runs": [
+    0,
+    0
+   ],
+   "spread": 0,
+   "n": 124,
+   "detail": {
+    "장면별": {
+     "글자": 0,
+     "스트리밍": 0,
+     "카드": 0
+    },
+    "플러그인 없을 때": {
+     "글자": 0,
+     "스트리밍": 0
+    },
+    "가장긴것": [
+     {
+      "at": 135612.19999980927,
+      "ms": 197,
+      "plugin": 0,
+      "top": []
+     },
+     {
+      "at": 136371.89999985695,
+      "ms": 161,
+      "plugin": 0,
+      "top": []
+     },
+     {
+      "at": 138284.5,
+      "ms": 154,
+      "plugin": 0,
+      "top": []
+     },
+     {
+      "at": 137377.69999980927,
+      "ms": 146,
+      "plugin": 0,
+      "top": []
+     },
+     {
+      "at": 135276.5,
+      "ms": 142,
+      "plugin": 0,
+      "top": []
+     }
+    ]
+   },
+   "from": {
+    "at": "2026-12-25T06:02:59.287Z",
+    "commit": "d273ea8",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "quick": false,
+    "load": [
+     2.1,
+     4.4
+    ],
+    "runs": 2
+   }
+  },
+  "c.idle": {
+   "value": 0,
+   "runs": [
+    0,
+    0
+   ],
+   "spread": 0,
+   "detail": {
+    "composer-send 화면": 0
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.browser.open": {
+   "value": 297.065,
+   "runs": [
+    298.35,
+    295.78
+   ],
+   "spread": 0.9,
+   "n": 20,
+   "detail": {
+    "그중 플러그인 JS": {
+     "value": 13.78,
+     "p50": 11.69,
+     "max": 14.57,
+     "n": 20
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.html": {
+   "value": 40.49,
+   "runs": [
+    39.73,
+    41.25
+   ],
+   "spread": 3.8,
+   "n": 15,
+   "detail": {
+    "가장느린것": "시안 0",
+    "시안 0": {
+     "value": 41.25,
+     "p50": 35.56,
+     "max": 43.97,
+     "n": 15
+    },
+    "시안 1": {
+     "value": 36.34,
+     "p50": 35.17,
+     "max": 37.82,
+     "n": 15
+    },
+    "시안 2": {
+     "value": 35.7,
+     "p50": 34.64,
+     "max": 35.83,
+     "n": 15
+    },
+    "셋을 한꺼번에(참고)": {
+     "value": 93.91,
+     "p50": 87.68,
+     "max": 93.95,
+     "n": 10
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.rpc": {
+   "value": 8.755,
+   "runs": [
+    8.28,
+    9.23
+   ],
+   "spread": 10.9,
+   "n": 30,
+   "detail": {
+    "가장느린것": "file-preview.url",
+    "ab-browser.native": {
+     "value": 3.62,
+     "p50": 1.9,
+     "max": 3.67,
+     "n": 30
+    },
+    "file-preview.url": {
+     "value": 9.23,
+     "p50": 7.41,
+     "max": 11.92,
+     "n": 30
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.reload": {
+   "value": 89.495,
+   "runs": [
+    88.18,
+    90.81
+   ],
+   "spread": 2.9,
+   "n": 4,
+   "detail": {
+    "html-file.read": {
+     "value": 90.81,
+     "p50": 88.35,
+     "max": 90.89,
+     "n": 4
+    },
+    "ab-browser.native": {
+     "value": 19.89,
+     "p50": 19.62,
+     "max": 19.9,
+     "n": 4
+    },
+    "file-preview.url": {
+     "value": 9.96,
+     "p50": 9.87,
+     "max": 9.97,
+     "n": 4
+    },
+    "리로드 자체": {
+     "value": 2355.16,
+     "p50": 245.86,
+     "max": 2358.47,
+     "n": 12
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.leak": {
+   "value": 1,
+   "runs": [
+    1,
+    1
+   ],
+   "spread": 0,
+   "n": 20,
+   "detail": {
+    "늘어난 수": {
+     "interval": 0,
+     "timeout": 0,
+     "listener": 0,
+     "observer": 0,
+     "subscription": 0,
+     "webview": 1,
+     "iframe": 0,
+     "detached": 0
+    },
+    "처음": {
+     "interval": 1,
+     "timeout": 0,
+     "listener": 53,
+     "observer": 60,
+     "subscription": 3,
+     "webview": 20,
+     "iframe": 0,
+     "detached": 321
+    },
+    "데운뒤": {
+     "interval": 1,
+     "timeout": 0,
+     "listener": 53,
+     "observer": 62,
+     "subscription": 3,
+     "webview": 21,
+     "iframe": 0,
+     "detached": 329
+    },
+    "끝": {
+     "interval": 1,
+     "timeout": 0,
+     "listener": 53,
+     "observer": 62,
+     "subscription": 3,
+     "webview": 21,
+     "iframe": 0,
+     "detached": 329
+    }
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.long": {
+   "value": 0,
+   "runs": [
+    0,
+    0
+   ],
+   "spread": 0,
+   "n": 22,
+   "detail": {
+    "장면별": {
+     "브라우저 탭 열기": 0
+    },
+    "플러그인 없을 때": {},
+    "가장긴것": [
+     {
+      "at": 49361.299999952316,
+      "ms": 112,
+      "plugin": 1.2,
+      "top": [
+       {
+        "frame": "ab-browser (anonymous):123:9651",
+        "ms": 0.3
+       },
+       {
+        "frame": "dispatch-board __async:7:828",
+        "ms": 0.3
+       }
+      ]
+     },
+     {
+      "at": 46694.5,
+      "ms": 110,
+      "plugin": 2.1,
+      "top": [
+       {
+        "frame": "ab-browser (anonymous):123:9651",
+        "ms": 0.3
+       },
+       {
+        "frame": "dispatch-board useSession:54:66672",
+        "ms": 0.3
+       }
+      ]
+     },
+     {
+      "at": 44096.700000047684,
+      "ms": 109,
+      "plugin": 0.3,
+      "top": [
+       {
+        "frame": "dispatch-board AgentIndexProvider:54:64005",
+        "ms": 0.3
+       }
+      ]
+     },
+     {
+      "at": 41480.40000009537,
+      "ms": 107,
+      "plugin": 2.7,
+      "top": [
+       {
+        "frame": "dispatch-board rowMatchesAgent:54:23036",
+        "ms": 0.6
+       },
+       {
+        "frame": "dispatch-board mix:772:27144",
+        "ms": 0.6
+       }
+      ]
+     },
+     {
+      "at": 36345.59999990463,
+      "ms": 103,
+      "plugin": 1.5,
+      "top": [
+       {
+        "frame": "dispatch-board rowMatchesAgent:54:23036",
+        "ms": 0.6
+       },
+       {
+        "frame": "dispatch-board mix:772:27144",
+        "ms": 0.3
+       }
+      ]
+     }
+    ]
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  },
+  "e.idle": {
+   "value": 0.002,
+   "runs": [
+    0.001,
+    0.003
+   ],
+   "spread": 100,
+   "detail": {
+    "ab-browser 프로세스": 0.001,
+    "file-preview 프로세스": 0.002,
+    "ab-browser 화면": 0,
+    "file-preview 화면": 0
+   },
+   "from": {
+    "at": "2026-12-24T02:31:41.065Z",
+    "commit": "c365354",
+    "dirty": false,
+    "paseo": "0.22.4",
+    "throttle": 1,
+    "load": [
+     1.8,
+     1.8
+    ],
+    "runs": 2
+   }
+  }
+ }
+}

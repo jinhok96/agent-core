@@ -1,0 +1,20 @@
+{
+  "id": "notes",
+  "name": "메모장",
+  "description": "노션처럼 마크다운으로 쓰는 메모장. 탭·분할 보기·자동 저장을 지원하고, 세션이 메모를 읽고 쓸 수 있음",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  },
+  "build": [
+    [
+      "npm",
+      "ci",
+      "--omit=dev"
+    ],
+    [
+      "node",
+      "editor/build.mjs"
+    ]
+  ]
+}

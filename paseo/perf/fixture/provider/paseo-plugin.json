@@ -1,0 +1,6 @@
+{
+  "id": "perf-fixture",
+  "name": "성능 시험용 가짜 공급자",
+  "description": "perf/ 측정 도구가 시험용 데몬에만 설치합니다. 실제 앱에 설치하지 않습니다.",
+  "requirements": { "paseo": ">=0.22.0" }
+}
