@@ -148,7 +148,7 @@ test("명령과 파일에서 값을 가져온다", async () => {
 });
 
 // 클립보드를 바꾸고 비우므로, 쓰는 사람의 컴퓨터에서는 돌리지 않는다.
-const ONLY_CI = { skip: !(WINDOWS && process.env.CI) && "CI 의 Windows 에서만 돌리는 클립보드 시험" };
+const ONLY_CI = { skip: !(WINDOWS && process.env.CI) && "클립보드를 비우는 시험이라 Windows 에서 CI=1 을 줄 때만 돈다" };
 test("클립보드에서 값을 가져온다", ONLY_CI, async () => {
   const clip = (script) => execFileSync("powershell.exe", ["-NoProfile", "-Command", script]);
   clip("Set-Clipboard -Value ([string][char]0xAC00 + ' fake')");
