@@ -224,8 +224,7 @@ test("에이전트 평가 집계는 서브에이전트의 실행과 그 뒤에 �
 });
 
 test("옮긴 Python 테스트가 설치한 자리에서 통과한다", () => {
-  // 루틴을 여는 스크립트(routine-gate)는 아직 Windows 에서 돌지 않는다. 되게 고친 PR 이 이 조건을 지운다.
-  for (const path of [...(WINDOWS ? [] : ["routine-gate/test_catchup.py"]), "weekly-retro/test_outcome_metrics.py"]) {
+  for (const path of ["routine-gate/test_catchup.py", "weekly-retro/test_outcome_metrics.py"]) {
     const result = py(path, []);
     assert.equal(result.status, 0, result.stderr);
   }
@@ -352,7 +351,7 @@ for path in sys.argv[1:]:
         if text and "encoding" not in given: print(f"{path}:{node.lineno}")
 `;
   const files = ["scripts", "scheduled-tasks", "skills"].flatMap((dir) => readdirSync(join(CLAUDE, dir), { recursive: true }).map((path) => join(CLAUDE, dir, path)));
-  const result = run("python3", ["-c", check, ...files.filter((path) => path.endsWith(".py") && !path.includes("routine-gate"))]);
+  const result = run("python3", ["-c", check, ...files.filter((path) => path.endsWith(".py"))]);
   assert.deepEqual([result.stdout, result.stderr], ["", ""]);
 });
 

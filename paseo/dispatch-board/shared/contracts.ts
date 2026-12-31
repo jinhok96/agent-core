@@ -349,7 +349,7 @@ const automationJob = z.object({
 });
 export type AutomationJob = z.infer<typeof automationJob>;
 
-/** 사용자가 등록한 macOS launchd 작업(설정 launchdPrefix 로 시작하는 것) 목록. 읽기 전용. */
+/** 사용자가 등록한 macOS launchd 작업(Windows 는 작업 스케줄러, 설정 launchdPrefix 로 시작하는 것) 목록. 읽기 전용. */
 export const listAutomations = defineRpc({
   name: "automations.list",
   input: z.object({}),
@@ -421,8 +421,8 @@ export const controlSchedule = defineRpc({
 const calendarLane = z.object({
   id: z.string(),
   name: z.string(),
-  /** schedule: Paseo 예약 작업. heartbeat: 세션 하트비트. launchd: launchd 작업. */
-  source: z.enum(["schedule", "heartbeat", "launchd"]),
+  /** schedule: Paseo 예약 작업. heartbeat: 세션 하트비트. launchd: launchd 작업. task-scheduler: Windows 작업 스케줄러의 작업. */
+  source: z.enum(["schedule", "heartbeat", "launchd", "task-scheduler"]),
   cadence: z.string(),
   /** 멈춤·꺼짐 같은 상태 한 마디. 정상이면 null. */
   note: z.string().nullable(),
@@ -435,7 +435,7 @@ const calendarEvent = z.object({
   lane: z.string(),
   at: z.string(),
   end: z.string().nullable(),
-  /** ok·failed·running 은 지난(진행 중) 실행, held 는 루틴 게이트가 미룬 실행, next 는 다음 실행, approx 는 launchd 간격 작업의 예상 실행. */
+  /** ok·failed·running 은 지난(진행 중) 실행, held 는 루틴 게이트가 미룬 실행, next 는 다음 실행, approx 는 launchd·작업 스케줄러 간격 작업의 예상 실행. */
   state: z.enum(["ok", "failed", "running", "held", "next", "approx"]),
   /** 결과·에러 한 줄. */
   detail: z.string().nullable(),

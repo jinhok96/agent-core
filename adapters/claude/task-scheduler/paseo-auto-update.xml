@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Claude Code 와 Paseo 를 새 버전으로 올립니다(agent-core)</Description></RegistrationInfo>
+  <Triggers>
+    <!-- 정각에 시작하는 루틴이 있으면 도는 세션이 있어 올리지 못하므로 비켜 둔다 -->
+    <TimeTrigger><Repetition><Interval>PT1H</Interval></Repetition><StartBoundary>2026-01-01T00:40:00</StartBoundary></TimeTrigger>
+  </Triggers>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+  </Settings>
+  <Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>
+  <Actions><Exec>
+    <Command>{{home}}\.local\share\agent-core\bin\agent-task.exe</Command>
+    <Arguments>"{{home}}\.local\share\agent-core\logs\paseo-auto-update.log" "{{target}}\scripts\paseo-auto-update\update.sh"</Arguments>
+  </Exec></Actions>
+</Task>

@@ -17,10 +17,11 @@ import json, os, re, subprocess, sys, time
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import host  # noqa: E402
 from paseo_data import data_path  # noqa: E402
 
 HOME = os.path.expanduser("~")
-PASEO = f"{HOME}/.local/bin/paseo"
+PASEO = f"{HOME}/.local/share/agent-core/bin/paseo.exe" if host.WINDOWS else f"{HOME}/.local/bin/paseo"
 PENDING_DIR = f"{HOME}/.claude/routine-pending"
 NOTIFIED_DIR = f"{HOME}/.claude/state/routine-catchup-notified"
 INBOX = data_path("dispatch-board/notify-inbox")
@@ -35,7 +36,7 @@ NEXT_RUN_MARGIN_SEC = 3600
 
 
 def paseo_json(*args):
-    return json.loads(subprocess.run([PASEO, *args, "--json"], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run([PASEO, *args, "--json"], capture_output=True, encoding="utf-8", check=True).stdout)
 
 
 def ts(s):
@@ -51,32 +52,32 @@ def notify_once(key, title, body):
     mark = f"{NOTIFIED_DIR}/{key}"
     if os.path.exists(mark):
         return
-    open(mark, "w").close()
+    open(mark, "w", encoding="utf-8").close()
     os.makedirs(INBOX, exist_ok=True)
     tmp = f"{INBOX}/.routine-catchup-{key}.tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"title": title, "body": body}, f, ensure_ascii=False)
-    os.rename(tmp, f"{INBOX}/routine-catchup-{key}.json")
+    os.replace(tmp, f"{INBOX}/routine-catchup-{key}.json")
 
 
 def paused_at(sid):
     """멈춘 시각. `schedule ls` 에는 없어 정의 파일에서 읽는다."""
-    with open(f"{SCHEDULES_DIR}/{sid}.json") as f:
+    with open(f"{SCHEDULES_DIR}/{sid}.json", encoding="utf-8") as f:
         return ts(json.load(f).get("pausedAt"))
 
 
 def load_slots():
     try:
-        with open(SLOTS) as f:
+        with open(SLOTS, encoding="utf-8") as f:
             return json.load(f)
     except (FileNotFoundError, ValueError):
         return {}
 
 
 def save_slots(slots):
-    with open(f"{SLOTS}.tmp", "w") as f:
+    with open(f"{SLOTS}.tmp", "w", encoding="utf-8") as f:
         json.dump(slots, f)
-    os.rename(f"{SLOTS}.tmp", SLOTS)
+    os.replace(f"{SLOTS}.tmp", SLOTS)
 
 
 def asked_proposal(run):
@@ -141,7 +142,7 @@ def agent_running(agent_id):
 
 def mark_retry(sid, run):
     os.makedirs(RETRY_DIR, exist_ok=True)
-    with open(f"{RETRY_DIR}/{sid}", "w") as f:
+    with open(f"{RETRY_DIR}/{sid}", "w", encoding="utf-8") as f:
         f.write(f"{datetime.fromtimestamp(ts(run.get('startedAt')) or time.time()):%m-%d %H:%M} 시작, 세션 {run.get('agentId') or '기록 없음'}")
 
 
@@ -184,7 +185,7 @@ def main():
         if failed:
             mark_retry(sid, failed)
         called = time.time()
-        r = subprocess.run([PASEO, "schedule", "run-once", sid], capture_output=True, text=True)
+        r = subprocess.run([PASEO, "schedule", "run-once", sid], capture_output=True, encoding="utf-8")
         if r.returncode == 0 or started_since(sid, called):  # 데몬이 바쁘면 시작하고도 응답 시간 초과를 낸다
             try:
                 os.remove(f"{PENDING_DIR}/{sid}")

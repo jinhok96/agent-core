@@ -80,13 +80,13 @@ test("python3.exe 는 Python 3 을 부르고 인자·입력·종료 코드를 �
   assert.ok(python3Command());
   const share = setup(t);
   mkdirSync(join(share, "bin"));
-  for (const name of ["shim.rs", "win-procs.rs"]) copyFileSync(join(REPO, "bin", name), join(share, "bin", name));
+  for (const name of ["shim.rs", "win-procs.rs", "agent-task.rs"]) copyFileSync(join(REPO, "bin", name), join(share, "bin", name));
   writeFileSync(join(share, "bin/python3.exe"), "옛것");
   buildTools(share, ["bin/shim.rs"]);
   const code = "import sys; print(sys.version_info[0], sys.argv[1:], sys.stdin.read()); sys.exit(5)";
   const result = spawnSync(join(share, "bin/python3.exe"), ["-c", code, "a b", 'c"d'], { encoding: "utf8", input: "in" });
   assert.deepEqual([result.stdout.trim(), result.status], [`3 ['a b', 'c"d'] in`, 5], result.stderr);
-  assert.deepEqual(readdirSync(join(share, "bin")).sort(), ["gh.exe", "paseo.exe", "python3.exe", "shim.rs", "win-procs.exe", "win-procs.rs"]);
+  assert.deepEqual(readdirSync(join(share, "bin")).sort(), ["agent-task.exe", "agent-task.rs", "gh.exe", "paseo.exe", "python3.exe", "shim.rs", "win-procs.exe", "win-procs.rs"]);
 });
 
 test("python3 과 python 이 .bat 로만 있어도 자식 프로세스가 부를 python3.exe 를 만든다", only, (t) => {
@@ -95,7 +95,7 @@ test("python3 과 python 이 .bat 로만 있어도 자식 프로세스가 부를
   const share = join(root, "share");
   const shims = join(root, "shims");
   for (const dir of [join(share, "bin"), shims]) mkdirSync(dir, { recursive: true });
-  for (const name of ["shim.rs", "win-procs.rs"]) copyFileSync(join(REPO, "bin", name), join(share, "bin", name));
+  for (const name of ["shim.rs", "win-procs.rs", "agent-task.rs"]) copyFileSync(join(REPO, "bin", name), join(share, "bin", name));
   for (const name of ["python3.bat", "python.bat"]) writeFileSync(join(shims, name), `@"${real}" %*\r\n`);
   const path = process.env.PATH;
   t.after(() => (process.env.PATH = path));
