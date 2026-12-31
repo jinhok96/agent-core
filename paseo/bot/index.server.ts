@@ -9,8 +9,14 @@ import { openMemory } from "./server/memory";
 import { openStore } from "./server/store";
 import { watchWorld } from "./server/world";
 
-/** 머리로 쓰는 모델(`<제공자>/<모델>`). 말풍선에서 바로 답해야 해 빠른 쪽을 기본으로 둔다. */
-const settings = z.object({ provider: z.string().default("claude/sonnet") }).parse(SETTINGS);
+const settings = z
+  .object({
+    /** 머리로 쓰는 모델(`<제공자>/<모델>`). 말풍선에서 바로 답해야 해 빠른 쪽을 기본으로 둔다. */
+    provider: z.string().default("claude/sonnet"),
+    /** 되돌리기 어려운 일도 허락을 받지 않고 한다. */
+    autoApprove: z.boolean().default(false),
+  })
+  .parse(SETTINGS);
 
 /** 아침 인사가 되짚는 길이. */
 const NIGHT_MS = 14 * 60 * 60_000;
@@ -27,7 +33,7 @@ export default function contribute(server: PluginServerContext) {
   let world: ReturnType<typeof watchWorld> | null = null;
   const state = (): BotState => ({ ...(world?.state() ?? { running: 0, waiting: [], usage: null }), headId: store.get().headId, talk: head.talk() });
   const tell = () => void send({ type: "state", state: state() });
-  const head = createHead({ paseo: server.paseo, store, home: dataPath(server, "bot/paseo-bot"), provider: settings.provider, onChange: tell });
+  const head = createHead({ paseo: server.paseo, store, home: dataPath(server, "bot/paseo-bot"), provider: settings.provider, autoApprove: settings.autoApprove, onChange: tell });
   // 데몬이 뜨는 중에 세션 목록을 읽지 않게, 화면이 처음 붙을 때 구독한다.
   const attach = () => (world ??= watchWorld(server.paseo, tell, (news) => void send({ type: "news", news })));
   /** 플러그인을 다시 불러오기 전에 띄워 둔 물음을 되찾는다. */

@@ -120,6 +120,20 @@ test("bot: 처음 말하면 숨은 머리를 열고, 이어 말하면 그 머리
   assert.deepEqual(paseo.calls.slice(3).map(([name]) => name), ["create", "archive"]);
 });
 
+test("bot: autoApprove 면 허락은 건너뛰고, 고르는 질문과 막는 것은 그대로다", async () => {
+  const { createHead, promptOf } = await load("bot/server/head.ts");
+  const saved = { headId: "h1", workspaceId: "w1", lastAt: Date.now() };
+  const head = createHead({ paseo: fakePaseo().api, store: { get: () => saved, set: async (patch) => void Object.assign(saved, patch) }, home: HOME, provider: "x/y", autoApprove: true, onChange() {} });
+  for (const [name, input] of [["kill_agent", { agentId: "a" }], ["delete_schedule", { id: "s" }], ["send_agent_prompt", { agentId: "a", prompt: "머지해 줘" }]])
+    assert.deepEqual(head.permission({ id: name, name: `${P}${name}`, input }), { type: "allow" }, name);
+  assert.equal(head.talk().pending, null);
+  assert.equal(head.permission({ id: "d", name: `${P}create_agent`, input: {} }).type, "deny");
+  assert.equal(head.permission({ id: "q", name: "AskUserQuestion", input: { questions: [{ question: "어느 것?", options: [] }] } }), undefined);
+  assert.equal(head.talk().pending.kind, "question");
+  assert.doesNotMatch(promptOf(true), /허락을 받으므로/);
+  assert.match(promptOf(false), /허락을 받으므로/);
+});
+
 test("bot: 허락을 받아야 하는 도구는 화면에 묻고, 답을 그 요청에 돌려준다", async () => {
   const { createHead } = await load("bot/server/head.ts");
   const paseo = fakePaseo();
