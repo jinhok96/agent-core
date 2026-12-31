@@ -1,0 +1,7 @@
+{
+  "id": "acme-hello",
+  "name": "Acme 인사",
+  "description": "프로필에만 있는 플러그인 예시",
+  "media": [],
+  "requirements": { "paseo": ">=0.23.0" }
+}

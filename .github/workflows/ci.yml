@@ -13,6 +13,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
       - run: npm run lint
       - run: npm test
-      - run: node bin/agent-core.mjs apply --profile examples/profile --target "$RUNNER_TEMP/out"
+      - run: npm ci --ignore-scripts
+      - run: npm run check:paseo
+      - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"

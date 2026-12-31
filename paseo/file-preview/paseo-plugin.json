@@ -1,0 +1,9 @@
+{
+  "id": "file-preview",
+  "name": "파일 미리보기",
+  "description": "HTML·SVG 파일을 로컬 서버로 띄워 상대경로 이미지·CSS·JS 까지 크롬처럼 보여 주는 파일 패널",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  }
+}

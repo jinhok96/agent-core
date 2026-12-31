@@ -1,0 +1,55 @@
+# Paseo 플러그인
+
+`paseo/<id>/` 하나가 플러그인 하나입니다. `agent-core apply` 가 프로필의 확장과 공용 모듈을 합쳐 `~/.local/share/agent-core/paseo/<id>` 에 설치합니다.
+소스 폴더에는 만들어지는 파일이 없으므로 그대로 등록하지 않습니다.
+
+## 만들어지는 파일
+
+| 파일 | 내용 |
+|---|---|
+| `server/extensions.ts`, `client/extensions.ts` | 확장 목록 `extensions`. 확장이 없으면 빈 목록 |
+| `server/core/config.ts` | 작은 모델 이름, 옮긴 데이터 위치, 이 플러그인의 설정(`SETTINGS`) |
+| `server/core/data-path.ts` | `dataPath(server, "<플러그인 id>/<이름>")` |
+| `server/core/small-model.ts` | `askSmallModel(지시, JSON 스키마, 글)`. `adapters/<서비스>/paseo/` 에서 옵니다 |
+| `tsconfig.json` | 플러그인에 없으면 `paseo/tsconfig.json` |
+
+## 확장
+
+프로필은 core 플러그인에 `paseo/<id>/{client,server,shared}/ext/<이름>/` 만 더할 수 있습니다. 설치해도 경로가 같아 import 를 쓴 그대로 둡니다.
+Paseo 컴파일러가 `client/`·`server/`·`shared/` 밖의 코드를 거절해서, 확장 하나를 한 폴더에 모으지 않고 이렇게 나눕니다.
+
+- 확장을 받는 플러그인은 `server/extension.ts`·`client/extension.ts` 에 확장의 타입을 `Extension` 으로 내보내고, 진입점에서 `extensions` 를 부릅니다. 둘 중 있는 쪽만 확장을 받습니다.
+- 확장은 `server/ext/<이름>/index.ts`, `client/ext/<이름>/index.tsx` 에서 그 타입의 값을 default 로 내보냅니다.
+- 이름 순서로 부릅니다. 확장이 던지면 플러그인 전체가 뜨지 않습니다.
+- 예시는 `examples/profile/paseo/file-preview` 입니다.
+
+## 데이터와 설정
+
+- 데이터 경로를 직접 적지 않고 `dataPath` 로 받습니다. 기본은 Paseo 가 주는 `<PASEO_HOME>/plugin-data/<id>/<이름>` 이고, `paseo.data` 가 이름마다 다른 자리를 정합니다. 폴더는 쓰는 쪽이 만듭니다.
+- 레포 이름·주소·기기 값처럼 쓰는 곳마다 다른 것은 `SETTINGS` 를 zod 로 읽습니다. 화면에 필요하면 RPC 로 넘깁니다.
+- 작은 모델은 `askSmallModel` 로만 부릅니다.
+
+```json
+{ "paseo": {
+  "data": { "file-preview/log.jsonl": "~/logs/preview.jsonl" },
+  "settings": { "file-preview": { "remoteHost": "<다른 기기에서 이 컴퓨터로 닿는 주소>" } }
+} }
+```
+
+프로필의 `profile.json` 이나 기기 설정에 적고, 바꾼 뒤 `apply` 와 `paseo plugin reload <id>` 를 합니다.
+
+## 의존성과 빌드
+
+- 타입 검사에만 쓰는 패키지는 레포 루트 `package.json` 의 `devDependencies` 에 둡니다. `zod`·`react`·`@getpaseo/plugin` 은 Paseo 가 주므로 설치본에는 `node_modules` 가 없습니다.
+- 실행에 패키지나 만든 파일이 필요하면 플러그인에 `package.json` 과 `package-lock.json` 을 두고 `paseo-plugin.json` 의 `build` 에 명령을 적습니다. 예: `[["npm", "ci", "--omit=dev"], ["node", "editor/build.mjs"]]`.
+  Paseo 는 폴더로 등록한 플러그인의 `build` 를 돌리지 않으므로 `apply` 가 그 플러그인이 바뀌었을 때 돌립니다.
+
+## 확인
+
+```bash
+npm ci --ignore-scripts
+npm run check:paseo                    # core 만, core + 예시 프로필
+npm run check:paseo -- ../my-profile   # core 작업 트리 + 그 프로필
+```
+
+조립한 결과마다 타입 검사와 실제 Paseo 컴파일을 하고, 진입점을 한 번 불러 등록한 것을 보여 줍니다.

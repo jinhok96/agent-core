@@ -1,2 +1,2 @@
 #!/bin/sh
-cd "$(git rev-parse --show-toplevel)" && node bin/agent-core.mjs lint && npm test --silent -- --test-reporter=dot
+cd "$(git rev-parse --show-toplevel)" && node bin/agent-core.mjs account-commit && node bin/agent-core.mjs lint && npm test --silent -- --test-reporter=dot
