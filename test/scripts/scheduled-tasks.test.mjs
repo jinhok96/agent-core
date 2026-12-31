@@ -34,7 +34,7 @@ test("작업 정의를 등록하면 콘솔 창 없이 스크립트를 돌리고 
   await Promise.all(Object.entries(jobs).map(async ([name, path]) => {
     const script = join(SCRIPTS, path);
     const original = readFileSync(script);
-    writeFileSync(script, `echo "한글 $0"\npython3 -c "import ctypes; print('창', ctypes.windll.user32.IsWindowVisible(ctypes.windll.kernel32.GetConsoleWindow()))"\necho 오류 >&2\nexit 7\n`);
+    writeFileSync(script, `echo "한글 $0"\nPYTHONUTF8=1 python3 -c "import ctypes; print('창', ctypes.windll.user32.IsWindowVisible(ctypes.windll.kernel32.GetConsoleWindow()))"\necho 오류 >&2\nexit 7\n`);
     // 이 컴퓨터에 진짜로 등록한 작업과 이름이 겹치지 않게 한다.
     const task = `agent-core-test-${process.pid}.${name}`;
     const schtasks = (...args) => execFileSync("schtasks", args, { encoding: "utf8" });
@@ -45,10 +45,12 @@ test("작업 정의를 등록하면 콘솔 창 없이 스크립트를 돌리고 
       writeFileSync(script, original);
     });
     assert.match(schtasks("/query", "/tn", task, "/xml"), new RegExp(`${name}\\.log`));
-    schtasks("/run", "/tn", task);
     const log = join(SHARE, "logs", `${name}.log`);
+    mkdirSync(join(SHARE, "logs"), { recursive: true });
+    writeFileSync(log, "앞 실행\n");
+    schtasks("/run", "/tn", task);
     await until(() => read(log).includes("오류"), 60);
-    assert.deepEqual(lines(log), [`한글 ${script.replaceAll("\\", "/")}`, "창 0", "오류"]);
+    assert.deepEqual(lines(log), ["앞 실행", `한글 ${script.replaceAll("\\", "/")}`, "창 0", "오류"]);
     const query = `$s = New-Object -ComObject Schedule.Service; $s.Connect(); $t = $s.GetFolder('\\').GetTask('${task}'); "$($t.State) $($t.LastTaskResult)"`;
     await until(() => execFileSync("powershell", ["-NoProfile", "-Command", query], { encoding: "utf8" }).trim() === "3 7", 30);
   }));

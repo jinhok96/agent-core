@@ -5,7 +5,7 @@
 //!   스크립트의 표준 출력과 오류를 로그 파일 끝에 잇는다. bash 를 띄우지 못하면 로그에 이유를 적고 127 로 끝난다.
 #![windows_subsystem = "windows"]
 use std::fs::{File, OpenOptions, create_dir_all};
-use std::io::Write;
+use std::io::{Seek, SeekFrom, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, exit};
@@ -39,7 +39,11 @@ fn main() {
     if let Some(dir) = Path::new(log).parent() {
         let _ = create_dir_all(dir);
     }
-    let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) else { exit(1) };
+    // append 로 열면 Git Bash 가 직접 쓰는 줄이 소리 없이 사라진다(파이썬처럼 Windows 프로그램인 자식의 출력만 남는다).
+    let Ok(mut file) = OpenOptions::new().create(true).truncate(false).write(true).open(log) else { exit(1) };
+    if file.seek(SeekFrom::End(0)).is_err() {
+        exit(1);
+    }
     exit(run(&file, script, rest).unwrap_or_else(|problem| {
         let _ = writeln!(file, "예약 작업 {script}: {problem}");
         127
