@@ -8,7 +8,7 @@ export const defaultTarget = ".claude";
 const ROLE = new RegExp(`^model: *(${ROLES.join("|")}) *$`, "m");
 
 /** 공통 한 벌을 Claude Code 가 읽는 파일로 바꾼다. */
-export function render({ files, instructions, models, hooks }, { coreDir, profileDir }) {
+export function render({ files, instructions, models, hooks, scripts }, { coreDir, profileDir, repo, paseoData = {} }) {
   const out = new Map();
   if (instructions.length) out.set("CLAUDE.md", { content: Buffer.from(`${instructions.join("\n\n")}\n`), mode: 0o644 });
   for (const [path, file] of files) {
@@ -16,8 +16,17 @@ export function render({ files, instructions, models, hooks }, { coreDir, profil
     const content = path.startsWith("agents/")
       ? Buffer.from(file.content.toString().replace(ROLE, (_, role) => `model: ${models[role]}`))
       : file.content;
-    out.set(path, { content, mode: file.mode });
+    // Claude Code 는 예약 작업의 지시를 scheduled-tasks/<이름>/SKILL.md 에서 읽는다.
+    out.set(path.replace(/^routines\//, "scheduled-tasks/"), { content, mode: file.mode });
   }
+  // 스크립트가 읽는 값. core 는 고칠 원본이 있는 레포다(coreDir 은 고정한 버전을 푼 임시 폴더일 수 있다).
+  out.set("scripts/config.json", { content: Buffer.from(`${JSON.stringify({ ...scripts, paseoData, models, core: repo, profile: profileDir }, null, 2)}\n`), mode: 0o644 });
+  // 모델 가이드. 이 프로필에서 잰 것은 프로필이 더한다.
+  for (const dir of [join(coreDir, "adapters/claude/model-guide"), join(profileDir, "providers/claude/model-guide")])
+    for (const [path, file] of readFiles(dir)) {
+      if (out.has(`model-guide/${path}`)) throw new Error(`model-guide/${path} 가 core 에도 있습니다`);
+      out.set(`model-guide/${path}`, file);
+    }
   // 훅 바이너리를 만드는 소스는 레포와 같은 배치로 둔다. build 가 여기서 빌드한다.
   for (const name of ["Cargo.toml", "Cargo.lock"]) out.set(`hooks/src/${name}`, { content: readFileSync(join(coreDir, name)), mode: 0o644 });
   for (const dir of ["agent/hooks", "adapters/claude/hooks"])

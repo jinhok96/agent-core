@@ -8,4 +8,5 @@
 - `agent/` 에는 특정 LLM 서비스의 모델 이름·설정 형식을 쓰지 않습니다. 모델은 역할(`main`·`mid`·`small`·`review`)로 적고, 서비스별 처리는 `adapters/` 에 둡니다.
 - 확인: `npm run lint && npm test`
 - 훅(`agent/hooks`, `adapters/claude/hooks`)을 고치면 `npm run test:hooks` 도 돌립니다. secret-guard 처럼 막는 훅은 고치기 전 바이너리와 `test/hooks/compare.mjs` 로 견줍니다.
+- 스크립트·루틴(`agent/scripts`, `agent/routines`, `adapters/claude/scripts`)을 고치면 `npm run test:scripts` 도 돌립니다. 레포 이름·주소·측정값은 코드에 쓰지 않고 프로필의 `scripts` 칸에서 읽습니다.
 - `paseo/` 나 `examples/profile/paseo/` 를 고치면 `npm ci --ignore-scripts && npm run check:paseo` 도 돌립니다. 형식은 `paseo/README.md` 에 있습니다.

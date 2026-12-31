@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -206,7 +206,7 @@ test("agent/ 의 문서는 특정 서비스의 모델 이름을 쓰지 않고, �
   for (const [path, text] of files.filter(([p]) => p.endsWith(".md")))
     assert.doesNotMatch(text, /\b(?:opus|sonnet|haiku|fable|gpt-\d|gemini)\b/i, path);
   const front = (text, key) => text.match(/^---\n([\s\S]*?)\n---\n/)?.[1].match(new RegExp(`^${key}: *(.+)$`, "m"))?.[1];
-  for (const [path, text] of files.filter(([p]) => /^skills\/[^/]+\/SKILL\.md$/.test(p) || /^agents\/[^/]+\.md$/.test(p))) {
+  for (const [path, text] of files.filter(([p]) => /^(?:skills|routines)\/[^/]+\/SKILL\.md$/.test(p) || /^agents\/[^/]+\.md$/.test(p))) {
     const [top, name] = path.replace(/\.md$/, "").split("/");
     assert.equal(front(text, "name"), name, path);
     assert.ok(front(text, "description"), path);
@@ -219,4 +219,48 @@ test("프로필은 core 스킬에 profile.md 를 더할 수 있다", (t) => {
   assert.equal(run("apply").status, 0);
   assert.match(readFileSync(join(target, "skills/commit/profile.md"), "utf8"), /ACME-/);
   assert.match(readFileSync(join(target, "skills/commit/SKILL.md"), "utf8"), /`profile\.md` 가 있으면/);
+});
+
+test("루틴·모델 가이드·스크립트 설정을 core 와 프로필에서 모아 설치한다", (t) => {
+  const { profile, target, run } = sandbox(t);
+  assert.equal(run("apply").status, 0);
+  for (const path of ["scheduled-tasks/weekly-retro/METHOD.md", "scheduled-tasks/hello/SKILL.md", "model-guide/VERSION", "model-guide/work-environment.md"]) assert.ok(existsSync(join(target, path)), path);
+  assert.deepEqual(JSON.parse(readFileSync(join(target, "scripts/config.json"), "utf8")), {
+    cleanupSkipOwners: ["acme-client"],
+    boardRepos: { acme: "Acme App" },
+    notHuman: ["^acme v[0-9.]+ 릴리스", "^\\[배포\\]"],
+    paseoData: {},
+    models: { main: "opus", mid: "sonnet", small: "haiku", review: "opus" },
+    core: REPO,
+    profile,
+  });
+  writeFileSync(join(profile, "providers/claude/model-guide/VERSION"), "x\n");
+  const clash = run("apply");
+  assert.notEqual(clash.status, 0);
+  assert.match(clash.stderr, /model-guide.*VERSION|VERSION.*model-guide/);
+});
+
+test("launchd plist 는 홈과 라벨을 채워 공유 폴더에 만들고, 등록 폴더는 건드리지 않는다", (t) => {
+  const { dir, profile, target, run } = sandbox(t);
+  const folder = join(dir, ".local/share/agent-core/launchd");
+  assert.equal(run("apply").status, 0);
+  const names = ["paseo-auto-update", "paseo-debug-guard", "routine-catchup"];
+  assert.deepEqual(readdirSync(folder).sort(), names.map((name) => `com.example.${name}.plist`));
+  for (const name of names) {
+    const path = join(folder, `com.example.${name}.plist`);
+    const text = readFileSync(path, "utf8");
+    assert.doesNotMatch(text, /\{\{/);
+    assert.ok(text.includes(`<string>com.example.${name}</string>`));
+    assert.ok(text.includes(`${dir}/Library/Logs/`));
+    if (process.platform === "darwin") execFileSync("plutil", ["-lint", path]);
+    const script = text.match(/<string>([^<]*\/scripts\/[^<]+)<\/string>/)?.[1];
+    if (script) assert.ok(script.startsWith(target) && existsSync(script), script);
+  }
+  assert.ok(!existsSync(join(dir, "Library")));
+
+  const config = JSON.parse(readFileSync(join(profile, "profile.json"), "utf8"));
+  delete config.launchdPrefix;
+  writeFileSync(join(profile, "profile.json"), JSON.stringify(config));
+  assert.equal(run("apply").status, 0);
+  assert.deepEqual(readdirSync(folder).sort(), names.map((name) => `agent-core.${name}.plist`), "접두를 바꾸면 옛 파일은 지운다");
 });

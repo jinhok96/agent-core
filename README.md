@@ -1,12 +1,12 @@
 # agent-core
 
-코딩 에이전트 환경(지침·스킬·서브에이전트·스크립트·[Paseo](https://paseo.sh) 플러그인)의 공용 원본입니다.
+코딩 에이전트 환경(지침·스킬·서브에이전트·스크립트·루틴·[Paseo](https://paseo.sh) 플러그인)의 공용 원본입니다.
 회사·개인처럼 쓰는 곳에 따라 다른 것은 별도 프로필 레포에 두고, 설치할 때 둘을 합칩니다.
 
 | 위치 | 두는 것 |
 |---|---|
-| `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트·[훅](agent/hooks/README.md) |
-| `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기와, 그 서비스에만 뜻이 있는 스킬(`skills/`). 지금은 `claude` 만 있습니다 |
+| `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트·예약 루틴(`routines/`)·launchd 틀(`launchd/`)·[훅](agent/hooks/README.md) |
+| `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기와, 그 서비스에만 뜻이 있는 스킬·스크립트·launchd 틀·모델 가이드(`model-guide/`). 지금은 `claude` 만 있습니다 |
 | `paseo/` | Paseo 플러그인(옮기는 중). 형식은 [paseo/README.md](paseo/README.md) |
 | `examples/profile/` | 프로필 예시. CI 가 이것만으로 설치되는지 확인합니다 |
 
@@ -16,14 +16,22 @@
 |---|---|
 | `profile.json` | `core` 는 쓸 버전(커밋·태그), `models` 는 역할(`main`·`mid`·`small`·`review`)별 실제 모델, `overrides` 는 core 파일을 일부러 바꾸는 경로 |
 | `forbidden.txt` | core 에 들어가면 안 되는 단어. 한 줄에 정규식 하나 |
-| `instructions/` `skills/` `agents/` `scripts/` | core 뒤에 붙거나 더해지는 것 |
+| `instructions/` `skills/` `agents/` `scripts/` `routines/` | core 뒤에 붙거나 더해지는 것 |
 | `skills/<core 스킬>/profile.md` | core 스킬에 더하는 규칙. core 스킬은 이 파일이 있으면 이어서 읽고, 서로 다르면 이 파일을 따릅니다 |
+| `routines/<core 루틴>/profile.md` | `weekly-retro` 에 더하는 규칙. 회고가 스스로 고칩니다 |
 | `providers/claude/settings.json` | core 설정에 합칠 값 |
+| `providers/claude/model-guide/` | 모델 가이드에 더하는 작업 환경(`work-environment.md`)과 측정 기록. core 파일과 이름이 겹치면 멈춥니다 |
 | `paseo/` | 이 프로필에만 있는 플러그인과, core 플러그인에 붙일 확장 |
 
 `profile.json` 에는 다음도 둘 수 있습니다.
 
 - `hooks`: 레포 이름·이슈 규칙처럼 훅이 쓰는 값. 칸은 [agent/hooks/README.md](agent/hooks/README.md) 에 있습니다
+- `scripts`: 스크립트가 읽는 값. 설치하면 `~/.claude/scripts/config.json` 이 되고 모델 역할, core·프로필 폴더 위치, `paseo.data`(플러그인 데이터 위치)가 함께 들어갑니다. 모두 빼도 됩니다
+  - `cleanupSkipOwners`: `disk-cleanup.sh` 가 건드리지 않을 레포 소유자 목록
+  - `boardRepos`: 작업 보드 프로젝트 이름마다 카드에 적을 레포 표시
+  - `notHuman`: `weekly-retro` 가 사람이 쓴 것으로 세지 않을 메시지의 정규식 목록
+  - `usageTools`·`usageFeatures`·`usageDevSessions`: `paseo-usage-review` 가 더 셀 도구·기능과 개발 세션으로 볼 폴더. 형식은 `paseo-usage.py` 에 있습니다
+- `launchdPrefix`: launchd 라벨 앞에 붙일 이름(없으면 `agent-core`)
 - `accounts`: 레포 소유자별 GitHub 계정. `[{ "owners": ["acme"], "login": "acme-bot", "name": "Acme Bot", "email": "bot@example.com" }]`
 - `paseo`: 플러그인 데이터 위치(`data`)와 플러그인별 설정(`settings`)
 
@@ -37,8 +45,9 @@ node bin/agent-core.mjs plan --profile ../my-profile
 
 | 설치 위치 | 내용 |
 |---|---|
-| `~/.claude` | 지침·스킬·서브에이전트·스크립트·설정·훅. 훅은 `apply` 가 빌드하므로 [Rust](https://rustup.rs) 가 있어야 합니다 |
+| `~/.claude` | 지침·스킬·서브에이전트·스크립트·루틴(`scheduled-tasks/`)·모델 가이드·설정·훅. 훅은 `apply` 가 빌드하므로 [Rust](https://rustup.rs) 가 있어야 합니다 |
 | `~/.local/share/agent-core/paseo/<id>` | 조립한 플러그인. `paseo plugin install <폴더>` 로 등록합니다 |
+| `~/.local/share/agent-core/launchd/<라벨>.plist` | 이 기기의 경로를 채운 launchd 작업. 아래처럼 직접 등록합니다 |
 | `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다 |
 
 시험할 때는 `--home <임시 폴더>` 를 줍니다. 홈 대신 그 폴더에 설치하고 기기 설정도 거기서 읽습니다.
@@ -50,6 +59,24 @@ node bin/agent-core.mjs plan --profile ../my-profile
 
 - 고친 값을 쓰려면 그 값을 적습니다. 배열은 core 것에 이어 붙으므로, 원소를 고치거나 빼려면 `{"permissions": {"allow": {"$set": ["Bash(npx eslint *)"]}}}` 처럼 `$set` 으로 통째로 바꿉니다.
 - core 의 값을 쓰지 않으려면 `null` 로 적습니다. 지난 설치가 넣은 것은 지우고, 누가 고친 값은 남깁니다.
+
+## 예약 작업
+
+`apply` 는 파일만 만들고 아무것도 등록하지 않습니다.
+
+- **루틴**: `~/.claude/scheduled-tasks/<이름>/SKILL.md` 를 읽히는 Paseo 예약(`paseo schedule create`)을 만듭니다. `community-briefing` 은 먼저 `npm ci --prefix ~/.claude/scheduled-tasks/community-briefing` 을, `weekly-retro` 는 `python3 -m pip install --user pyyaml` 을 한 번 돌립니다.
+- **launchd**(macOS): 아래에서 라벨을 바꿔 등록합니다. 같은 일을 하는 옛 작업이 있으면 먼저 `launchctl bootout gui/$(id -u)/<옛 라벨>` 로 내립니다. `paseo-debug-guard` 는 빌드가 필요해 `~/.claude/scripts/paseo-debug-guard/install.sh` 가 등록까지 합니다.
+
+```bash
+cp ~/.local/share/agent-core/launchd/<라벨>.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<라벨>.plist
+```
+
+| launchd 작업 | 하는 일 |
+|---|---|
+| `routine-catchup` | 잠자기·네트워크 끊김으로 밀리거나 실패한 루틴을 다시 돌립니다 |
+| `paseo-debug-guard` | Paseo 앱이 디버깅 포트 없이 열리면 포트를 붙여 다시 엽니다. `ab-browser` 플러그인이 이 포트를 씁니다 |
+| `paseo-auto-update` | Claude Code 와, 쓰지 않는 동안의 Paseo 앱을 새 버전으로 올리고, 새 버전·새 모델을 점검하는 세션을 엽니다 |
 
 ## GitHub 계정
 

@@ -8,7 +8,7 @@ import { checkCommit, checkPush, pushed, readConfig } from "../lib/accounts.mjs"
 import { install, markBuilt, plan, readManifest } from "../lib/install.mjs";
 import { lintCommits, lintTags, lintTree, rules } from "../lib/lint.mjs";
 import { agentGuide, buildPlugin, composePlugins } from "../lib/paseo.mjs";
-import { checkoutCore, compose, mergeSettings, readFiles, readProfile } from "../lib/profile.mjs";
+import { checkoutCore, compose, launchAgents, mergeSettings, readFiles, readProfile } from "../lib/profile.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** 서비스와 무관하게 이 기기에 설치하는 것(플러그인, gh 래퍼)의 자리. */
@@ -65,13 +65,16 @@ async function main() {
   const coreDir = values.dev ? REPO : checkoutCore(REPO, profile.core);
   try {
     const adapter = await import(pathToFileURL(join(coreDir, "adapters", profile.provider, "index.mjs")));
-    const share = new Map([...composePlugins(coreDir, profile, mergeSettings(profile.paseo ?? {}, readConfig(home).paseo ?? {}))].map(([path, file]) => [`paseo/${path}`, file]));
+    const paseo = mergeSettings(profile.paseo ?? {}, readConfig(home).paseo ?? {});
+    const share = new Map([...composePlugins(coreDir, profile, paseo)].map(([path, file]) => [`paseo/${path}`, file]));
     const guide = agentGuide(coreDir, profile);
     if (guide) share.set("paseo/AGENT-GUIDE.md", guide);
     for (const [dir, names] of [["bin", ["gh"]], ["lib", ["gh.mjs", "accounts.mjs"]]])
       for (const [name, file] of readFiles(join(coreDir, dir), "core")) if (names.includes(name)) share.set(`${dir}/${name}`, file);
+    const main = join(home, adapter.defaultTarget);
+    for (const [name, file] of launchAgents(coreDir, profile, { home, target: main })) share.set(`launchd/${name}`, file);
     const targets = [
-      [join(home, adapter.defaultTarget), adapter.render(compose(coreDir, profile), { coreDir, profileDir: profile.dir })],
+      [main, adapter.render(compose(coreDir, profile), { coreDir, profileDir: profile.dir, repo: REPO, paseoData: paseo.data ?? {} })],
       [join(home, SHARE), share],
     ];
     const plans =
@@ -85,7 +88,7 @@ async function main() {
       console.log(`${target}: 쓰기 ${changes.write.length}, 지우기 ${changes.remove.length}, 그대로 ${changes.same.length}, 막힘 ${changes.blocked.length}`);
     }
     if (command === "apply") {
-      const [[main], [shared, files]] = targets;
+      const [, [shared, files]] = targets;
       // 훅이 먼저다. 플러그인 빌드가 실패해도 막는 훅은 돌아야 한다.
       if (adapter.build) buildChanged(main, adapter.build);
       buildChanged(shared, buildPlugins(files));

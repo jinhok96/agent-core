@@ -1,0 +1,7 @@
+{
+  "name": "community-briefing",
+  "private": true,
+  "dependencies": {
+    "@gurumnyang/dcinside.js": "^1.15.2"
+  }
+}
