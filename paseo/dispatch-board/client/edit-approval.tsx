@@ -1,9 +1,10 @@
-import { useAgent, useAgents, useRpc, type PluginChatFooterItemProps } from "@getpaseo/plugin/client";
+import { useAgent, useRpc, type PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { HtmlFrame, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { getEditApprovals, respondEditApproval, type EditApprovalItem } from "../shared/edit-approval";
 import { pathWithin } from "../shared/paths";
 import { PaneBar, PaneHead, type PaneProps } from "./ask-dock";

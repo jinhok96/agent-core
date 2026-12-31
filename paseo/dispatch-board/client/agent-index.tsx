@@ -1,5 +1,6 @@
-import { useAgents, type AgentRef } from "@getpaseo/plugin/client";
+import { type AgentRef } from "@getpaseo/plugin/client";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useAgents } from "./core/hosts";
 import { isWorking } from "../shared/contracts";
 
 /*

@@ -1,8 +1,9 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { openExternalUrl, useAgent, useAgents, useRpc } from "@getpaseo/plugin/client";
+import { openExternalUrl, useAgent, useRpc } from "@getpaseo/plugin/client";
 import { Icon, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { elementName, nativeInfo, phonePick, phoneSend, phoneShot } from "../shared/contracts";
 import { remoteHostOf } from "./host-route";
 

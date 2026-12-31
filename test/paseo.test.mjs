@@ -32,6 +32,8 @@ test("프로필 확장은 core 플러그인에 합치고, 없으면 빈 목록�
   assert.match(text(files, "file-preview/server/extensions.ts"), /import ext0 from "\.\/ext\/acme\/index";[\s\S]*= \[ext0\];/);
   assert.match(text(files, "file-preview/client/extensions.ts"), /= \[ext0\];/);
   assert.ok(files.has("file-preview/server/core/small-model.ts"));
+  assert.ok(files.has("file-preview/client/core/pinned-host.ts"));
+  assert.ok(!files.has("session-keeper/client/core/pinned-host.ts"), "화면이 없는 플러그인에는 넣지 않는다");
   assert.ok(files.has("file-preview/tsconfig.json"));
   assert.ok(files.has("acme-hello/index.server.ts"), "프로필에만 있는 플러그인도 넣는다");
 

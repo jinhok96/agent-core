@@ -2,6 +2,7 @@ import type { PluginClientContext, PluginScreenProps, PluginSidebarItemProps } f
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { whileShown } from "./client/core/pinned-host";
 import { addHeaderItem } from "./client/compact-nav";
 import { NotesScreen } from "./client/notes-screen";
 import { noteSource } from "./shared/contracts";
@@ -16,7 +17,10 @@ function VisitedNotes(props: PluginScreenProps) {
   return <NotesScreen {...props} />;
 }
 
-export default function contribute(client: PluginClientContext) {
+/** 사이드바를 다른 호스트로 고정한 동안에는 나오지 않는다. */
+export default (client: PluginClientContext) => whileShown(client, contribute);
+
+function contribute(client: PluginClientContext) {
   client.addScreen({ id: "notes", title: "메모장", Component: Platform.OS === "web" ? NotesScreen : VisitedNotes });
   const removeHeaderItem = addHeaderItem(client, { id: "notes", title: "메모장", Component: NotesItem }, { label: "메모장", icon: "NotebookPen", onPress: () => client.openScreen({ screenId: "notes" }) });
   // 프롬프트 입력칸의 첨부 메뉴에서 메모를 골라 세션에 붙인다.

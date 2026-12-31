@@ -1,8 +1,9 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { useAgents, useComposers, useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { useComposers, useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { Loading } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { captureItemOf, elementItemOf, elementSource, nativeDevtools, nativeInfo, nextPickNumber, recordElement, viewerUrl } from "../shared/contracts";
 import { isRemoteHost } from "./host-route";
 import { type AgentPage, closeExtraTab, ELECTRON, ensureResident, followAgent, freshUrlRequest, pasteImageIntoFocused, type Picked, presentResident, removeClosed, sendFocused } from "./native-view";

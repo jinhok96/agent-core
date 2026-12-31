@@ -1,7 +1,8 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
 import { getSidebarLayout, setSidebarLayout, type SidebarLayout } from "../shared/sidebar-layout";
-import { onLocalStorageWrite } from "./web";
+import { onLocalStorageWrite } from "./core/local-storage";
+import { getPinnedHost } from "./core/pinned-host";
 
 /*
  * 사이드바 배치(헤더·푸터 항목 순서와 보임, 프로젝트·워크스페이스·고정 순서)를 이 호스트에 붙는 웹·데스크톱 앱끼리 맞춘다.
@@ -62,6 +63,28 @@ function same(a: SidebarLayout, b: SidebarLayout) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** wanted 의 것이 have 에 같은 차례로 다 있는지. */
+function inOrder(wanted: readonly string[], have: readonly string[]) {
+  let at = 0;
+  for (const key of have) if (key === wanted[at]) at += 1;
+  return at === wanted.length;
+}
+
+/**
+ * 로컬이 이 호스트의 배치대로인지. 한 호스트로 고정해 오가면 로컬의 순서에 다른 호스트의 프로젝트가 함께 쌓이므로,
+ * 고정한 동안에는 이 호스트의 것끼리 차례가 맞으면 같다고 본다. 그러지 않으면 호스트를 바꿀 때마다 새로고침한다.
+ */
+function fits(layout: SidebarLayout, local: SidebarLayout) {
+  if (getPinnedHost() === null) return same(layout, local);
+  const { order } = layout;
+  return (
+    same({ ...layout, order: local.order }, local) &&
+    inOrder(order.projectOrder, local.order.projectOrder) &&
+    inOrder(order.pinnedWorkspaceOrder, local.order.pinnedWorkspaceOrder) &&
+    Object.entries(order.workspaceOrderByProject).every(([key, list]) => inOrder(list, local.order.workspaceOrderByProject[key] ?? []))
+  );
+}
+
 export function startSidebarSync(client: PluginClientContext): () => void {
   if (Platform.OS !== "web") return () => {};
   let stopped = false;
@@ -96,7 +119,7 @@ export function startSidebarSync(client: PluginClientContext): () => void {
     .then(({ layout }) => {
       if (stopped) return;
       const local = readLocal();
-      if (layout && !same(layout, local)) {
+      if (layout && !fits(layout, local)) {
         if (!window.sessionStorage.getItem(RELOADED_FLAG)) {
           writeLocal(layout);
           window.sessionStorage.setItem(RELOADED_FLAG, "1");
@@ -106,15 +129,19 @@ export function startSidebarSync(client: PluginClientContext): () => void {
         console.warn("[dispatch-board] 새로고침 뒤에도 사이드바 배치가 달라 이 기기 배치를 올림");
       }
       window.sessionStorage.removeItem(RELOADED_FLAG);
-      uploaded = layout && same(layout, local) ? JSON.stringify(local) : "";
+      uploaded = layout && fits(layout, local) ? JSON.stringify(local) : "";
       ready = true;
       upload();
     })
     .catch((error: unknown) => console.error("[dispatch-board] 사이드바 배치 받기 실패", error));
 
   return () => {
+    // 바꾸자마자 다른 호스트로 옮겨도 그 배치를 잃지 않게, 기다리던 올리기는 지금 보낸다.
+    if (timer) {
+      clearTimeout(timer);
+      upload();
+    }
     stopped = true;
-    if (timer) clearTimeout(timer);
     offSettings();
     offOrder();
   };

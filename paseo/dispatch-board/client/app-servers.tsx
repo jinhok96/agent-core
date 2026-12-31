@@ -1,9 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useAgent, useAgents, useRpc, useWorkspaceLayout, type PluginWorkspaceLayout } from "@getpaseo/plugin/client";
+import { useAgent, useRpc, useWorkspaceLayout, type PluginWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import { listAppServers, startAppServer, stopAppServer, type AppServer } from "../shared/app-servers";
 import { DEV_SERVERS_KEY } from "./data";
 import { useSay } from "./finish";

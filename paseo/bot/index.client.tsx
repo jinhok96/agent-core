@@ -1,6 +1,7 @@
 import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { SidebarFooterIcon } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
+import { whileShown } from "./client/core/pinned-host";
 import { getGhost, setLink } from "./client/link";
 import { registerPill } from "./client/pill";
 import { BotScreen } from "./client/screen";
@@ -17,7 +18,10 @@ function BotItem({ theme, navigation, currentScreen, openScreen }: PluginSidebar
   return <SidebarFooterIcon icon="Ghost" label="몽실이" active={currentScreen?.screenId === "bot"} onPress={press} />;
 }
 
-export default function contribute(client: PluginClientContext) {
+/** 사이드바를 다른 호스트로 고정한 동안에는 나오지 않는다. */
+export default (client: PluginClientContext) => whileShown(client, contribute);
+
+function contribute(client: PluginClientContext) {
   client.addScreen({ id: "bot", title: "몽실이", Component: BotScreen });
   client.addSidebarFooterIcon({ id: "bot", title: "몽실이", Component: BotItem });
   registerPill(client);

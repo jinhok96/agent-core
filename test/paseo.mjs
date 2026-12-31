@@ -81,7 +81,7 @@ async function start(bundle, require, dir, globals = []) {
   };
   // 진입점이 context 를 펼쳐 복사하기도 해서, 번들에 나오는 등록 함수는 이름마다 값으로 둔다.
   const registers = [...bundle.matchAll(/\.((?:add[A-Z]|register[A-Z]|handle\b)\w*)/g)].map(([, name]) => [name, register(name)]);
-  const known = { ...Object.fromEntries(registers), dataDir: join(dir, ".data"), host: { id: "test", label: "test" }, paseo: daemon, rpc: daemon };
+  const known = { ...Object.fromEntries(registers), dataDir: join(dir, ".data"), host: { id: "test", label: "test" }, paseo: daemon, rpc: daemon, subscribe: () => () => {} };
   const recorder = new Proxy(known, { get: (_, key) => known[key] ?? Object.assign(() => () => {}, { subscribe: () => () => {}, isActive: () => false }) });
   const stop = await new Function(...globals, `return ${bundle}`)(...globals.map(() => nothing))(require).default(recorder);
   if (typeof stop !== "function") throw new Error("진입점이 정리 함수를 돌려주지 않습니다(Paseo 가 거절함)");

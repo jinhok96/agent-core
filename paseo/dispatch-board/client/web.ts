@@ -1,4 +1,5 @@
 import { Platform, type PressableProps } from "react-native";
+import { onLocalStorageWrite } from "./core/local-storage";
 import { currentRoute } from "./web-links";
 
 /*
@@ -46,7 +47,6 @@ declare const MutationObserver: new (callback: (records: { addedNodes: ArrayLike
   observe(target: DomElement, options: { childList: boolean; subtree: boolean }): void;
   disconnect(): void;
 };
-declare const Storage: { prototype: { setItem(this: unknown, key: string, value: string): void } };
 declare const Event: new (type: string, init: { bubbles: boolean }) => unknown;
 
 interface PaneNode {
@@ -1080,7 +1080,8 @@ ${root} { max-height: 45% !important; container-type: inline-size; }
 ${root} > div > div { display: grid !important; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px !important; padding: 4px 12px 8px !important; }
 ${item} > div { grid-column: span 6; order: 100; }
 ${item} > div > div { padding: 0 !important; }
-html[data-db-nav="tiles"] ${item}:not(${tile}) > div { display: none !important; }
+html[data-db-nav="tiles"] ${item}:not(${tile}):not(${has("dispatch-board-host")}) > div { display: none !important; }
+${item}${has("dispatch-board-host")} > div { grid-column: 1 / -1; order: -1; }
 ${tiles.map((id, i) => `${item}${has(id)} > div { grid-column: span 2; order: ${i}; }`).join("\n")}
 ${item}${tile} > div, ${item}${tile} > div > div, ${item}${tile} > div > div > div { height: 48px !important; }
 ${item}${tile} > div > div > div > button { height: 100% !important; }
@@ -1200,45 +1201,6 @@ function parseLayoutState(raw: string | null): LayoutState | null {
 
 function readLayoutState(): LayoutState | null {
   return parseLayoutState(window.localStorage.getItem(LAYOUT_STATE_KEY));
-}
-
-/**
- * Paseo 가 로컬 저장소의 key 에 쓸 때마다 그 값을 넘긴다(웹·데스크톱 전용). 같은 창의 쓰기는 storage 이벤트가 오지 않아
- * setItem 을 감싼다. 푸는 함수는 그 사이 다른 코드가 다시 감쌌으면 건드리지 않는다.
- */
-const storageListeners = new Map<string, Set<(raw: string) => void>>();
-let storagePatch: { original: (typeof Storage.prototype)["setItem"]; patched: (typeof Storage.prototype)["setItem"] } | null = null;
-
-export function onLocalStorageWrite(key: string, listener: (raw: string) => void): () => void {
-  const proto = Storage.prototype;
-  if (!storagePatch) {
-    const original = proto.setItem;
-    const patched = function (this: unknown, key: string, value: string) {
-      original.call(this, key, value);
-      const listeners = storageListeners.get(key);
-      if (!listeners || this !== window.localStorage) return;
-      // 리스너 예외가 Paseo 의 저장 호출로 올라가지 않게 하나씩 막는다.
-      for (const l of [...listeners]) {
-        try {
-          l(value);
-        } catch (error) {
-          console.error("[dispatch-board] 로컬 저장 감시 실패", key, error);
-        }
-      }
-    };
-    proto.setItem = patched;
-    storagePatch = { original, patched };
-  }
-  const listeners = storageListeners.get(key) ?? new Set();
-  listeners.add(listener);
-  storageListeners.set(key, listeners);
-  return () => {
-    listeners.delete(listener);
-    if (!listeners.size) storageListeners.delete(key);
-    if (storageListeners.size || !storagePatch) return;
-    if (proto.setItem === storagePatch.patched) proto.setItem = storagePatch.original;
-    storagePatch = null;
-  };
 }
 
 /** 레이아웃이 저장될 때마다 cond 를 보고 참이 되면 true, timeoutMs 가 지나면 false 로 끝난다. */

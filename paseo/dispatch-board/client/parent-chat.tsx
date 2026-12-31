@@ -1,7 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import {
   useAgent,
-  useAgents,
   useTabState,
   type PluginButtonRegistration,
   type PluginClientContext,
@@ -13,6 +12,7 @@ import { startTransition, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import { useIsUnarchived } from "./data";
+import { useAgents } from "./core/hosts";
 import { useSession } from "./session";
 import { Button, Empty, font, Icon, RADIUS, SPACE, toneColor, WEIGHT } from "./ui";
 import { CAN_CHAT, DockedChat } from "./ask-dock";

@@ -1,10 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useAgent, useAgents, useRpc, useWorkspace, type PluginClientContext, type PluginTimelineItemProps, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { useAgent, useRpc, useWorkspace, type PluginClientContext, type PluginTimelineItemProps, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { z } from "zod";
+import { useAgents } from "./core/hosts";
 import { OTHER_PROJECT_LABEL, type UserProject } from "../shared/contracts";
 import { approveUiDiff, listUiDiffRuns, parseUiDiffOutput, readUiDiff, readUiDiffImage, readUiDiffReport, uiDiffCard, type UiDiffCard, type UiDiffResult, type UiDiffRun } from "../shared/ui-diff";
 import { pathParts } from "../shared/paths";

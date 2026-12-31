@@ -1,9 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { openExternalUrl, useAgents, useRpc, useSettings, type PluginScreenProps } from "@getpaseo/plugin/client";
+import { openExternalUrl, useRpc, useSettings, type PluginScreenProps } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useAgents } from "./core/hosts";
 import {
   addCard,
   archiveSession,

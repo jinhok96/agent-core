@@ -1,13 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import {
-  useAgents,
-  useProjects,
   useRpc,
   useSettings,
-  useTerminals,
   useWorkspace,
   useWorkspaceLayout,
-  useWorkspaces,
   type AgentRef,
   type PluginSidebarViewProps,
   type WorkspaceRef,
@@ -16,6 +12,7 @@ import { ProjectIcon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
+import { useAgents, useProjects, useTerminals, useWorkspaces } from "./core/hosts";
 import {
   archiveSession,
   clearAttention,
