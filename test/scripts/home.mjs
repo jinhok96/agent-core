@@ -1,7 +1,7 @@
 // 스크립트 테스트가 쓰는 임시 홈. 예시 프로필을 설치하고, 스크립트를 훅·루틴이 부르는 그대로 부른다. claude·paseo 는 가짜라 실제 세션·모델에 닿지 않는다.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after } from "node:test";
@@ -10,6 +10,9 @@ import { buildTools } from "../../lib/windows.mjs";
 import { FAKE_BIN, REPO, script } from "../fakes.mjs";
 
 for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
+
+// paseo.exe 는 PATH 의 paseo.cmd 를 임시 홈보다 먼저 찾는다. 이 컴퓨터의 진짜 Paseo CLI 가 있는 폴더는 뺀다.
+if (WINDOWS) process.env.PATH = process.env.PATH.split(delimiter).filter((dir) => !existsSync(join(dir, "paseo.cmd"))).join(delimiter);
 
 export { REPO, WINDOWS };
 export const HOME = realpath(mkdtempSync(join(tmpdir(), "scripts-home-")));
