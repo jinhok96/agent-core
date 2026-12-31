@@ -6,10 +6,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { z } from "zod";
 import { useAgents } from "./core/hosts";
-import { OTHER_PROJECT_LABEL, type UserProject } from "../shared/contracts";
+import type { UserProject } from "../shared/contracts";
 import { approveUiDiff, listUiDiffRuns, parseUiDiffOutput, readUiDiff, readUiDiffImage, readUiDiffReport, uiDiffCard, type UiDiffCard, type UiDiffResult, type UiDiffRun } from "../shared/ui-diff";
 import { pathParts } from "../shared/paths";
-import { ProjectBadge, useUserProjects } from "./projects";
+import { otherName, ProjectBadge, useUserProjects } from "./projects";
 import { COMMENT_SCRIPT, CommentBar, useFrameComments } from "./frame-comments";
 import { scheme } from "./ask-form-kit";
 import { ChatCard } from "./chat-card";
@@ -303,10 +303,11 @@ export function UiDiffPanel({ theme, layout, workspaceId, tab, params, revision 
   const req = params.dir ? { dir: params.dir, id: params.id } : null;
   // 「이 세션」 은 이 워크스페이스의 세션들과 그 하위 세션들이 돌린 것, 「이 프로젝트」 는 같은 원본 레포에서 돌린 것이다.
   const root = useWorkspace(workspaceId, (w) => w.projectRootPath);
-  const userProjects = useUserProjects().data?.projects;
+  const names = useUserProjects().data;
+  const userProjects = names?.projects;
   const here = userProjectOf(userProjects, root);
   // 사용자 프로젝트(프로젝트 관리 화면)에 없는 레포는 「기타」, 레포를 모르는 예전 기록은 배지 없음.
-  const projectOf = (r: Run) => (r.project ? (userProjectOf(userProjects, r.project)?.name ?? OTHER_PROJECT_LABEL) : null);
+  const projectOf = (r: Run) => (r.project ? (userProjectOf(userProjects, r.project)?.name ?? otherName(names)) : null);
   const agentIds = useAgents({ where: (a) => a.workspaceId === workspaceId }).map((a) => a.id);
   const listRuns = useRpc(listUiDiffRuns);
   const query = useQuery({ queryKey: ["ui-diff-runs", revision], queryFn: () => listRuns({}), staleTime: 0, retry: false });

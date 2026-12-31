@@ -828,7 +828,8 @@ export type UserProject = z.infer<typeof userProject>;
 export const listUserProjects = defineRpc({
   name: "projects.list",
   input: z.object({}),
-  output: z.object({ projects: z.array(userProject), repos: z.array(z.string()) }),
+  /** other: 프로젝트 없는 세션 카드의 표시 이름(설정 otherProjectName). */
+  output: z.object({ projects: z.array(userProject), repos: z.array(z.string()), other: z.string() }),
 });
 
 /** 프로젝트 목록 전체를 이 순서로 저장한다. 저장 뒤 세션 카드의 자동 프로젝트를 다시 맞춘다. */
@@ -852,5 +853,5 @@ export const setCardProject = defineRpc({
   output: board,
 });
 
-/** 프로젝트 없는 세션 카드의 표시 이름. 사용자 프로젝트 「기타」(~/scratch)와 겹치지 않게 「미분류」로 둔다. */
+/** 프로젝트 없는 세션 카드의 기본 표시 이름. 사용자 프로젝트 「기타」(~/scratch)와 겹치지 않게 「미분류」로 둔다. 설정 otherProjectName 으로 바꾼다. */
 export const OTHER_PROJECT_LABEL = "미분류";

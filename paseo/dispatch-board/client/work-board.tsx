@@ -15,7 +15,6 @@ import {
   getBoard,
   moveCard,
   NEWEST_FIRST_COLUMNS,
-  OTHER_PROJECT_LABEL,
   removeCard,
   setCardProject,
   startCardSession,
@@ -36,7 +35,7 @@ import { Kanban, type KanbanColumn } from "./kanban";
 import { ListDetail, ROOMY_MIN, StateText, useSelection, useSplit } from "./list-detail";
 import { markArchived, useActivity, useBoardQuery, useIsUnarchived, usePending, usePrs } from "./data";
 import { prCompactLabel, prOverall, prSummary, shownPrs } from "./pr";
-import { cardProjectName, useUserProjects } from "./projects";
+import { cardProjectName, otherName, useUserProjects } from "./projects";
 import { openInBrowser, useSession, useSessionServers, type Navigation } from "./session";
 import { agentState, Button, COLUMN_ICON, controlHeight, Empty, font, Icon, IconText, FieldInput, RADIUS, RUNNING_ICON, Segmented, SPACE, toneColor, TOUCH, useAgo, WEIGHT } from "./ui";
 import { scheduleLabel, useSchedule } from "./schedule-start";
@@ -190,8 +189,9 @@ function WorkCard({
   const session = useSession(card.sessionId);
   const servers = useSessionServers(session);
   const title = card.autoTitle && session ? session.title : card.title;
-  const project = cardProjectName(card, useUserProjects().data?.projects);
-  const projectName = project === OTHER_PROJECT_LABEL ? null : project;
+  const names = useUserProjects().data;
+  const project = cardProjectName(card, names);
+  const projectName = project === otherName(names) ? null : project;
   const doing = useActivity(card.sessionId);
   const line = doing?.text ?? session?.progress ?? card.body;
   const prUrls = session?.prUrls ?? card.prUrls ?? [];
@@ -404,17 +404,19 @@ function WorkBoardScreen({ theme, layout, navigation, params }: PluginScreenProp
   // 세션이 삭제된 카드는 보드에서 뺀다(작업 사이드바 「삭제됨」에서만 본다).
   const live = useMemo(() => (board?.cards ?? []).filter((c) => c.column !== DELETED_COLUMN), [board]);
   // 프로젝트 칸은 사용자 프로젝트 순서대로, 프로젝트 없는 세션 카드가 있으면 끝에 「기타」.
-  const userProjects = useUserProjects().data?.projects;
-  const projectOf = (card: BoardCard) => cardProjectName(card, userProjects);
+  const names = useUserProjects().data;
+  const userProjects = names?.projects;
+  const other = otherName(names);
+  const projectOf = (card: BoardCard) => cardProjectName(card, names);
   const projects = useMemo(() => {
     const used = new Set(live.map(projectOf).filter(Boolean));
-    return [...(userProjects ?? []).map((p) => p.name).filter((name) => used.has(name)), ...(used.has(OTHER_PROJECT_LABEL) ? [OTHER_PROJECT_LABEL] : [])];
-  }, [live, userProjects]);
+    return [...(userProjects ?? []).map((p) => p.name).filter((name) => used.has(name)), ...(used.has(other) ? [other] : [])];
+  }, [live, names]);
   const needle = search.trim().toLowerCase();
   const matches = (card: BoardCard) =>
     (project === "all" || projectOf(card) === project) &&
     (!needle || `${card.title} ${card.body} ${card.repo ?? ""} ${projectOf(card) ?? ""}`.toLowerCase().includes(needle));
-  const filtered = useMemo(() => live.filter(matches), [live, project, needle, userProjects]);
+  const filtered = useMemo(() => live.filter(matches), [live, project, needle, names]);
   const hiddenDone = filtered.filter((c) => c.column === "done" && !recent(c.updatedAt)).length;
   const visible = useMemo(
     () => filtered.filter((c) => c.column !== "done" || showOldDone || recent(c.updatedAt)),
