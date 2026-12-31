@@ -53,15 +53,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - id: rust
-        run: echo "version=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      # hooks 가 만든 의존성 빌드를 읽기만 한다.
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
       - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"
+        # 설치가 되는지만 본다. 최적화한 훅은 hooks 가 빌드해 시험한다.
         env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: 0
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
