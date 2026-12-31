@@ -23,7 +23,9 @@ fn main() {
     let log = |line: String| writeln!(std::fs::OpenOptions::new().create(true).append(true).open(dir.join("app.log")).unwrap(), "{line}").unwrap();
     if let Some(version) = name.strip_prefix("Paseo-Setup-") {
         let key = std::fs::read_to_string(dir.join("key")).unwrap();
-        Command::new("reg").args(["add", &key, "/v", "DisplayVersion", "/d", version, "/f"]).status().unwrap();
+        for (value, data) in [("DisplayName", format!("Paseo {version}")), ("DisplayVersion", version.into())] {
+            Command::new("reg").args(["add", &key, "/v", value, "/d", &data, "/f"]).status().unwrap();
+        }
         std::thread::sleep(Duration::from_secs(4));
         return log(format!("설치 끝 {version}"));
     }

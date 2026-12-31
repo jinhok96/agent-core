@@ -263,7 +263,12 @@ export async function listRunCalendar(paseo: PaseoApi, input: { from: string; to
   const [schedules, { entries }, launchd] = await Promise.all([
     readSchedules(),
     listAllAgents(paseo, { filter: { includeArchived: true } }),
-    launchdLanes(from, to, now),
+    launchdLanes(from, to, now).catch((error: Error) => {
+      if (!WINDOWS) throw error;
+      // 작업 스케줄러를 읽지 못해도 Paseo 의 일정은 보인다.
+      const failed: CalendarLane = { id: "task-scheduler", name: "작업 스케줄러", source: "task-scheduler", cadence: error.message, note: null, intervalMs: null };
+      return { lanes: [failed], events: [] as CalendarEvent[] };
+    }),
   ]);
   const agents = new Map(entries.map(({ agent }) => [agent.id, { title: agent.title ?? null, archived: Boolean(agent.archivedAt) }]));
   const paseoLanes = scheduleLanes(schedules, agents, from, to, now);

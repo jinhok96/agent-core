@@ -21,11 +21,13 @@ interface Task {
 }
 
 const POWERSHELL = join(process.env.SystemRoot ?? "C:\\Windows", "System32/WindowsPowerShell/v1.0/powershell.exe");
-const QUERY = `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $env:PSModulePath = "$PSHOME\\Modules"
+/** 다른 프로그램의 작업은 읽지 않고, 읽지 못한 작업은 건너뛴다. 하나 때문에 화면·달력 전체가 실패하지 않게 한다. */
+const query = (prefix: string) => `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $env:PSModulePath = "$PSHOME\\Modules"
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 $service = New-Object -ComObject Schedule.Service
 $service.Connect()
-$tasks = foreach ($task in $service.GetFolder('\\').GetTasks(1)) {
+$tasks = foreach ($task in $service.GetFolder('\\').GetTasks(1)) { try {
+  if (-not $task.Name.StartsWith('${prefix.replaceAll("'", "''")}', 'Ordinal')) { continue }
   $action = @($task.Definition.Actions | Where-Object { $_.Type -eq 0 })[0]
   $triggers = foreach ($trigger in $task.Definition.Triggers) {
     if ($trigger.Enabled) { @{ type = $trigger.Type; start = $trigger.StartBoundary; every = $trigger.Repetition.Interval; days = [long]$(if ($trigger.Type -eq 3) { $trigger.DaysOfWeek } elseif ($trigger.Type -eq 4) { $trigger.DaysOfMonth }) } }
@@ -35,14 +37,19 @@ $tasks = foreach ($task in $service.GetFolder('\\').GetTasks(1)) {
     name = $task.Name; path = $task.Path; state = $task.State; lastExit = $task.LastTaskResult; command = [string]$action.Path; args = [string]$action.Arguments; triggers = @($triggers)
     next = $(if ($next.Year -gt 1900) { [DateTime]::SpecifyKind($next, 'Local').ToUniversalTime().ToString('o') })
   }
-}
+} catch {} }
 ConvertTo-Json -Compress -Depth 4 -InputObject @($tasks)`;
 
 let asking: Promise<Task[]> | undefined;
 /** 정의와 상태를 함께 묻는 화면이 PowerShell 을 두 번 띄우지 않게, 도는 중인 조회를 같이 쓴다. */
 function tasks(): Promise<Task[]> {
-  asking ??= cli(POWERSHELL, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(QUERY, "utf16le").toString("base64")])
-    .then((out) => (JSON.parse(out) as Task[]).filter((task) => task.name.startsWith(settings.launchdPrefix)))
+  asking ??= cli(POWERSHELL, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(query(settings.launchdPrefix), "utf16le").toString("base64")])
+    .then((out) => JSON.parse(out) as Task[])
+    .catch((error) => {
+      // 에러 문구에 인코딩한 조회문이 통째로 들어 있어 화면에는 짧게 낸다.
+      console.error("[dispatch-board] 작업 스케줄러 조회 실패", error?.stderr || error);
+      throw new Error("작업 스케줄러를 읽지 못했습니다");
+    })
     .finally(() => (asking = undefined));
   return asking;
 }

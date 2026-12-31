@@ -1,7 +1,7 @@
 // Windows 의 예약 작업. 만든 정의를 작업 스케줄러에 실제로 등록해 돌리고, 작업이 부르는 스크립트를 가짜 Paseo 앱으로 끝까지 돌린다.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -34,13 +34,16 @@ test("작업 정의를 등록하면 콘솔 창 없이 스크립트를 돌리고 
   await Promise.all(Object.entries(jobs).map(async ([name, path]) => {
     const script = join(SCRIPTS, path);
     const original = readFileSync(script);
-    t.after(() => writeFileSync(script, original));
     writeFileSync(script, `echo "한글 $0"\npython3 -c "import ctypes; print('창', ctypes.windll.user32.IsWindowVisible(ctypes.windll.kernel32.GetConsoleWindow()))"\necho 오류 >&2\nexit 7\n`);
     // 이 컴퓨터에 진짜로 등록한 작업과 이름이 겹치지 않게 한다.
     const task = `agent-core-test-${process.pid}.${name}`;
     const schtasks = (...args) => execFileSync("schtasks", args, { encoding: "utf8" });
     schtasks("/create", "/tn", task, "/xml", join(folder, `com.example.${name}.xml`));
-    t.after(() => schtasks("/delete", "/tn", task, "/f"));
+    // 작업을 먼저 지운다. 남은 작업이 되돌린 스크립트를 돌리면 이 컴퓨터의 진짜 Paseo 를 본다.
+    t.after(() => {
+      schtasks("/delete", "/tn", task, "/f");
+      writeFileSync(script, original);
+    });
     assert.match(schtasks("/query", "/tn", task, "/xml"), new RegExp(`${name}\\.log`));
     schtasks("/run", "/tn", task);
     const log = join(SHARE, "logs", `${name}.log`);
@@ -83,7 +86,21 @@ test("자동 업데이트는 도는 세션이 없고 자리를 비웠을 때만 
   copyFileSync(join(app, "Paseo.exe"), join(app, "Paseo-Setup-1.1.0.exe"));
   writeFileSync(join(app, "key"), `HKCU\\${key}\\paseo`);
   for (const [name, value] of [["DisplayName", "Paseo 1.0.0"], ["DisplayVersion", "1.0.0"], ["UninstallString", `"${join(app, "Uninstall Paseo.exe")}" /currentuser`]]) reg("add", `HKCU\\${key}\\paseo`, "/v", name, "/d", value, "/f");
-  t.after(() => reg("delete", `HKCU\\${key}`, "/f"));
+  // 설치기를 먼저 지워야 앱이 닫히며 다시 띄우지 않는다. 도는 중인 실행 파일은 지워지지 않아, 지워지면 끝난 것이다.
+  const removed = (path) => until(() => {
+    try {
+      rmSync(path, { recursive: true, force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 30);
+  t.after(async () => {
+    await removed(join(app, "Paseo-Setup-1.1.0.exe"));
+    helper("close");
+    await removed(app);
+    reg("delete", `HKCU\\${key}`, "/f");
+  });
 
   mkdirSync(join(HOME, "core"));
   writeFileSync(join(HOME, "core/package.json"), JSON.stringify({ devDependencies: { "@getpaseo/plugin": "1.0.0" } }));
@@ -99,6 +116,7 @@ test("자동 업데이트는 도는 세션이 없고 자리를 비웠을 때만 
     assert.equal(result.stderr, "");
     return result.stdout;
   };
+  const reopen = join(HOME, ".cache/paseo-auto-update/reopen");
   const pending = join(env.LOCALAPPDATA, "@getpaseodesktop-updater/pending");
   mkdirSync(pending, { recursive: true });
   answer("ls", [{ status: "idle" }]);
@@ -108,7 +126,6 @@ test("자동 업데이트는 도는 세션이 없고 자리를 비웠을 때만 
 
   spawn(join(app, "Paseo.exe"), { env: environment(), stdio: "ignore" });
   await until(() => helper("windows").stdout !== "", 30);
-  t.after(() => helper("close"));
   answer("ls", [{ status: "running" }, { status: "idle" }]);
   assert.match(update(), /실행 중인 세션 1개/);
   writeFileSync(join(answers, "ls.json"), "깨진 답");
@@ -123,7 +140,19 @@ test("자동 업데이트는 도는 세션이 없고 자리를 비웠을 때만 
   assert.match(out, /Paseo 종료\(설치 1\.0\.0\)[\s\S]*다시 열림: 설치 버전 1\.1\.0[\s\S]*체크 세션 띄움: 1\.0\.0 → 1\.1\.0/);
   await until(() => helper("windows").stdout !== "", 30);
   assert.deepEqual(lines(join(app, "app.log")), ["열림 깨끗함", "닫힘", "설치 끝 1.1.0", "열림 깨끗함"], "설치기가 끝난 뒤에, 이 작업의 환경 변수 없이 연다");
+  assert.ok(!existsSync(reopen));
   const [session] = lines(join(HOME, "paseo.log")).map((line) => JSON.parse(line)).filter(([command]) => command === "run");
   assert.ok(session.includes("Paseo 1.1.0 업데이트 체크"), String(session));
   assert.match(session.at(-1), /~\/\.claude\/scripts\/paseo-auto-update\/update\.sh/);
+
+  // 지난 실행이 앱을 닫고 열지 못했으면 다음 실행이 연다. 이미 떠 있으면 표시만 지운다.
+  writeFileSync(reopen, `${join(app, "Paseo.exe")}\n`);
+  assert.doesNotMatch(update(), /엶/);
+  assert.ok(!existsSync(reopen));
+  rmSync(join(app, "Paseo-Setup-1.1.0.exe"));
+  helper("close");
+  await until(() => helper("windows").stdout === "", 30);
+  writeFileSync(reopen, `${join(app, "Paseo.exe")}\n`);
+  assert.match(update(), /지난 업데이트 뒤 열지 못한 앱을 엶/);
+  await until(() => helper("windows").stdout !== "", 30);
 });

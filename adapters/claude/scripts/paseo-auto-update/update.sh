@@ -31,7 +31,6 @@ idle_seconds() { ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/100000
 cannot_quit() { osascript -e 'tell application "Paseo" to get version' >/dev/null 2>&1 || echo "Paseo 에 Apple Events 를 보낼 수 없음(자동화 권한 확인 필요)"; }
 quit_app() { osascript -e 'tell application "Paseo" to quit'; }
 app_running() { pgrep -x Paseo >/dev/null; }
-installer_running() { false; }
 open_app() { open -a "$APP" --args --remote-debugging-port=9333; }  # Paseo 플러그인 ab-browser 의 네이티브 탭이 쓰는 CDP 포트
 # $1 이 $2 보다 새 버전이면 참
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
@@ -52,15 +51,31 @@ if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
     else return 1; fi
   }
   idle_seconds() { app idle; }
+  # 닫은 뒤에 쓸 조회가 하나라도 안 되면 닫지 않는다.
   cannot_quit() {
+    local windows
     if ! app own; then echo "모든 사용자용으로 설치돼 관리자 승인 창이 뜸, 앱에서 직접 업데이트해야 함"
-    elif [ -z "$(app windows)" ]; then echo "떠 있는 Paseo 창을 찾지 못함"; fi
+    elif ! windows=$(app windows) || [ -z "$windows" ]; then echo "떠 있는 Paseo 창을 찾지 못함"
+    elif [[ $(win-procs --pid "$windows") != "[{"* ]]; then echo "Paseo 프로세스를 조회하지 못함"
+    elif [[ $(app installing) != no ]]; then echo "업데이트 설치기가 도는지 알 수 없거나 이미 도는 중"; fi
   }
-  quit_app() { closed=$(app close); }
+  # 닫기 전에 다시 열 자리를 남긴다. 열지 못하고 끝나면 다음 실행이 이것을 보고 연다.
+  REOPEN="$MARK_DIR/reopen"
+  closed=
+  quit_app() { mkdir -p "$MARK_DIR" && app exe > "$REOPEN" && closed=$(app close); }
   app_running() { [ -z "$closed" ] || [ "$(win-procs --pid "$closed")" != "[]" ]; }
-  installer_running() { app installing; }
-  # 탐색기가 열게 해 이 작업의 환경 변수를 물려주지 않는다. 디버깅 포트는 사용자 환경 변수 PASEO_ELECTRON_FLAGS 가 연다.
-  open_app() { explorer.exe "$(app exe)"; }
+  open_app() {
+    # 설치기가 파일을 바꾸는 중에 열지 않는다. 도는지 알아내지 못해도 도는 것으로 본다.
+    for _ in $(seq 160); do [[ $(app installing) == no ]] && break; sleep 3; done
+    if [[ $(app installing) != no ]]; then log "설치가 끝났는지 알 수 없어 앱을 열지 않음, 다음에 다시 엶"; exit 0; fi
+    # 탐색기가 열게 해 이 작업의 환경 변수를 물려주지 않는다. 디버깅 포트는 사용자 환경 변수 PASEO_ELECTRON_FLAGS 가 연다.
+    explorer.exe "$(<"$REOPEN")"
+    rm -f "$REOPEN"
+  }
+  if [ -s "$REOPEN" ] && [ "$DRY_RUN" != 1 ]; then
+    if [ -n "$(app windows)" ]; then rm -f "$REOPEN"
+    else log "지난 업데이트 뒤 열지 못한 앱을 엶"; (open_app); fi  # 이번에도 못 열면 아래 일은 이어 한다
+  fi
 fi
 CORE=$(json "$HOME/.claude/scripts/config.json" core)  # agent-core 레포
 wait_daemon() {
@@ -119,7 +134,6 @@ if newer "$latest" "$cur"; then
     fi
     # 종료 뒤 설치기가 앱을 교체할 때까지 기다린다.
     for _ in $(seq 40); do [ "$(installed)" != "$cur" ] && break; sleep 3; done
-    for _ in $(seq 160); do installer_running || break; sleep 3; done
     open_app
     wait_daemon || log "데몬이 3분 안에 응답하지 않음"
     log "다시 열림: 설치 버전 $(installed)"

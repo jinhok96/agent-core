@@ -6,7 +6,7 @@
   windows_app.py idle         마지막 입력 뒤 지난 초
   windows_app.py windows      앱의 보이는 창을 가진 프로세스 번호(쉼표로 이음)
   windows_app.py close        그 창을 사용자가 닫듯이 닫고 프로세스 번호를 낸다
-  windows_app.py installing   업데이트 설치기가 돌고 있으면 0 으로 끝난다
+  windows_app.py installing   업데이트 설치기가 돌고 있으면 yes, 아니면 no
 """
 import ctypes
 import os
@@ -92,7 +92,7 @@ def main(command):
     elif command == "idle":
         print(idle())
     elif command == "installing":
-        sys.exit(not any(process["name"].lower().startswith("paseo-setup-") for process in host.win_procs()))
+        print("yes" if any(process["name"].lower().startswith("paseo-setup-") for process in host.win_procs()) else "no")
     elif command in ("windows", "close"):
         found = windows()
         if command == "close":
