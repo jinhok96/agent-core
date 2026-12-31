@@ -141,6 +141,9 @@ fn paseo_src_redirect(_: &Event, call: &Call) -> Option<Verdict> {
 // 따옴표·heredoc 안 문자열(커밋 메시지 등)은 보지 않는다. 사용자가 명시 요청한 경우 명령 앞에 GIT_GUARD_OK=1 을 붙이면 통과한다.
 const OVERRIDE: &str = "사용자가 이 작업을 명시적으로 요청했을 때만 명령 앞에 GIT_GUARD_OK=1 을 붙여 다시 실행합니다.";
 static SEGMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"&&|\|\||[;|\n]").unwrap());
+static HOME_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$(HOME(?-u:\b)|\{HOME\})").unwrap());
+// 값을 모르는 폴더. `cd "$WT"`·`cd -`·`git -C "$WT"`.
+static UNKNOWN_DIR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(cd|-C)[ \t]+(?:-|[^\s;|&]*\$[^\s;|&]*)([\s;|&)]|$)").unwrap());
 static CD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^cd\s+(\S+)$").unwrap());
 static FORCE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(-f|--force|--force-with-lease(=[^\n\r\x{2028}\x{2029}]*)?|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)$").unwrap()
@@ -221,13 +224,26 @@ fn strip_heredocs(cmd: &str) -> String {
 }
 
 pub fn strip(cmd: &str) -> String {
+    strip_quotes(cmd, cfg!(windows).then_some(is_path_next))
+}
+
+/// strip 과 같되 `cd`·`git -C` 폴더를 따옴표·`\ `·`$HOME` 으로 적어도 경로로 남긴다.
+fn strip_keeping_dirs(cmd: &str) -> String {
+    // `cd ~/"a b"` 처럼 폴더 낱말의 중간에서 열린 따옴표도 벗긴다.
+    let kept = strip_quotes(cmd, Some(|before| is_path_next(before) || is_dir_next(before.trim_end_matches(|c: char| !c.is_whitespace()))));
+    // 모르는 폴더를 상대 경로로 풀면 앞에서 들른 트리 안으로 보인다. 어느 트리도 아닌 `/` 로 둔다.
+    UNKNOWN_DIR.replace_all(&HOME_VAR.replace_all(&kept, "~"), "$1 /$2").into_owned()
+}
+
+fn strip_quotes(cmd: &str, keep: Option<fn(&str) -> bool>) -> String {
     // 줄 끝 `\` 이음은 한 줄로 본다(나눠 보면 `git push \` 다음 줄의 --force 를 놓치고 `-- 파일` 을 못 본다).
     let s = strip_heredocs(&cmd.replace("\\\n", " "));
-    blank_quotes(&s)
+    blank_quotes(&s, keep)
 }
 
 /// 따옴표 안을 왼쪽부터 짝지어 비운다. 종류별로 따로 치환하면 큰따옴표 안 아포스트로피(`"don't"`)에서 짝이 어긋난다.
-fn blank_quotes(s: &str) -> String {
+/// keep 이 있으면 `\ ` 를 한 낱말로 잇고, keep(앞부분) 이 참인 자리의 따옴표는 비우지 않고 벗긴다.
+fn blank_quotes(s: &str, keep: Option<fn(&str) -> bool>) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
@@ -238,7 +254,7 @@ fn blank_quotes(s: &str) -> String {
             }
             '\'' => ('\'', false),
             '"' => ('"', true),
-            '\\' if cfg!(windows) && chars.peek() == Some(&' ') => {
+            '\\' if keep.is_some() && chars.peek() == Some(&' ') => {
                 chars.next();
                 out.push_str(KEPT_SPACE);
                 continue;
@@ -271,7 +287,7 @@ fn blank_quotes(s: &str) -> String {
                 inner.push(n);
             }
         }
-        if closed && cfg!(windows) && is_path_next(&out) && !inner.contains([';', '|', '&', '\n']) {
+        if closed && keep.is_some_and(|keep| keep(&out)) && !inner.contains([';', '|', '&', '\n']) {
             out.push_str(&inner.replace(char::is_whitespace, KEPT_SPACE));
         } else if closed {
             out.push(close);
@@ -288,12 +304,14 @@ fn blank_quotes(s: &str) -> String {
 const KEPT_SPACE: &str = "\u{1}";
 
 /// 바로 다음 낱말이 명령(명령의 맨 앞)이나 폴더(`cd`·`git -C`)인가.
-/// Windows 경로는 백슬래시와 공백 때문에 거의 늘 따옴표 안에 있어, 비우면 무슨 명령이고 어느 레포인지 모른다.
+/// 공백이 든 경로(Windows 는 거의 모든 경로)는 따옴표 안에 있어, 비우면 무슨 명령이고 어느 레포인지 모른다.
 fn is_path_next(before: &str) -> bool {
+    before.trim_end_matches([' ', '\t']).chars().next_back().is_none_or(|c| "\n;|&(".contains(c)) || is_dir_next(before)
+}
+
+/// `cd`·`git -C` 와 공백으로 끝나는가.
+fn is_dir_next(before: &str) -> bool {
     let word = before.trim_end();
-    if before.trim_end_matches([' ', '\t']).chars().next_back().is_none_or(|c| "\n;|&(".contains(c)) {
-        return true;
-    }
     word.len() < before.len() && matches!(word.rsplit(|c: char| c.is_whitespace() || ";|&(".contains(c)).next(), Some("cd" | "-C"))
 }
 
@@ -407,9 +425,14 @@ fn git_check(event: &Event, call: &Call) -> Option<String> {
     if OK_PREFIX.is_match(raw) {
         return None;
     }
-    // cd <dir> && … 로 옮긴 뒤의 명령은 그 폴더 기준으로 본다.
+    // 따옴표를 비우면 폴더를 몰라 cwd 의 트리로 본다. 따라간 폴더로만 판정하면 전에 막던 것이 통과하므로 어느 쪽이든 막으면 막는다.
+    [strip(raw), strip_keeping_dirs(raw)].iter().find_map(|cmd| check_command_line(cmd, event))
+}
+
+/// cd <dir> && … 로 옮긴 뒤의 명령은 그 폴더 기준으로 본다.
+fn check_command_line(cmd: &str, event: &Event) -> Option<String> {
     let mut dir = event.cwd.clone();
-    for seg in SEGMENT.split(&strip(raw)) {
+    for seg in SEGMENT.split(cmd) {
         if let Some(m) = CD.captures(seg.trim()) {
             dir = resolve(&dir, &expand(&m[1]));
             continue;
@@ -662,8 +685,9 @@ fn look_question(_: &Event, call: &Call) -> Option<Verdict> {
 // 지침을 받지 않는 서브에이전트에도 걸린다. 한 번만 어겨도 되돌릴 수 없어 둔다.
 // 서비스의 권한 규칙으로 읽기를 통째로 막지 않는 까닭은 워크트리로 옮기는 cp 와 키 이름만 보는 grep -o 까지 막히기 때문이다.
 // 파일로 보내는 것(>), cp, --env-file, source 는 통과한다. 셸로 돌려 여는 것(sh -c, python)까지는 막지 못한다.
+// 맥의 파일 시스템도 대소문자를 가리지 않아 `.ENV` 로 `.env` 가 열린다. 견본 이름은 맥에서 소문자만 통과시킨다(`.env.EXAMPLE` 은 전부터 막았다).
 static SECRET_FILE: LazyLock<Regex> =
-    LazyLock::new(|| path_regex(r"(^|/)(\.env(\.[\w.-]+)?|[^/]*key[^/]*\.pem|id_(rsa|ed25519|ecdsa)|\.aws/credentials)$"));
+    LazyLock::new(|| Regex::new(r"(?i)(^|/)(\.env(\.[\w.-]+)?|[^/]*key[^/]*\.pem|id_(rsa|ed25519|ecdsa)|\.aws/credentials)$").unwrap());
 static SECRET_SAMPLE: LazyLock<Regex> = LazyLock::new(|| path_regex(r"\.(example|sample|template|dist)$"));
 static KEY_ONLY_FLAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(-[A-Za-z]*[oclqL][A-Za-z]*|--(only-matching|count|quiet|files-with-matches))$").unwrap());
 

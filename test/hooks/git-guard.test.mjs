@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { HOME as H, configure, hook, denyReason, tempHome } from './helper.mjs';
+import { WINDOWS } from '../../lib/platform.mjs';
 
 configure(H);
 
@@ -66,4 +68,26 @@ test('설정이 없으면 서비스 설정 폴더만 같이 쓰는 트리로 본
   const commit = (cwd) => denyReason(hook('pre-tool-use', bash('git commit -m x', cwd), { home }));
   assert.equal(commit(`${home}/repos/notes`), null);
   assert.ok(commit(`${home}/.claude`));
+});
+test('따옴표·백슬래시·$HOME 으로 적은 cd·git -C 폴더도 어느 트리인지 본다', () => {
+  const home = configure(join(tempHome(), 'a b'));
+  const deny = (command, cwd = '/') => denyReason(hook('pre-tool-use', bash(command, cwd), { home }));
+  const slashed = home.replaceAll('\\', '/').replaceAll(' ', '\\ ');
+  for (const tree of ['.claude', 'repos/notes', 'repos/notes/sub']) {
+    const paths = [`"${home}/${tree}"`, `'${home}/${tree}'`, `${slashed}/${tree}`, `"$HOME/${tree}"`, `"\${HOME}/${tree}"`, `"$HOME"/${tree}`, `$HOME/${tree}`, `~/"${tree}"`];
+    for (const path of paths) {
+      for (const command of [`cd ${path} && git commit -m x`, `cd ${path}; git add a; git commit -m "x"`, `git -C ${path} commit -m x`, `git -C ${path} commit -am "x" -- a.md`]) assert.ok(deny(command), command);
+      for (const command of [`cd ${path} && git commit -m "x" -- a.md`, `git -C ${path} commit -m "x" -- a.md`, `git -C ${path} log`]) assert.equal(deny(command), null, command);
+    }
+  }
+  for (const path of [`"${home}/repos/acme-web"`, `${slashed}/repos/acme-web`, '"$HOME/repos/acme-web"', '"$HOMEBREW/.claude"'])
+    for (const command of [`cd ${path} && git commit -m x`, `git -C ${path} commit -m x`]) assert.equal(deny(command), null, command);
+  for (const next of ['cd "$WT" && git commit -m x', 'git -C "$WT" commit -m x', 'cd "$OLDPWD" && git commit -m x', 'cd - && git commit -m x', 'cd "$(git rev-parse --show-toplevel)" && git commit -m x'])
+    for (const join of ['\n', '; ']) assert.equal(deny(`cd "$HOME/.claude" && git log${join}${next}`), null, next);
+  assert.ok(deny('cd "$WT" && git log; cd "$HOME/.claude"\ngit commit -m x'));
+  assert.equal(deny('echo "cd ~/.claude" && git commit -m "git -C ~/.claude commit"'), null);
+});
+// Windows 는 처음부터 따옴표 폴더를 따라가서 막은 적이 없다.
+test('따옴표 폴더로 옮겨 가도 같이 쓰는 트리에서 막던 것은 그대로 막는다', { skip: WINDOWS ? '맥·Linux 의 예전 판정을 지키는 것' : false }, () => {
+  for (const command of ['cd "/x" && git commit -m x', 'git -C "/x" commit -m x', 'cd "/x" && git commit -am x -- a.md']) assert.ok(check(bash(command, `${H}/.claude`)), command);
 });

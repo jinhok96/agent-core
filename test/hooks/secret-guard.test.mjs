@@ -12,6 +12,14 @@ test('시크릿 파일을 여는 Read 는 거부(서브에이전트 포함)', ()
     assert.ok(call('Read', { file_path: p }, { agent_id: 'sub' }), p);
   assert.ok(call('Grep', { pattern: 'X', path: '/a/.env' }));
 });
+test('이름의 대소문자를 바꿔 같은 시크릿 파일을 열어도 거부', () => {
+  for (const name of ['.ENV', '/a/.Env', '/a/.Env.Local', '/a/.env.PRODUCTION', '~/.AWS/Credentials', '~/.ssh/ID_ED25519', '/a/PrivKey.PEM']) {
+    assert.match(call('Read', { file_path: name }), /secret-guard/, name);
+    assert.ok(call('Grep', { pattern: 'x', path: name }), name);
+    assert.ok(bash(`cat '${name}'`), name);
+  }
+  for (const c of ["grep -oE '^[A-Z_]+=' .ENV", 'cp .ENV ../wt/.ENV', 'cat .ENV > /tmp/x', 'rg ENV src']) assert.equal(bash(c), null, c);
+});
 test('견본·공개키·이름만 비슷한 파일은 통과', () => {
   for (const p of ['/a/.env.example', '/a/.env.local.sample', '/h/.ssh/id_ed25519.pub', '/a/cert.pem', '/a/src/env.ts', '/a/.envrc.md'])
     assert.equal(call('Read', { file_path: p }), null, p);
