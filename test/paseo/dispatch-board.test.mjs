@@ -8,6 +8,7 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
+import { scheduledJobs } from "../../lib/profile.mjs";
 import { REPO } from "../fakes.mjs";
 import { BIN, command, context, HOME, load, put, WINDOWS } from "./setup.mjs";
 
@@ -410,4 +411,46 @@ test("Windows: 줄바꿈이 든 글과 CRLF 파일, 파일 이름에 못 쓰는 
 
   const { attachmentPath } = await server("board");
   assert.ok(attachmentPath("card", { id: "12345678", name: "화면 9:41?.png" }).endsWith("12345678-화면 9_41_.png"));
+});
+
+test("Windows: 작업 스케줄러에 등록한 작업의 일정·결과·로그를 목록과 달력에 보인다", { skip: !WINDOWS && "다른 운영체제는 launchd 를 읽는다" }, async (t) => {
+  const { listAutomations } = await server("automations");
+  const { listRunCalendar } = await server("run-calendar");
+  const prefix = `agent-core-test-${process.pid}`;
+  const schtasks = (...args) => execFileSync("schtasks", args, { stdio: "ignore" });
+  const add = (name, ...args) => {
+    schtasks("/create", "/tn", `${prefix}.${name}`, ...args);
+    t.after(() => schtasks("/delete", "/tn", `${prefix}.${name}`, "/f"));
+  };
+  const target = join(HOME, ".claude");
+  for (const [path, file] of scheduledJobs(REPO, { provider: "claude", launchdPrefix: prefix }, { home: HOME, target }))
+    if (path.includes("routine-catchup")) add("routine-catchup", "/xml", (put(join(SHARE, path), file.content), join(SHARE, path)));
+  const script = put(join(target, "scripts/routine-gate/catchup.sh"), "#!/bin/bash\n# 루틴을 다시 돌린다.\n");
+  const log = put(join(SHARE, "logs/routine-catchup.log"), "2026-12-30 09:05:01 run-once r1\n2026-12-30 09:20:01 run-once r1 실패: 한글\n");
+  add("daily", "/sc", "daily", "/st", "03:30", "/tr", "cmd /c exit 3");
+  add("weekly", "/sc", "weekly", "/d", "MON,FRI", "/st", "09:05", "/tr", "cmd /c exit 0");
+  schtasks("/change", "/tn", `${prefix}.weekly`, "/disable");
+  schtasks("/run", "/tn", `${prefix}.daily`);
+  const jobs = async () => Object.fromEntries((await listAutomations()).jobs.filter((job) => job.label.startsWith(prefix)).map((job) => [job.label.slice(prefix.length + 1), job]));
+  await until(async () => (await jobs()).daily.lastExit === 3);
+  const { daily, weekly, "routine-catchup": catchup } = await jobs();
+  assert.deepEqual([daily.schedule, daily.loaded, daily.running], ["매일 03:30", true, false]);
+  assert.deepEqual([weekly.schedule, weekly.loaded, weekly.lastExit], ["매주 월요일 09:05, 매주 금요일 09:05", false, null]);
+  assert.deepEqual(
+    [catchup.schedule, catchup.loaded, catchup.lastExit, catchup.script, catchup.logPath, catchup.description, catchup.logTail.length],
+    ["15분마다", true, null, script, log, "루틴을 다시 돌린다.", 2],
+  );
+
+  const calendar = async (from, to) => {
+    const { lanes, events } = await listRunCalendar(daemon({}), { from: from.toISOString(), to: to.toISOString() });
+    return { lanes: lanes.filter(({ id }) => id.startsWith(prefix)), events: (name) => events.filter(({ lane }) => lane === `${prefix}.${name}`) };
+  };
+  const past = await calendar(new Date(2026, 11, 30), new Date(2026, 11, 31));
+  assert.deepEqual(past.lanes.map(({ source, note }) => [source, note]), [["task-scheduler", null], ["task-scheduler", null], ["task-scheduler", "꺼짐"]]);
+  assert.deepEqual(past.events("routine-catchup").filter(({ log }) => log).map(({ at, state }) => [new Date(at).getHours(), state]), [[9, "ok"], [9, "failed"]]);
+  const next = await calendar(new Date(), new Date(Date.now() + 86_400_000));
+  assert.deepEqual(next.events("daily").map(({ at, state }) => [new Date(at).getHours(), new Date(at).getMinutes(), state]), [[3, 30, "next"]]);
+  const [approx] = next.events("routine-catchup");
+  assert.deepEqual([approx.state, new Date(approx.at).getMinutes() % 15], ["approx", 5], "작업 스케줄러가 알려 준 다음 실행 시각");
+  assert.deepEqual(next.events("weekly"), []);
 });

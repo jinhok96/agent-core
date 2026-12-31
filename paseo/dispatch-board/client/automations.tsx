@@ -68,7 +68,7 @@ function JobDetail({ theme, job }: { theme: PluginTheme; job: AutomationJob }) {
 
 const AUTOMATIONS_KEY = ["automations"];
 
-/** 사이드바 「자동 작업」 화면. 이 맥의 launchd 에 등록한 작업(설정 launchdPrefix)을 보여 준다. 읽기 전용. */
+/** 사이드바 「자동 작업」 화면. 이 컴퓨터의 launchd(Windows 는 작업 스케줄러)에 등록한 작업(설정 launchdPrefix)을 보여 준다. 읽기 전용. */
 export function AutomationsScreen({ theme, layout, navigation }: PluginScreenProps) {
   const compact = layout.compact;
   const list = useRpc(listAutomations);

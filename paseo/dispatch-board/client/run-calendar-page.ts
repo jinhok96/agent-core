@@ -96,7 +96,7 @@ summary { color: var(--muted); cursor: pointer; font-size: 12px; }
 <script>
 (function () {
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-  var SOURCE = { schedule: 'Paseo 예약 작업', heartbeat: '하트비트', launchd: 'launchd 작업' };
+  var SOURCE = { schedule: 'Paseo 예약 작업', heartbeat: '하트비트', launchd: 'launchd 작업', 'task-scheduler': '작업 스케줄러 작업' };
   var LABEL = { ok: '성공', failed: '실패', running: '실행 중', held: '보류', next: '예정', approx: '예정(짐작)' };
   var ICON = { ok: '✓', failed: '✕', running: '●', held: '‖', next: '○', approx: '○' };
   /** 이보다 자주 도는 작업은 칸에 실행마다 줄을 쓰지 않고 결과별 횟수로 적는다. */

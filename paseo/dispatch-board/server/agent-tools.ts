@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard } from "../shared/contracts";
 import { REVIEW_DECISIONS } from "../shared/review";
 import { listAutomations } from "./automations";
+import { WINDOWS } from "./core/system";
 import { addCard, attachmentsDir, boardPath, getBoard, moveCard, resumeAutoMove, setCardProject, setScheduledStart, updateCard } from "./board";
 import { usageReview, type ReviewStore } from "./review";
 import { usageLogFile } from "./paths";
@@ -33,7 +34,7 @@ export const agentPrompt = (added: readonly string[], guide: string | null) =>
     "- 사용자가 「남은 거 있어?」「다 했어?」「아까 말한 건?」처럼 앞에서 부탁한 일을 물을 때: asks_list(여러 세션이면 scope left)로 목록을 보고 실제 상태를 확인해 답한다.",
     ...added,
     "- Paseo 사용 리뷰 항목: usage_review_list·usage_review_decide·usage_review_comment",
-    "- 루틴(예약 작업) 실행 결과·실패: routine_runs. launchd 자동 작업 상태: automations_list",
+    `- 루틴(예약 작업) 실행 결과·실패: routine_runs. ${WINDOWS ? "작업 스케줄러" : "launchd"} 자동 작업 상태: automations_list`,
     "- 시안 HTML 2~6개 중 사용자가 골라야 할 때: AskUserQuestion 대신 design_pick 으로 나란히 보여 주고 턴을 마친다.",
     "- 색·슬라이더 값·날짜·순서·표처럼 선택지로 담기 어려운 입력, 항목 5개 이상을 같은 선택지로 하나씩 정하기, 아이콘·색을 보면서 고르기: AskUserQuestion 대신 ask_form 으로 HTML 폼을 띄우고 턴을 마친다.",
     // 2026-12-14~27 기록: 부른 세션이 없었고, variant·크기·색은 AskUserQuestion 글 선택지로 물었다.
@@ -333,11 +334,11 @@ const automationsList = defineAgentTool({
   name: "automations_list",
   title: "자동 작업",
   description:
-    "사용자가 등록한 launchd 작업(~/Library/LaunchAgents)마다 일정·로드 여부·실행 중 여부·마지막 종료 코드·로그 경로와 끝 5줄을 돌려준다. 읽기만 한다.",
+    `사용자가 등록한 ${WINDOWS ? "작업 스케줄러 작업" : "launchd 작업(~/Library/LaunchAgents)"}마다 일정·로드 여부·실행 중 여부·마지막 종료 코드·로그 경로와 끝 5줄을 돌려준다. 읽기만 한다.`,
   input: z.object({}),
   async execute() {
     const { jobs } = await listAutomations();
-    if (jobs.length === 0) return { text: "등록된 launchd 작업이 없습니다." };
+    if (jobs.length === 0) return { text: `등록된 ${WINDOWS ? "작업 스케줄러" : "launchd"} 작업이 없습니다.` };
     const blocks = jobs.map((j) =>
       [
         `## ${j.name} (${j.label})`,
