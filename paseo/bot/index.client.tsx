@@ -2,6 +2,7 @@ import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plug
 import { SidebarFooterIcon } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
 import { getGhost, setLink } from "./client/link";
+import { registerPill } from "./client/pill";
 import { BotScreen } from "./client/screen";
 import { startGhost } from "./client/web";
 
@@ -19,5 +20,6 @@ function BotItem({ theme, navigation, currentScreen, openScreen }: PluginSidebar
 export default function contribute(client: PluginClientContext) {
   client.addScreen({ id: "bot", title: "몽실이", Component: BotScreen });
   client.addSidebarFooterIcon({ id: "bot", title: "몽실이", Component: BotItem });
+  registerPill(client);
   return startGhost(client);
 }
