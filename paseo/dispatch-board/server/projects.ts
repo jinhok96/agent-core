@@ -9,7 +9,7 @@ import { rename } from "./core/system";
 import { cli } from "./exec";
 import { watchFile } from "./file-changes";
 import { listAllWorkspaces } from "./list-all";
-import { dataFile, samePath } from "./paths";
+import { dataFile, fullPath, samePath } from "./paths";
 import { settings } from "./settings";
 
 /** 사용자 프로젝트 정의. 목록 순서가 화면 순서다. */
@@ -17,12 +17,16 @@ const projectsPath = () => dataFile("board-projects.json");
 /** 「새 세션 시작」이 고른 프로젝트를 세션에 적어 둔다. 카드가 세션에 이어지기 전의 첫 세션 열기가 이것을 본다. */
 export const PROJECT_METADATA_KEY = "dispatch-board.project";
 
+async function readProjects(): Promise<UserProject[]> {
+  if (!existsSync(projectsPath())) return [];
+  const data = JSON.parse(await readFile(projectsPath(), "utf8")) as { projects?: UserProject[] };
+  return data.projects ?? [];
+}
+
 export async function loadProjects(): Promise<UserProject[]> {
   watchFile("projects", projectsPath());
-  if (!existsSync(projectsPath())) return [];
   try {
-    const data = JSON.parse(await readFile(projectsPath(), "utf8")) as { projects?: UserProject[] };
-    return data.projects ?? [];
+    return await readProjects();
   } catch (error) {
     // 파일이 깨져도 보드 동기화가 멈추지 않게 프로젝트 없음으로 본다.
     console.error("[dispatch-board] board-projects.json 을 읽지 못함", error);
@@ -30,7 +34,7 @@ export async function loadProjects(): Promise<UserProject[]> {
   }
 }
 
-export async function saveProjects(projects: UserProject[]) {
+async function writeProjects(projects: UserProject[]) {
   const cleaned = projects.map((p) => ({
     id: p.id,
     name: p.name.trim(),
@@ -42,6 +46,72 @@ export async function saveProjects(projects: UserProject[]) {
   await writeFile(tmp, `${JSON.stringify({ projects: cleaned }, null, 2)}\n`);
   await rename(tmp, projectsPath());
   return { projects: cleaned };
+}
+
+/** 화면과 도구의 저장을 하나씩 한다. 파일이 깨져 읽지 못하면 빈 목록으로 덮지 않게 저장하지 않는다. */
+let editing: Promise<unknown> = Promise.resolve();
+function editProjects(edit: (projects: UserProject[]) => UserProject[]) {
+  const next = editing.then(async () => {
+    const projects = await readProjects().catch((error) => {
+      throw new Error(`${projectsPath()} 을 읽지 못해 저장하지 않았습니다: ${error instanceof Error ? error.message : error}`);
+    });
+    return writeProjects(edit(projects));
+  });
+  editing = next.catch(() => {});
+  return next;
+}
+
+/** 화면이 보낸 목록 전체를 그 순서로 저장한다. */
+export const saveProjects = (projects: UserProject[]) => editProjects(() => projects);
+
+/** 에이전트가 적은 경로를 화면이 저장하는 것과 같은 원본 레포의 경로로. */
+async function repoPath(path: string) {
+  const root = await gitRoot(fullPath(path));
+  if (!root) throw new Error(`${path} 는 git 레포가 아닙니다.`);
+  return root;
+}
+
+function findProject(projects: readonly UserProject[], id: string) {
+  const project = projects.find((p) => p.id === id);
+  if (!project) throw new Error(`프로젝트 ${id} 가 없습니다. projects_list 로 id 를 확인하세요.`);
+  return project;
+}
+
+function newId(projects: readonly UserProject[]) {
+  let at = Date.now();
+  while (projects.some((p) => p.id === `prj-${at.toString(36)}`)) at++;
+  return `prj-${at.toString(36)}`;
+}
+
+/** 프로젝트 하나를 만들거나(id 없음) 준 값만 고친다. index 는 화면에서의 자리(0 이 맨 위). */
+export async function putProject(input: { id?: string; name?: string; main?: string; subs?: string[]; index?: number }) {
+  const main = input.main === undefined ? undefined : await repoPath(input.main);
+  const subs = input.subs && (await Promise.all(input.subs.map(repoPath)));
+  let id = input.id;
+  const { projects } = await editProjects((list) => {
+    const old = input.id === undefined ? undefined : findProject(list, input.id);
+    const name = (input.name ?? old?.name)?.trim();
+    const repo = main ?? old?.main;
+    if (!name || !repo) throw new Error("프로젝트에는 name 과 main 이 있어야 합니다.");
+    if (name !== old?.name && list.some((p) => p.name === name)) throw new Error(`이름이 「${name}」 인 프로젝트가 이미 있습니다. 고치려면 id 를 주세요.`);
+    id = old?.id ?? newId(list);
+    const project = { id, name, main: repo, subs: subs ?? old?.subs ?? [] };
+    if (old && input.index === undefined) return list.map((p) => (p === old ? project : p));
+    const rest = list.filter((p) => p !== old);
+    rest.splice(input.index ?? rest.length, 0, project);
+    return rest;
+  });
+  return findProject(projects, id as string);
+}
+
+/** 프로젝트 정의만 지운다. 레포와 세션은 그대로다. */
+export async function removeProject(id: string) {
+  let removed: UserProject | undefined;
+  await editProjects((list) => {
+    removed = findProject(list, id);
+    return list.filter((p) => p !== removed);
+  });
+  return removed as UserProject;
 }
 
 /** 고를 수 있는 레포: ~/repos 바로 아래 git 레포와 Paseo 워크스페이스의 git 프로젝트. */
