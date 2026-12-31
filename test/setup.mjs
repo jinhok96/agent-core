@@ -26,7 +26,7 @@ export function setup(t) {
   fake("claude", `cat > "$HOME/claude.stdin"\n[ -f "$HOME/answer.json" ] && cat "$HOME/answer.json"`);
   fake("paseo", `[ -f "$HOME/plugins.json" ] || exit 1\necho "$*" >> "$HOME/paseo.log"\n[ "$2" = ls ] && cat "$HOME/plugins.json"\nexit 0`);
   writeFileSync(join(home, "logins"), "octo\n");
-  const env = { ...process.env, HOME: home, SHELL: "/bin/sh", GIT_CONFIG_SYSTEM: "/dev/null", PATH: [bin, join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), process.env.PATH].join(":") };
+  const env = { ...process.env, HOME: home, SHELL: "/bin/sh", GIT_CONFIG_SYSTEM: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", PATH: [bin, join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), process.env.PATH].join(":") };
   const sh = (command, args, cwd = home) => spawnSync(command, args, { cwd, encoding: "utf8", env });
   const git = (cwd, ...args) => {
     const result = sh("git", args, cwd);
