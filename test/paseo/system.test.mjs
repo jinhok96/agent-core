@@ -83,6 +83,7 @@ test("로그인 셸로 돌린다", async () => {
   assert.equal(await system.run(...(await system.loginShell(`cat <<'끝'\n${odd}\n끝`))), `${odd}\n`);
   if (!WINDOWS) return;
   assert.match(file, /\\bin\\bash\.exe$/);
+  process.env.ORIGINAL_PATH = "/usr/bin"; // Git Bash 에서 뜨면 물려받는다.
   assert.equal(await system.run(...(await system.loginShell("gh pr list"))), "wrapper pr list\n");
 });
 
