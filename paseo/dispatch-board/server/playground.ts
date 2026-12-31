@@ -3,13 +3,14 @@ import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { z } from "zod";
 import type { PaseoApi } from "./paseo-api";
 import { PLAYGROUND_KIND, playgroundControl, playgroundVariant, type PlaygroundCard, type PlaygroundValues } from "../shared/playground";
-import { cli, HOME } from "./exec";
+import { WINDOWS } from "./core/system";
+import { cli } from "./exec";
 import { autoControls, autoCss, autoFonts, findStory, isStory, storyName, type PlaygroundStory } from "./playground-auto";
-import { dataFile, pluginDir } from "./paths";
+import { dataFile, fullPath, pluginDir } from "./paths";
 import { settings } from "./settings";
 
 /*
@@ -88,7 +89,8 @@ function load(name) {
 async function bundle(entry: string, exportName: string, cssEntry: string | null, story: PlaygroundStory | null) {
   const out = await mkdtemp(join(tmpdir(), "playground-"));
   try {
-    const bin = await ownModule(".bin", "esbuild");
+    // Windows 의 .bin 은 .cmd 라 따옴표와 | 가 든 인자가 cmd.exe 를 거친다. 실행 파일을 바로 부른다.
+    const bin = await (WINDOWS ? ownModule("@esbuild", `win32-${process.arch}`, "esbuild.exe") : ownModule(".bin", "esbuild"));
     await cli(
       bin,
       [
@@ -136,8 +138,6 @@ async function prune() {
   }
 }
 
-const absolute = (p: string) => resolve(p.replace(/^~(?=\/)/, HOME));
-
 const FONT_TYPES: Record<string, string> = { ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf" };
 const fontInput = z.object({
   variable: z.string().regex(/^--[\w-]+$/).describe("앱이 글꼴을 넣는 CSS 변수. 예: --font-pretendard"),
@@ -149,7 +149,7 @@ const fontInput = z.object({
 async function fontCss(fonts: z.infer<typeof fontInput>[]) {
   const faces = await Promise.all(
     fonts.map(async (font, i) => {
-      const src = absolute(font.src);
+      const src = fullPath(font.src);
       const type = FONT_TYPES[extname(src).toLowerCase()];
       if (!type || !existsSync(src)) throw new Error(`글꼴 파일이 없거나 형식이 아닙니다: ${src}`);
       const data = (await readFile(src)).toString("base64");
@@ -195,9 +195,9 @@ export const componentPlayground = defineAgentTool({
       .describe('나란히 비교할 안 2~6개. 예: [{"label":"지금(soft)","props":{"variant":"soft","children":"저장"}},{"label":"solid","props":{"variant":"solid","children":"저장"}}]'),
   }),
   async execute(input, { agent, paseo }) {
-    const entry = absolute(input.entry);
+    const entry = fullPath(input.entry);
     if (!existsSync(entry) || !statSync(entry).isFile()) return { isError: true, text: `entry 파일이 없습니다: ${entry}` };
-    const givenCss = input.css ? absolute(input.css) : null;
+    const givenCss = input.css ? fullPath(input.css) : null;
     if (givenCss && !existsSync(givenCss)) return { isError: true, text: `css 파일이 없습니다: ${givenCss}` };
     const names = (input.controls ?? []).map((c) => c.name);
     const dup = names.find((n, i) => names.indexOf(n) !== i);

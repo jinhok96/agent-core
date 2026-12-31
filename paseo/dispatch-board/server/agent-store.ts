@@ -42,6 +42,17 @@ export function allAgentRecords(): AgentRecord[] {
   );
 }
 
+/** 이 호스트 세션끼리의 구독을 [구독한 세션, 대상 세션] 으로. */
+export function subscriptionRows(): [string, string][] {
+  const db = new DatabaseSync(dbPath(), { readOnly: true });
+  try {
+    const rows = db.prepare("SELECT subscriber_agent_id AS subscriber, target_agent_id AS target FROM agent_subscriptions WHERE target_server_id IS NULL").all();
+    return rows.map((row) => [String(row.subscriber), String(row.target)]);
+  } finally {
+    db.close();
+  }
+}
+
 export function claudeSessionId(agentId: string): string | null {
   const sid = agentRecord(agentId)?.persistence?.sessionId;
   return typeof sid === "string" ? sid : null;

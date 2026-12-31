@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listArchivedSessions, listBaseOptions, startSettings, type BoardCard, type ScheduledStart, type UserProject } from "../shared/contracts";
+import { shortHome } from "../shared/paths";
 import { useUserProjects } from "./projects";
 import { ScheduleRow } from "./schedule-start";
 import { ago, Button, controlHeight, Empty, FieldInput, font, IconText, RADIUS, repoName, RUNNING_ICON, Segmented, SPACE, WEIGHT } from "./ui";
@@ -54,7 +55,7 @@ function BasePicker({
       base: { kind: "pr", number: pr.number } as StartBase,
       icon: "GitPullRequest",
       label: `#${pr.number} ${pr.title}`,
-      detail: `${pr.branch}${pr.author ? ` · ${pr.author}` : ""} · ${pr.worktreePath ? `열려 있는 워크트리(${pr.worktreePath.replace(/^\/Users\/[^/]+/, "~")})에서 이어 작업` : "이 브랜치를 새 워크트리로 받아 이어 작업"}`,
+      detail: `${pr.branch}${pr.author ? ` · ${pr.author}` : ""} · ${pr.worktreePath ? `열려 있는 워크트리(${shortHome(pr.worktreePath)})에서 이어 작업` : "이 브랜치를 새 워크트리로 받아 이어 작업"}`,
     })),
   ];
   const selectedKey = value.kind === "pr" ? `pr-${value.number}` : "default";

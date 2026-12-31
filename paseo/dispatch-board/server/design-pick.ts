@@ -1,13 +1,12 @@
 import { defineAgentTool } from "@getpaseo/plugin/server";
 import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { resolve } from "node:path";
 import { z } from "zod";
 import type { PaseoApi } from "./paseo-api";
 import { DESIGN_PICK_KIND, optionLabel, type DesignPickCard } from "../shared/design-pick";
 import { closeAskCard, openAskCard, pickedOnCard } from "./ask-dock";
 import { readHtmlBytes } from "./html-file";
+import { fullPath } from "./paths";
 
 const MAX_OPTIONS = 6;
 
@@ -24,7 +23,7 @@ export const designPick = defineAgentTool({
     question: z.string().optional().describe("카드 위에 보일 질문. 예: 「대시보드 헤더 시안 중 어느 쪽으로 갈까요?」"),
   }),
   async execute(input, { agent, paseo }) {
-    const paths = input.paths.map((p) => resolve(p.replace(/^~(?=\/)/, homedir())));
+    const paths = input.paths.map((p) => fullPath(p));
     const bad = paths.filter((p) => !/\.html?$/i.test(p) || !existsSync(p) || !statSync(p).isFile());
     if (bad.length) return { isError: true, text: `HTML 파일이 아니거나 없습니다: ${bad.join(", ")}` };
     const card: DesignPickCard = { id: `design-pick:${Date.now()}`, question: input.question?.trim() || "시안을 하나 고르세요.", paths, picked: null };

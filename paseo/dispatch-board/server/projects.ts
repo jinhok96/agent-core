@@ -1,14 +1,15 @@
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import type { UserProject } from "../shared/contracts";
 import { getBoard } from "./board";
+import { rename } from "./core/system";
 import { cli } from "./exec";
 import { watchFile } from "./file-changes";
 import { listAllWorkspaces } from "./list-all";
-import { dataFile } from "./paths";
+import { dataFile, samePath } from "./paths";
 import { settings } from "./settings";
 
 /** 사용자 프로젝트 정의. 목록 순서가 화면 순서다. */
@@ -60,7 +61,8 @@ const roots = new Map<string, string | null>();
 async function gitRoot(cwd: string): Promise<string | null> {
   try {
     const common = (await cli("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], { timeout: 5_000 })).trim();
-    return common.replace(/\/\.git\/?$/, "") || null;
+    // git 은 Windows 에서도 `C:/…` 로 준다.
+    return common ? resolve(common.replace(/\/\.git\/?$/, "")) : null;
   } catch {
     return null;
   }
@@ -73,7 +75,7 @@ async function gitRoot(cwd: string): Promise<string | null> {
 async function repoRoot(cwd: string): Promise<string | null> {
   if (roots.has(cwd)) return roots.get(cwd) ?? null;
   let root = await gitRoot(cwd);
-  const repoDir = root ? null : cwd.match(/^(.*\/\.paseo\/worktrees\/[^/]+)\//)?.[1];
+  const repoDir = root ? null : cwd.match(/^(.*[\\/]\.paseo[\\/]worktrees[\\/][^\\/]+)[\\/]/)?.[1];
   for (const sibling of repoDir ? await readdir(repoDir).catch(() => []) : []) {
     root = await gitRoot(join(repoDir as string, sibling));
     if (root) break;
@@ -94,7 +96,7 @@ function match(projects: readonly UserProject[], same: (path: string) => boolean
 export async function resolveProject(projects: readonly UserProject[], cwd: string, repoName?: string | null) {
   if (!projects.length) return null;
   const root = (await repoRoot(cwd)) ?? (existsSync(cwd) ? cwd : null);
-  const byPath = root ? match(projects, (path) => path === root) : null;
+  const byPath = root ? match(projects, (path) => samePath(path, root)) : null;
   if (byPath || root || !repoName) return byPath;
   return match(projects, (path) => basename(path) === repoName);
 }

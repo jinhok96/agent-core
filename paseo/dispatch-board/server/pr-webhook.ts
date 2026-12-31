@@ -1,8 +1,10 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawnProcess, terminateProcess } from "@getpaseo/plugin/server";
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { dirname } from "node:path";
+import { childEnv, WINDOWS } from "./core/system";
 import { cli, PATH } from "./exec";
 import { dataFile } from "./paths";
 
@@ -123,12 +125,10 @@ async function start(repo: string) {
   if (stale) await deleteHook(repo, stale);
   const url = `http://127.0.0.1:${await listen()}/`;
   if (stopped || forwarders.get(repo) !== entry) return;
-  const child = spawn("gh", ["webhook", "forward", `--repo=${repo}`, `--events=${EVENTS.join(",")}`, `--url=${url}`, `--secret=${secret}`], {
-    env: { ...process.env, PATH },
-    stdio: ["ignore", "pipe", "pipe"],
-    // gh 가 확장 바이너리를 자식으로 띄우므로 프로세스 묶음째 끈다.
-    detached: true,
-  });
+  const args = ["webhook", "forward", `--repo=${repo}`, `--events=${EVENTS.join(",")}`, `--url=${url}`, `--secret=${secret}`];
+  // gh 가 확장 바이너리를 자식으로 띄우므로 프로세스 묶음째 끈다. Windows 는 묶음 대신 하위 프로세스를 찾아 끄고, detached 면 콘솔 창이 뜬다.
+  const options: SpawnOptions = { env: childEnv({ PATH }), stdio: ["ignore", "pipe", "pipe"], detached: !WINDOWS };
+  const child = WINDOWS ? spawnProcess("gh", args, options) : spawn("gh", args, options);
   entry.child = child;
   let output = "";
   const onOutput = (chunk: Buffer) => {
@@ -207,7 +207,8 @@ export function startPrWebhooks(handlers: {
     stopped = true;
     for (const [repo, entry] of forwarders) {
       if (entry.retry) clearTimeout(entry.retry);
-      if (entry.child?.pid) {
+      if (WINDOWS && entry.child) void terminateProcess(entry.child).catch(() => {});
+      else if (entry.child?.pid) {
         try {
           process.kill(-entry.child.pid);
         } catch {}

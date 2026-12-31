@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { listRunCalendar, type CalendarEvent } from "../shared/contracts";
+import { shortHome } from "../shared/paths";
 import { useFileChanges } from "./data";
 import { TranscriptModal } from "./routine-board";
 import { RADIUS, SPACE, font } from "./ui";
@@ -30,7 +31,7 @@ function LogModal({ theme, title, log, onClose }: { theme: PluginTheme; title: s
     <Modal title={title} open onOpenChange={(open) => !open && onClose()}>
       <Modal.Content>
         <Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: font(theme).meta, fontFamily: MONO }}>
-          {log.path.replace(/^\/Users\/[^/]+/, "~")}
+          {shortHome(log.path)}
         </Text>
         <View style={{ padding: SPACE[2], borderRadius: RADIUS.md, backgroundColor: theme.colors.surface0 }}>
           {log.lines.map((line, i) => (

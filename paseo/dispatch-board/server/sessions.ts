@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { PaseoApi } from "./paseo-api";
 import { addCardSession, cardAttachments, dropStartedCard, getBoard, PARENT_METADATA_KEY, setScheduleError, takeDueStarts } from "./board";
+import { PASEO } from "./core/system";
 import { cli } from "./exec";
+import { fileName } from "../shared/paths";
 import { notify, notifyAgent } from "./notify";
 import { PROJECT_METADATA_KEY } from "./projects";
 import { listAllAgents, listAllWorkspaces } from "./list-all";
@@ -31,7 +33,7 @@ export async function listArchivedSessions(paseo: PaseoApi) {
     .slice(0, 30)
     .map((a) => ({
       id: a.id,
-      title: a.title ?? a.cwd.split("/").pop() ?? "세션",
+      title: a.title ?? fileName(a.cwd),
       cwd: a.cwd,
       project: (a.workspaceId ? projects.get(a.workspaceId) : null) ?? null,
       archivedAt: a.archivedAt as string,
@@ -397,6 +399,6 @@ export async function listArchivedIds(paseo: PaseoApi, input: { hash?: string } 
 
 /** 데스크톱 앱에서 세션을 연다. 플러그인 화면이 못 찾는 세션(숨은 워크스페이스)도 열린다. */
 export async function openSession({ agentId }: { agentId: string }) {
-  await cli(`${process.env.HOME ?? ""}/.local/bin/paseo`, ["agent", "open", agentId]);
+  await cli(PASEO, ["agent", "open", agentId]);
   return { ok: true as const };
 }

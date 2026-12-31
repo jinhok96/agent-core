@@ -3,8 +3,10 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import type { AppServer } from "../shared/app-servers";
+import { isInside, loginShell, WINDOWS } from "./core/system";
 import { cli } from "./exec";
-import { listDevServers, readEnv } from "./ports";
+import { samePath } from "./paths";
+import { commandOf, listDevServers, readEnv } from "./ports";
 import { settings } from "./settings";
 
 /*
@@ -65,8 +67,8 @@ async function terminalOf(paseo: PaseoApi, { workspaceId, name }: Target) {
 async function terminalPort(terminalId: string, directory: string) {
   const { servers } = await listDevServers();
   for (const server of servers) {
-    if (server.cwd !== directory && !server.cwd.startsWith(`${directory}/`)) continue;
-    if ((await readEnv(server.pid))("PASEO_TERMINAL_ID") === terminalId) return server.port;
+    if (!isInside(server.cwd, directory)) continue;
+    if ((await readEnv(server.pid, "PASEO_TERMINAL_ID"))[0] === terminalId) return server.port;
   }
   return null;
 }
@@ -103,7 +105,7 @@ async function withOutside(apps: AppServer[], directory: string, services: boole
     apps.map(async (app) => {
       if (app.state !== "off") return app;
       for (const server of own) {
-        const mine = services ? server.cwd === join(directory, "apps", app.name) : server.cwd === directory && (await scriptOf(server.pid)) === app.name;
+        const mine = services ? samePath(server.cwd, join(directory, "apps", app.name)) : samePath(server.cwd, directory) && (await scriptOf(server.pid)) === app.name;
         if (mine && (await answers(server.port))) return { ...app, state: "on" as const, port: server.port, outside: true };
       }
       return app;
@@ -113,7 +115,7 @@ async function withOutside(apps: AppServer[], directory: string, services: boole
 }
 
 /** 레포 폴더에서 뜬 서버가 dev 와 storybook 중 무엇인지. */
-const scriptOf = async (pid: number) => (/storybook/.test(await cli("ps", ["-o", "command=", "-p", String(pid)]).catch(() => "")) ? "storybook" : "dev");
+const scriptOf = async (pid: number) => (/storybook/.test(await commandOf(pid)) ? "storybook" : "dev");
 
 export async function getAppServers(paseo: PaseoApi, workspaceId: string): Promise<{ apps: AppServer[] }> {
   const scripts = await services(workspaceId);
@@ -147,11 +149,9 @@ async function launch(paseo: PaseoApi, target: Target) {
     }
   }
   // 로그인 셸로 띄워야 사용자의 node 버전 관리 설정이 먹는다. 실패하면 출력을 읽을 동안 터미널을 잠깐 둔다.
-  await paseo.workspaces.ref(target.workspaceId).terminals.create({
-    name: terminalName(target.name),
-    command: "/bin/zsh",
-    args: ["-lic", `${runner} run ${target.name} || sleep ${(LOG_MS * 2) / 1000}`],
-  });
+  const line = `${runner} run ${target.name} || sleep ${(LOG_MS * 2) / 1000}`;
+  const [command, args] = WINDOWS ? await loginShell(line) : ["/bin/zsh", ["-lic", line]];
+  await paseo.workspaces.ref(target.workspaceId).terminals.create({ name: terminalName(target.name), command, args });
 }
 
 /** 서버 터미널의 마지막 출력. 읽지 못하면 null. */

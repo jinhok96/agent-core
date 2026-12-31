@@ -1,4 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { fileName } from "../shared/paths";
 
 /*
  * Edit 승인 카드의 좌우 비교 프레임(HtmlFrame) 문서. RN 을 쓰지 않아 node 에서 바로 만들어 브라우저로 확인할 수 있다.
@@ -109,7 +110,7 @@ function tokenCss(dark: boolean) {
 
 /** 확장자 그대로 highlight.js 언어 별칭으로 쓴다(ts·tsx·js·json·rs·py·md·yml·sh·css·html 등). */
 function languageOf(filePath: string) {
-  const name = filePath.split("/").pop() ?? "";
+  const name = fileName(filePath);
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }

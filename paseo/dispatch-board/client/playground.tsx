@@ -14,6 +14,7 @@ import {
   type PlaygroundControl,
   type PlaygroundValues,
 } from "../shared/playground";
+import { fileName } from "../shared/paths";
 import { decodeUtf8 } from "./bytes";
 import { ChatCard } from "./chat-card";
 import { PaneButton } from "./ask-dock";
@@ -174,7 +175,7 @@ function PlaygroundView({ item, theme, agentId }: PluginTimelineItemProps<Playgr
       theme={theme}
       icon="Component"
       title={card.title}
-      right={`${card.entry.split("/").pop()} · ${card.exportName}`}
+      right={`${fileName(card.entry)} · ${card.exportName}`}
       note={sentSame ? "이 조합을 보냈습니다." : compare ? "마음에 드는 안을 눌러 고르세요." : "값을 바꾸면 위 화면이 바로 바뀝니다."}
       error={error}
       actions={<PaneButton theme={theme} variant="default" disabled={sending || (compare !== undefined && !chosen)} label={sending ? "보내는 중…" : chosen ? `「${chosen.label}」로` : compare ? "안을 고르세요" : "이 조합으로"} onPress={submit} />}

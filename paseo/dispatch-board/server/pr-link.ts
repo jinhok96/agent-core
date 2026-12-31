@@ -1,8 +1,9 @@
-import { resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import { prUrlsOf } from "../shared/contracts";
+import { PASEO } from "./core/system";
 import { cli, HOME } from "./exec";
 import { listAllAgents } from "./list-all";
+import { fullPath } from "./paths";
 import type { TurnItem } from "./turn-rows";
 
 /*
@@ -11,7 +12,6 @@ import type { TurnItem } from "./turn-rows";
  * 턴이 끝날 때 그 턴의 쉘 기록에서 `gh pr create` 가 출력한 PR 주소를 찾아 라벨 뒤에 공백으로 붙인다.
  * 다른 PR 을 `gh pr view` 등으로 본 것은 붙이지 않는다. 플러그인 API 에 라벨 변경이 없어 paseo CLI 를 쓴다.
  */
-const PASEO = process.env.PASEO_CLI ?? `${HOME}/.local/bin/paseo`;
 /** 명령 자리(줄 처음, `;`·`&`·`|`·`(`·`then`·`else`·`do` 뒤)에서 부른 `gh pr create` 만. 문자열 안에 적힌 것(검색 스크립트 등)은 빼려고. */
 export const PR_CREATE = /(^|[;&|(]|\b(?:then|else|do)\b)\s*gh\s+pr\s+create\b/m;
 /**
@@ -30,7 +30,7 @@ async function branchPr(command: string, cwd: string): Promise<string[]> {
   const moved = [...before.matchAll(/(?:^|[;&|(\n])\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))/g)].at(-1);
   const to = (moved?.[1] ?? moved?.[2] ?? moved?.[3] ?? ".").replace(/^~(?=\/|$)|^\$HOME\b/, HOME);
   if (to.includes("$")) return [];
-  const dir = resolve(cwd, to);
+  const dir = fullPath(to, cwd);
   const head = /\s(?:--head|-H)[\s=]+["']?([\w./-]+)/.exec(command)?.[1] ?? (await cli("git", ["-C", dir, "branch", "--show-current"])).trim();
   if (!head) return [];
   const found = JSON.parse(await cli("gh", ["pr", "list", "--head", head, "--state", "all", "--limit", "1", "--json", "url,createdAt"], { cwd: dir })) as { url: string; createdAt: string }[];
