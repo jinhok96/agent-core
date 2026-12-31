@@ -51,4 +51,4 @@ export const until = async (check, seconds = 10) => {
 const applied = run("node", [join(REPO, "bin/agent-core.mjs"), "apply", "--profile", join(REPO, "examples/profile"), "--home", HOME, "--dev"], { env: { PATH: [...FAKE_BIN, process.env.PATH].join(delimiter), ...(WINDOWS && { FAKE_EXE: process.env.FAKE_EXE }) } });
 assert.equal(applied.status, 0, applied.stderr);
 // 설치는 가짜 rustc 로 빨리 끝내고, 스크립트가 실제로 부르는 도우미는 진짜로 빌드한다.
-if (WINDOWS) buildTools(SHARE, ["bin/shim.rs", "bin/win-procs.rs"]);
+if (WINDOWS) buildTools(SHARE, ["bin/shim.rs", "bin/win-procs.rs", "bin/agent-task.rs"]);

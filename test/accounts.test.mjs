@@ -85,7 +85,7 @@ echo "\${GH_TOKEN:-active} $*"; exit 7
   if (WINDOWS) {
     // 설치된 모습 그대로 두고 gh.exe 를 실제로 빌드한다.
     const share = join(dir, "share");
-    for (const path of ["bin/shim.rs", "bin/win-procs.rs", "lib/gh.mjs", "lib/accounts.mjs"]) cpSync(join(REPO, path), join(share, path));
+    for (const path of ["bin/shim.rs", "bin/win-procs.rs", "bin/agent-task.rs", "lib/gh.mjs", "lib/accounts.mjs"]) cpSync(join(REPO, path), join(share, path));
     buildTools(share, []);
     bin = join(share, "bin");
   }
@@ -123,7 +123,7 @@ test("Windows 의 래퍼를 강제로 끄면 진짜 gh 도 끝난다", { skip: !
   mkdirSync(join(dir, "real"));
   cpSync(process.execPath, join(dir, "real/gh.exe"));
   const share = join(dir, "share");
-  for (const path of ["bin/shim.rs", "bin/win-procs.rs", "lib/gh.mjs", "lib/accounts.mjs"]) cpSync(join(REPO, path), join(share, path));
+  for (const path of ["bin/shim.rs", "bin/win-procs.rs", "bin/agent-task.rs", "lib/gh.mjs", "lib/accounts.mjs"]) cpSync(join(REPO, path), join(share, path));
   buildTools(share, []);
   const cwd = repo("other", "https://github.com/someone/r.git", ME).path;
   const child = spawn(join(share, "bin/gh.exe"), ["-e", "console.log('started'); setTimeout(() => {}, 60_000)"], { cwd, env: { ...env, PATH: [join(share, "bin"), join(dir, "real"), process.env.PATH].join(delimiter) }, stdio: ["ignore", "pipe", "inherit"] });

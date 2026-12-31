@@ -5,8 +5,8 @@
 
 | 위치 | 두는 것 |
 |---|---|
-| `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트·예약 루틴(`routines/`)·launchd 틀(`launchd/`)·[훅](agent/hooks/README.md) |
-| `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기와, 그 서비스에만 뜻이 있는 스킬·스크립트·launchd 틀·모델 가이드(`model-guide/`). 지금은 `claude` 만 있습니다 |
+| `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트·예약 루틴(`routines/`)·launchd 틀(`launchd/`)·Windows 작업 스케줄러 틀(`task-scheduler/`)·[훅](agent/hooks/README.md) |
+| `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기와, 그 서비스에만 뜻이 있는 스킬·스크립트·launchd 와 작업 스케줄러 틀·모델 가이드(`model-guide/`). 지금은 `claude` 만 있습니다 |
 | `paseo/` | Paseo 플러그인(옮기는 중). 형식은 [paseo/README.md](paseo/README.md) |
 | `examples/profile/` | 프로필 예시. CI 가 이것만으로 설치되는지 확인합니다 |
 
@@ -36,7 +36,7 @@
   - `boardRepos`: 작업 보드 프로젝트 이름마다 카드에 적을 레포 표시
   - `notHuman`: `weekly-retro` 가 사람이 쓴 것으로 세지 않을 메시지의 정규식 목록
   - `usageTools`·`usageFeatures`·`usageDevSessions`: `paseo-usage-review` 가 더 셀 도구·기능과 개발 세션으로 볼 폴더. 형식은 `paseo-usage.py` 에 있습니다
-- `launchdPrefix`: launchd 라벨 앞에 붙일 이름(없으면 `agent-core`)
+- `launchdPrefix`: launchd 라벨과 Windows 작업 스케줄러의 작업 이름 앞에 붙일 이름(없으면 `agent-core`)
 - `accounts`: 레포 소유자별 GitHub 계정. `[{ "owners": ["acme"], "login": "acme-bot", "name": "Acme Bot", "email": "bot@example.com" }]`
 - `paseo`: 플러그인 데이터 위치(`data`)와 플러그인별 설정(`settings`)
 
@@ -56,7 +56,8 @@ node bin/agent-core.mjs pin --profile ../my-profile    # 프로필이 쓰는 cor
 |---|---|
 | `~/.claude` | 지침·스킬·서브에이전트·스크립트·루틴(`scheduled-tasks/`)·모델 가이드·설정·훅. 훅은 `apply` 가 빌드하므로 [Rust](https://rustup.rs) 가 있어야 합니다 |
 | `~/.local/share/agent-core/paseo/<id>` | 조립한 플러그인. `paseo plugin install <폴더>` 로 등록합니다 |
-| `~/.local/share/agent-core/launchd/<라벨>.plist` | 이 기기의 경로를 채운 launchd 작업. 아래처럼 직접 등록합니다 |
+| `~/.local/share/agent-core/launchd/<라벨>.plist` | 이 기기의 경로를 채운 launchd 작업(macOS). 아래처럼 직접 등록합니다 |
+| `~/.local/share/agent-core/task-scheduler/<라벨>.xml` | 이 기기의 경로를 채운 작업 스케줄러 작업(Windows). 아래처럼 직접 등록합니다 |
 | `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다(`bootstrap` 이 넣습니다) |
 
 시험할 때는 `--home <임시 폴더>` 를 줍니다. 홈 대신 그 폴더에 설치하고 기기 설정도 거기서 읽습니다.
@@ -81,11 +82,23 @@ cp ~/.local/share/agent-core/launchd/<라벨>.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<라벨>.plist
 ```
 
-| launchd 작업 | 하는 일 |
+- **작업 스케줄러**(Windows): PowerShell 에서 라벨을 바꿔 등록합니다. 관리자 권한은 필요 없습니다. 정의가 바뀌면 같은 명령을 다시 돌리고(`/f` 가 덮어씁니다), `schtasks /delete /tn "<라벨>"` 로 지웁니다. 로그인해 있는 동안 콘솔 창 없이 돌고, 로그는 `~/.local/share/agent-core/logs/` 에 남습니다.
+
+```powershell
+schtasks /create /f /tn "<라벨>" /xml "$HOME\.local\share\agent-core\task-scheduler\<라벨>.xml"
+```
+
+`paseo-debug-guard` 는 Windows 에 없습니다. 대신 아래를 한 번 돌리고 Paseo 를 다시 켜면, 어떻게 열어도 디버깅 포트가 붙습니다.
+
+```powershell
+setx PASEO_ELECTRON_FLAGS "--remote-debugging-port=9333 --remote-allow-origins=paseo://app"
+```
+
+| 작업 | 하는 일 |
 |---|---|
 | `routine-catchup` | 잠자기·네트워크 끊김으로 밀리거나 실패한 루틴을 다시 돌립니다 |
-| `paseo-debug-guard` | Paseo 앱이 디버깅 포트 없이 열리면 포트를 붙여 다시 엽니다. `ab-browser` 플러그인이 이 포트를 씁니다 |
-| `paseo-auto-update` | Claude Code 와, 쓰지 않는 동안의 Paseo 앱을 새 버전으로 올리고, 새 버전·새 모델을 점검하는 세션을 엽니다 |
+| `paseo-debug-guard`(macOS) | Paseo 앱이 디버깅 포트 없이 열리면 포트를 붙여 다시 엽니다. `ab-browser` 플러그인이 이 포트를 씁니다 |
+| `paseo-auto-update` | Claude Code 와, 쓰지 않는 동안의 Paseo 앱을 새 버전으로 올리고, 새 버전·새 모델을 점검하는 세션을 엽니다. Windows 에서 npm 으로 설치한 Claude Code 는 도는 세션이 없을 때만 올립니다. Paseo 를 모든 사용자용으로 설치했으면 관리자 승인이 필요해 올리지 않습니다 |
 
 ## GitHub 계정
 

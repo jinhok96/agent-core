@@ -4,6 +4,7 @@ from datetime import datetime
 
 sys.dont_write_bytecode = True
 import catchup as c
+import host
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OFFLINE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"
@@ -54,7 +55,7 @@ class Pick(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             c.ASKED_DIR = d
             self.assertIn("x", self.pick(D(28, 9, 5), [run(D(28, 1), error=waiting)], D(29, 1)))
-            open(os.path.join(d, "abc"), "w").close()
+            open(os.path.join(d, "abc"), "w", encoding="utf-8").close()
             self.assertEqual(self.pick(D(28, 9, 5), [run(D(28, 1), error=waiting)], D(29, 1)), {})
 
     def test_꺼져_있어_기록_없이_지난_회차를_한_번_돌린다(self):
@@ -89,7 +90,7 @@ class Gate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             c.RETRY_DIR = f"{home}/.claude/state/routine-retry"
             c.mark_retry("x", run(D(28, 1)))
-            out = [subprocess.run([f"{HERE}/gate.sh", "x"], env={**os.environ, "HOME": home}, capture_output=True, text=True) for _ in range(2)]
+            out = [subprocess.run([*([host.sh()] if host.WINDOWS else []), f"{HERE}/gate.sh", "x"], env={**os.environ, "HOME": home}, capture_output=True, encoding="utf-8") for _ in range(2)]
             if out[0].returncode == 3:
                 self.skipTest("배터리 전원이고 덮개가 닫혀 있음")
             self.assertIn("12-28 01:00 시작, 세션 a", out[0].stdout)

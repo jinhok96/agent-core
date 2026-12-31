@@ -2,14 +2,15 @@
 # 예약 루틴(Paseo schedule) 시작 관문.
 # 배터리 전원이면서 덮개가 닫혀 있으면(가방 속 다크 웨이크) 실행을 보류하고 보류 표시를 남긴다.
 # 그 상태에서는 잠자기·네트워크 끊김으로 실행이 조각나고, 재개 때 캐시가 만료돼 토큰을 다시 쓴다.
-# 보류된 루틴은 catchup.sh(launchd, 15분 간격)가 조건이 풀리면 `paseo schedule run-once` 로 다시 돌린다.
+# Windows 는 덮개를 닫으면 앱까지 멈춰 그런 조각 실행이 없으므로 보류하지 않는다. 잠든 사이 지나간 회차는 catchup.sh 가 다시 돌린다.
+# 보류된 루틴은 catchup.sh(15분 간격)가 조건이 풀리면 `paseo schedule run-once` 로 다시 돌린다.
 #
 # 사용법: gate.sh <schedule-id>   통과면 exit 0, 보류면 표시를 남기고 exit 3
 #         gate.sh --check         표시 없이 조건만 판정(통과 0, 보류 3)
 set -u
 PENDING_DIR="$HOME/.claude/routine-pending"
 
-if pmset -g batt | head -1 | grep -q "Battery Power" &&
+if [[ $OSTYPE == darwin* ]] && pmset -g batt | head -1 | grep -q "Battery Power" &&
    ioreg -r -k AppleClamshellState -d 1 | grep -q '"AppleClamshellState" = Yes'; then
   if [ "${1:-}" != "--check" ]; then
     mkdir -p "$PENDING_DIR"

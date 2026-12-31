@@ -6,7 +6,7 @@ import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { lintCommits, lintTree, rules } from "../lib/lint.mjs";
 import { mergeShared } from "../lib/install.mjs";
-import { exe } from "../lib/platform.mjs";
+import { WINDOWS, exe } from "../lib/platform.mjs";
 import { ROLES, mergeSettings, readFiles } from "../lib/profile.mjs";
 import { windowsSettings } from "../adapters/claude/index.mjs";
 import { FAKE_BIN, REPO } from "./fakes.mjs";
@@ -250,7 +250,7 @@ test("루틴·모델 가이드·스크립트 설정을 core 와 프로필에서 
   assert.match(clash.stderr, /model-guide.*VERSION|VERSION.*model-guide/);
 });
 
-test("launchd plist 는 홈과 라벨을 채워 공유 폴더에 만들고, 등록 폴더는 건드리지 않는다", (t) => {
+test("launchd plist 는 홈과 라벨을 채워 공유 폴더에 만들고, 등록 폴더는 건드리지 않는다", { skip: WINDOWS && "Windows 는 작업 스케줄러를 쓴다" }, (t) => {
   const { dir, profile, target, run } = sandbox(t);
   const folder = join(dir, ".local/share/agent-core/launchd");
   assert.equal(run("apply").status, 0);
@@ -273,4 +273,18 @@ test("launchd plist 는 홈과 라벨을 채워 공유 폴더에 만들고, 등�
   writeFileSync(join(profile, "profile.json"), JSON.stringify(config));
   assert.equal(run("apply").status, 0);
   assert.deepEqual(readdirSync(folder).sort(), names.map((name) => `agent-core.${name}.plist`), "접두를 바꾸면 옛 파일은 지운다");
+});
+
+test("Windows 는 launchd 대신 작업 스케줄러 정의를 만든다", { skip: !WINDOWS && "Windows 에만 있는 길" }, (t) => {
+  const { dir, target, run } = sandbox(t);
+  const share = join(dir, ".local/share/agent-core");
+  assert.equal(run("apply").status, 0);
+  assert.ok(!existsSync(join(share, "launchd")));
+  for (const [name, script] of [["paseo-auto-update", "paseo-auto-update/update.sh"], ["routine-catchup", "routine-gate/catchup.sh"]]) {
+    const content = readFileSync(join(share, `task-scheduler/com.example.${name}.xml`));
+    assert.deepEqual([...content.subarray(0, 2)], [0xff, 0xfe]);
+    const text = content.toString("utf16le");
+    assert.doesNotMatch(text, /\{\{/);
+    for (const path of [join(share, "bin/agent-task.exe"), join(target, "scripts", script)]) assert.ok(text.includes(path) && existsSync(path), path);
+  }
 });

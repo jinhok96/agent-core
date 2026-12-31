@@ -2,6 +2,7 @@ import { open, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import type { CalendarEvent, CalendarLane } from "../shared/contracts";
+import { WINDOWS } from "./core/system";
 import { loadedJobs, readJobPlists, schedule as launchdCadence, type CalendarInterval } from "./automations";
 import { watchFile, watchPath } from "./file-changes";
 import { listAllAgents } from "./list-all";
@@ -10,7 +11,7 @@ import { schedulesDir } from "./schedules";
 /*
  * 자동 작업·루틴 달력 데이터. from~to 사이의 지난 실행과 다음 실행을 작업(줄)별로 모은다.
  * - Paseo 예약 작업·하트비트: ~/.paseo/schedules/*.json 을 읽기만 한다(`schedule ls` 는 하트비트와 실행 기록을 주지 않는다).
- * - launchd: 기록이 따로 없어 로그 파일의 「YYYY-MM-DD HH:MM:SS」 줄을 실행 단위로 묶는다. 할 말이 없으면 로그를 남기지 않는
+ * - launchd(Windows 는 작업 스케줄러): 기록이 따로 없어 로그 파일의 「YYYY-MM-DD HH:MM:SS」 줄을 실행 단위로 묶는다. 할 말이 없으면 로그를 남기지 않는
  *   작업도 있어 로그가 없는 실행은 보이지 않는다. 상주 작업(KeepAlive)은 실행 단위가 없어 뺀다.
  */
 const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -209,7 +210,7 @@ async function launchdLanes(from: Date, to: Date, now: Date) {
     const state = loaded.get(label);
     const logPath = plist.StandardOutPath ?? null;
     const intervalMs = plist.StartInterval ? plist.StartInterval * 1000 : null;
-    lanes.push({ id: label, name, source: "launchd", cadence: launchdCadence(plist), note: state ? null : "꺼짐", intervalMs });
+    lanes.push({ id: label, name, source: WINDOWS ? "task-scheduler" : "launchd", cadence: launchdCadence(plist), note: state ? null : "꺼짐", intervalMs });
 
     let runs: ReturnType<typeof logRuns> = [];
     if (logPath) {
@@ -236,8 +237,8 @@ async function launchdLanes(from: Date, to: Date, now: Date) {
     if (!state) continue;
     const start = new Date(Math.max(from.getTime(), now.getTime()));
     if (intervalMs) {
-      // 간격 작업은 마지막으로 로그를 남긴 시각에서 간격을 더해 다음 실행을 짐작한다(잠자기·로그 없는 실행이 있으면 어긋난다).
-      const last = runs[runs.length - 1]?.at.getTime();
+      // 간격 작업은 마지막으로 로그를 남긴 시각에서 간격을 더해 다음 실행을 짐작한다(잠자기·로그 없는 실행이 있으면 어긋난다). 다음 실행 시각을 알면 그것에서 센다.
+      const last = state.next ? Date.parse(state.next) : runs[runs.length - 1]?.at.getTime();
       if (last === undefined) continue;
       const next = last + Math.ceil((start.getTime() - last) / intervalMs) * intervalMs;
       if (next < to.getTime()) {
@@ -262,7 +263,12 @@ export async function listRunCalendar(paseo: PaseoApi, input: { from: string; to
   const [schedules, { entries }, launchd] = await Promise.all([
     readSchedules(),
     listAllAgents(paseo, { filter: { includeArchived: true } }),
-    launchdLanes(from, to, now),
+    launchdLanes(from, to, now).catch((error: Error) => {
+      if (!WINDOWS) throw error;
+      // 작업 스케줄러를 읽지 못해도 Paseo 의 일정은 보인다.
+      const failed: CalendarLane = { id: "task-scheduler", name: "작업 스케줄러", source: "task-scheduler", cadence: error.message, note: null, intervalMs: null };
+      return { lanes: [failed], events: [] as CalendarEvent[] };
+    }),
   ]);
   const agents = new Map(entries.map(({ agent }) => [agent.id, { title: agent.title ?? null, archived: Boolean(agent.archivedAt) }]));
   const paseoLanes = scheduleLanes(schedules, agents, from, to, now);
