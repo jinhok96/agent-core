@@ -15,7 +15,12 @@ const activity = z.object({
 export type Activity = z.infer<typeof activity>;
 
 /** 세션이 Agent 도구로 띄워 지금 도는 서브에이전트. Paseo 세션이 아니라 세션 목록에는 없다. */
-const subagent = activity.extend({ id: z.string(), title: z.string() });
+const subagent = activity.extend({
+  id: z.string(),
+  title: z.string(),
+  /** 띄운 도구 호출 id. Paseo 가 이 값으로 서브에이전트를 구분한다. */
+  toolUseId: z.string().nullable(),
+});
 export type Subagent = z.infer<typeof subagent>;
 
 /** 도는 세션 전부(세션 id → 하는 일)와 도는 서브에이전트(상위 세션 id → 목록). 끝난 것은 빠진다. */
