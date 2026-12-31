@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
@@ -96,18 +96,18 @@ test("홈 폴더 아래에서 띄운 서버의 포트·폴더·명령줄·환경
 /** Windows 의 win-procs 가 낸 목록(found)을 change 로 고쳐 주는 동안 run 을 돌린다. */
 async function withWinProcs(change, run) {
   const path = join(SHARE, "bin/win-procs");
-  renameSync(`${path}.exe`, `${path}-real.exe`);
   command(path, `
     import { execFileSync } from "node:child_process";
     const args = process.argv.slice(2);
-    const found = JSON.parse(execFileSync(${JSON.stringify(`${path}-real.exe`)}, args, { encoding: "utf8", maxBuffer: 1e8 }));
+    const found = JSON.parse(execFileSync(${JSON.stringify(`${path}.exe`)}, args, { encoding: "utf8", maxBuffer: 1e8 }));
     ${change}
     console.log(JSON.stringify(found));`);
+  const { PATHEXT } = process.env;
+  process.env.PATHEXT = `.CMD;${PATHEXT}`; // 옆의 .exe 보다 먼저 찾는다.
   try {
     await run();
   } finally {
-    rmSync(`${path}.cmd`);
-    renameSync(`${path}-real.exe`, `${path}.exe`);
+    process.env.PATHEXT = PATHEXT;
   }
 }
 
@@ -255,8 +255,10 @@ test("package.json 의 dev 를 로그인 셸로 켜고 그 포트를 찾아낸�
   });
   const stop = async () => {
     const [terminal] = terminals.splice(0);
-    if (WINDOWS) execFileSync("taskkill", ["/PID", String(terminal.child.pid), "/T", "/F"], { stdio: "ignore" });
-    else process.kill(-terminal.child.pid);
+    if (!WINDOWS) return process.kill(-terminal.child.pid);
+    // Paseo 처럼 그 터미널에서 뜬 것을 모두 끈다. Git Bash 가 띄운 것은 부모가 끊겨 있어 프로세스 트리로는 찾지 못한다.
+    const { winProcs } = await server("ports");
+    for (const { pid, env } of await winProcs("--env", "PASEO_TERMINAL_ID")) if (env?.PASEO_TERMINAL_ID === "t-dev") process.kill(pid);
   };
   t.after(() => terminals.length && stop());
   paseo.terminals = { ref: () => ({ kill: stop }) };
