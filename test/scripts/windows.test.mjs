@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { BASH, HOME, SCRIPTS, SHARE, WINDOWS, environment, fake, run } from "./home.mjs";
+import { BASH, HOME, SCRIPTS, SHARE, WINDOWS, environment, fake, git, py, run } from "./home.mjs";
 
 const only = { skip: !WINDOWS && "Windows 에만 있는 길" };
 const procs = (...args) => {
@@ -109,4 +109,24 @@ test("모델 자료 수집은 Git Bash 밖에서도 열리는 폴더를 낸다",
   const result = run(BASH, [join(HOME, ".claude/skills/claude-update-check/collect.sh"), "claude-opus-9-1"], { env: { TMPDIR: HOME } });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(result.stdout.trim(), "INDEX.txt"), "utf8").trim().split("\n").length, 12);
+});
+
+test("리뷰 평가의 표본 레포는 다시 만들 수 있다", only, () => {
+  // git 의 객체 파일은 읽기 전용이라 그대로는 지워지지 않는다.
+  const repo = join(HOME, "eval-repo");
+  mkdirSync(repo);
+  git(repo, "init", "-q");
+  for (const text of ["하나", "둘"]) {
+    writeFileSync(join(repo, "a.txt"), `${text}\n`);
+    git(repo, "add", ".");
+    git(repo, "commit", "-qm", text);
+  }
+  writeFileSync(join(SCRIPTS, "agent-eval/cases.json"), JSON.stringify({ review: [{ id: "A", repo, commit: "HEAD", edits: [["a.txt", "둘", "셋"]], bugs: ["틀림"] }] }));
+  const temp = join(HOME, "eval-tmp");
+  mkdirSync(temp);
+  for (let i = 0; i < 2; i++) {
+    const result = py("agent-eval/mk.py", [], { env: { TMPDIR: temp } });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.equal(git(join(temp, "agent-eval/A"), "show", "HEAD:a.txt"), "셋");
 });

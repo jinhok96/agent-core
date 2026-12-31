@@ -205,6 +205,24 @@ test("프로필의 정규식 목록에 맞는 메시지는 사람 메시지로 �
   assert.match(readFileSync(join(CLAUDE, "state/model-facts.md"), "utf8").replaceAll("\r", ""), /세션 1개.*\n- 세션 최대 컨텍스트: 중앙값 40K/);
 });
 
+test("에이전트 평가 집계는 서브에이전트의 실행과 그 뒤에 부모가 한 일을 모은다", () => {
+  const folder = join(CLAUDE, "projects/-eval");
+  const lines = (...rows) => rows.map((row) => JSON.stringify(row)).join("\n");
+  mkdirSync(join(folder, "s1/subagents"), { recursive: true });
+  writeFileSync(join(folder, "s1/subagents/agent-a.meta.json"), JSON.stringify({ agentType: "code-reviewer", description: "리뷰", toolUseId: "t1" }));
+  writeFileSync(join(folder, "s1/subagents/agent-a.jsonl"), lines(
+    { type: "user", timestamp: "2026-02-03T00:00:00Z", message: { role: "user", content: "리뷰해 주세요" } },
+    { type: "assistant", timestamp: "2026-02-03T00:00:10Z", message: { id: "m1", role: "assistant", model: "claude-opus-9-1", content: [{ type: "text", text: "문제 없습니다" }], usage: { input_tokens: 10 } } },
+  ));
+  writeFileSync(join(folder, "s1.jsonl"), lines({ type: "assistant", timestamp: "2026-02-03T00:01:00Z", message: { role: "assistant", content: [{ type: "tool_use", name: "Bash", input: { command: "npm test" } }] } }));
+  const collected = py("agent-eval/collect.py", ["2026-02-01"]);
+  assert.equal(collected.status, 0, collected.stderr);
+  assert.match(collected.stdout, /code-reviewer +1회/);
+  const followed = py("agent-eval/follow.py", []);
+  assert.equal(followed.status, 0, followed.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(join(CLAUDE, "state/agent-eval/follow.jsonl"), "utf8")).after, [["Bash", "npm test"]]);
+});
+
 test("옮긴 Python 테스트가 설치한 자리에서 통과한다", () => {
   // 루틴을 여는 스크립트(routine-gate)는 아직 Windows 에서 돌지 않는다. 되게 고친 PR 이 이 조건을 지운다.
   for (const path of [...(WINDOWS ? [] : ["routine-gate/test_catchup.py"]), "weekly-retro/test_outcome_metrics.py"]) {

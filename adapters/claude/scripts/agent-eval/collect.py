@@ -3,7 +3,7 @@
 이어서 follow.py(보고 뒤 부모 세션이 한 일을 붙임) → adopt.py(코드 리뷰 지적이 반영됐는지 Sonnet 이 판정).
 최종 보고는 대개 글이 아니라 SubagentHandback 도구의 message 에 있다."""
 import sys,glob,json,os,re,importlib.util,datetime
-import cases
+from cases import FORK
 H=os.path.expanduser('~/.claude')
 sp=importlib.util.spec_from_file_location('ta',H+'/scripts/token-audit.py');ta=importlib.util.module_from_spec(sp);sp.loader.exec_module(ta)
 since=sys.argv[1]
@@ -49,7 +49,7 @@ if __name__=='__main__':
     import multiprocessing as mp,time
     lim=time.time()-86400*30
     ms=[m for m in glob.glob(H+'/projects/*/*/subagents/**/*.meta.json',recursive=True) if os.path.getmtime(m)>lim]
-    with mp.get_context('fork').Pool(8) as p: rows=[x for x in p.imap_unordered(one,ms,8) if x]
+    with mp.get_context(FORK).Pool(8) as p: rows=[x for x in p.imap_unordered(one,ms,8) if x]
     os.makedirs(H+'/state/agent-eval',exist_ok=True);open(H+'/state/agent-eval/runs.jsonl','w', encoding='utf-8').write('\n'.join(rows)+'\n');print(len(rows))
     import collections as C,statistics as S
     g=C.defaultdict(list)

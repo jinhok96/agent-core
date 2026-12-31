@@ -3,9 +3,12 @@ import subprocess as sp,os,shutil
 from cases import WORK,load
 def g(d,*a): return sp.run(['git','-C',d,*a],check=True,capture_output=True,text=True, encoding='utf-8').stdout
 def pipe(a,b): sp.run(b,input=sp.run(a,check=True,capture_output=True).stdout,check=True)
+def writable(f,p,_): os.chmod(p,0o700);f(p)  # Windows 는 읽기 전용 파일(.git/objects)을 지우지 못한다
+def clear(d):
+    if os.path.isdir(d): shutil.rmtree(d,onerror=writable)
 def commit(d,msg): g(d,'add','-A');g(d,'-c','user.name=t','-c','user.email=t@t','-c','core.hooksPath=/dev/null','commit','-q','-m',msg)
 for c in load('review'):
-    k,src=c['id'],c['repo'];d=f'{WORK}/{k}';shutil.rmtree(d,ignore_errors=True);os.makedirs(d);g(d,'init','-q','-b','main')
+    k,src=c['id'],c['repo'];d=f'{WORK}/{k}';clear(d);os.makedirs(d);g(d,'init','-q','-b','main')
     par=g(src,'rev-parse',c['commit']+'^').strip();full=g(src,'rev-parse',c['commit']).strip()
     pipe(['git','-C',src,'archive',par],['tar','-x','-C',d]);commit(d,'base')
     pipe(['git','-C',src,'diff','--binary',par,full],['git','-C',d,'apply','--index'])

@@ -5,8 +5,9 @@
 id 에는 - 를 쓰지 않는다(결과 파일 이름을 - 로 나눈다)."""
 import json,os,sys
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
-from host import TMP
+from host import TMP,WINDOWS
 WORK=f"{TMP}/agent-eval"
+FORK="spawn" if WINDOWS else "fork"  # Windows 에는 fork 가 없다. spawn 은 자식이 모듈을 다시 읽는다
 def load(kind):
     f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'cases.json')
     if not os.path.exists(f): sys.exit(f'{f} 이 없습니다. 형식:\n{__doc__}')

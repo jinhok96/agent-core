@@ -156,7 +156,8 @@ for d in "$HOME"/.paseo/*ui-diff*/; do
 done
 # Windows 는 /tmp 도 같은 폴더라 ui-diff 스킬이 띄운 「전」 워크트리가 여기 있다. 워크트리가 든 폴더는 남긴다.
 find "${TMPDIR:-/tmp}" -maxdepth 1 -type d -name 'ui-diff-*' -mtime +14 | while read -r d; do
-  [ -z "$(find "$d" -maxdepth 2 -name .git)" ] && rm -rf "$d" && echo "ui-diff 임시 폴더 삭제: $d"
+  [ -n "$windows" ] && [ -n "$(find "$d" -maxdepth 2 -name .git)" ] && continue
+  rm -rf "$d" && echo "ui-diff 임시 폴더 삭제: $d"
 done
 
 # Docker 가 켜져 있을 때만 4일 넘게 안 쓴 빌드 캐시와 이미지를 지운다. 컨테이너가 쓰는 이미지는 docker 가 지우지 않는다.

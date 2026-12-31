@@ -187,8 +187,8 @@ def fetch_prs(slug, start, end, snap_dir):
     p = subprocess.run(
         ["gh", "pr", "list", "--repo", slug, "--state", "merged", "--author", "@me", "--limit", "500",
          "--search", f"merged:{start[:10]}..{end[:10]}", "--json", "number,createdAt,mergedAt,baseRefName"],
-        capture_output=True, text=True,
-     encoding="utf-8")
+        capture_output=True, text=True, encoding="utf-8",
+    )
     if p.returncode != 0:
         return {"error": p.stderr.strip()[:200]}
     prs = json.loads(p.stdout)

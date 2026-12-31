@@ -115,7 +115,7 @@ test("머지됐고 다시 받을 수 있는 워크트리와 오래된 캐시만 
     merged: false, open: true, dirty: true, unpushed: true, busy: true,
     archived: false, live: true, liveInside: true, child: true, unknown: true, archivedDirty: true,
     oldNext: false, newNext: true, busyNext: true, oldTurbo: false, newTurbo: true, outside: true,
-    oldRun: false, newRun: true, oldTemp: false, newTemp: true, tempWorktree: true, other: true,
+    oldRun: false, newRun: true, oldTemp: false, newTemp: true, tempWorktree: WINDOWS, other: true,
   }, result.log + result.stderr);
   for (const [why, path] of [["미커밋", dirty], ["미푸시", unpushed], ["사용 중", busy], ["미커밋", archivedDirty]]) assert.ok(result.log.includes(`건너뜀(${why}): ${slash(path)}`), result.log);
   assert.match(result.log, /완료: -?\d+MB 확보 \(여유 \d+GB\)/);
