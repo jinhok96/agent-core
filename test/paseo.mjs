@@ -2,9 +2,10 @@
  * 조립한 플러그인마다 타입 검사와 Paseo 컴파일을 하고, 진입점을 가짜 context 로 한 번 부른다.
  *   npm run check:paseo                     core 만, core + 예시 프로필
  *   npm run check:paseo -- ../my-profile    core 작업 트리 + 그 프로필
+ * 그 뒤 core 의 조립 결과로 서버 테스트(test/paseo/*.test.mjs)를 돌린다.
  * Paseo 는 client/·server/·shared/ 경계를 어긴 import 를 거절하는데 타입 검사로는 잡히지 않아 실제 컴파일러를 쓴다.
  */
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism, tmpdir } from "node:os";
@@ -43,8 +44,10 @@ const jobs = sets.flatMap((profile) => {
 });
 
 /** 진입점이 홈 폴더를 읽고 써도 쓰는 사람의 것에 닿지 않게 한다. */
-process.env.HOME = join(OUT, "home");
-mkdirSync(process.env.HOME);
+const realEnv = { ...process.env };
+const HOME = join(OUT, "home");
+process.env.HOME = process.env.USERPROFILE = HOME;
+mkdirSync(HOME);
 
 const load = createRequire(join(server, "package.json"));
 /** 화면 모듈과 브라우저 전역의 대역. 무엇을 부르고 읽어도 비어 있다고 답한다. */
@@ -120,4 +123,7 @@ async function check({ name, dir }) {
 const queue = [...jobs];
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => { while (queue.length) await check(queue.shift()); }));
 console.log(`플러그인 ${jobs.length}개 중 실패 ${failed.length}개`);
-process.exit(failed.length ? 1 : 0);
+
+const tests = readdirSync(join(REPO, "test/paseo")).filter((name) => name.endsWith(".test.mjs")).map((name) => join(REPO, "test/paseo", name));
+const { status } = spawnSync(process.execPath, ["--test", ...tests], { stdio: "inherit", env: realEnv });
+process.exit(failed.length || status !== 0 ? 1 : 0);
