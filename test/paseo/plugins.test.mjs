@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import { BIN, command, context, ECHO, HOME, load, put, WINDOWS } from "./setup.mjs";
 
 const until = async (ok) => {

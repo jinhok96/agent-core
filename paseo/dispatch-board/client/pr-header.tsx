@@ -136,6 +136,7 @@ function useReachTexts(prs: readonly PrInfo[]) {
 }
 
 /** 확장이 읽는 지금 상태. linked 는 플러그인이 떠 있는 동안 바뀌지 않아 훅 순서가 그대로다. */
+// biome-ignore lint/correctness/useHookAtTopLevel: linked 는 떠 있는 동안 바뀌지 않는다.
 const useLinkedData = (agentId: string | null | undefined, key: string | null): unknown => (linked ? linked.useData(agentId, key) : null);
 
 const usePrsOf = (agentId: string | null | undefined) => usePrs(useAgent(agentId ?? "", (a) => prUrlsOf(a.labels?.pr)));

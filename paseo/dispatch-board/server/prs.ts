@@ -31,6 +31,7 @@ function loadCache(): Map<string, Entry> {
 /** 데이터 자리는 플러그인이 뜬 뒤에야 알 수 있어 처음 쓸 때 읽는다. */
 let loaded: Map<string, Entry> | null = null;
 const cache = () => (loaded ??= loadCache());
+// biome-ignore lint/correctness/noUnusedVariables: 이 줄 아래의 ??= 가 예약이 걸려 있는지 읽는다.
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function saveSoon() {
   saveTimer ??= setTimeout(() => {
@@ -53,6 +54,7 @@ let running = 0;
 const waiting: (() => void)[] = [];
 const inflight = new Map<string, Promise<PrInfo | null>>();
 const queued = new Map<string, (info: PrInfo | null) => void>();
+// biome-ignore lint/correctness/noUnusedVariables: 이 줄 아래의 ??= 가 예약이 걸려 있는지 읽는다.
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 /** 점검할 PR 이 생겼을 수 있을 때(새 PR, Paseo 추적 해제) 부른다. */
 let kickPoll = () => {};
