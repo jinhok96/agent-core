@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { composePlugins } from "../lib/paseo.mjs";
 import { readProfile } from "../lib/profile.mjs";
-import { FAKE_BIN, REPO, script as fake } from "./fakes.mjs";
+import { FAKE_BIN, REPO } from "./fakes.mjs";
 
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "agent-core-paseo-"));
@@ -122,15 +122,4 @@ test("설치가 도중에 멈춰도 다음 apply 가 이미 쓴 플러그인을 
   rmSync(join(share, "paseo/file-preview"));
   assert.equal(apply().status, 0);
   assert.ok(existsSync(join(share, "paseo/acme-hello/built.txt")));
-});
-
-test("작은 모델이 입력을 읽지 않고 끝나도 프로세스가 죽지 않고 거절된다", (t) => {
-  const { dir, put } = setup(t);
-  mkdirSync(join(dir, "bin"));
-  fake(join(dir, "bin/claude"), "#!/bin/sh\nexit 1\n");
-  put("m/config.ts", 'export const SMALL_MODEL = "small";');
-  put("m/small-model.ts", readFileSync(join(REPO, "adapters/claude/paseo/small-model.ts"), "utf8").replace('"./config"', '"./config.ts"'));
-  const script = `import("./small-model.ts").then((m) => m.askSmallModel("", {}, "가".repeat(300000))).catch(() => console.log("거절"))`;
-  const result = spawnSync("node", ["-e", script], { cwd: join(dir, "m"), encoding: "utf8", env: { ...process.env, PATH: [join(dir, "bin"), process.env.PATH].join(delimiter) } });
-  assert.deepEqual([result.stdout.trim(), result.status], ["거절", 0], result.stderr);
 });

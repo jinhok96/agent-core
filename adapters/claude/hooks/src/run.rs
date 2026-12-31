@@ -32,8 +32,8 @@ pub fn main(args: &[String]) -> i32 {
         }
     };
     // python3 는 없는 스크립트에 2 로 끝나 의도한 차단처럼 보이므로 먼저 거른다.
-    if let Some(missing) = cmd.get(1).filter(|a| a.starts_with('/') && !std::path::Path::new(a).exists()) {
-        log_failure(name, &format!("missing {missing}"), 0, &event, "");
+    if let Some(missing) = cmd.get(1).map(std::path::Path::new).filter(|a| a.has_root() && !a.exists()) {
+        log_failure(name, &format!("missing {}", missing.display()), 0, &event, "");
         return 0;
     }
     let start = Instant::now();

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { WINDOWS } from '../../lib/platform.mjs';
 import { HOME, hook, denyReason } from './helper.mjs';
 
 mkdirSync(`${HOME}/.claude/state/dispatch`, { recursive: true });
@@ -20,8 +22,7 @@ test('계획·메모리·compact 메모·스크래치패드는 통과', () => {
   assert.equal(edit(`${HOME}/.claude/dispatch/plan.md`), null);
   assert.equal(edit(`${HOME}/.claude/projects/p/memory/m.md`), null);
   assert.equal(edit(`${HOME}/.claude/state/compact/s.notes.md`), null);
-  assert.equal(edit('/tmp/claude-1/x.md'), null);
-  assert.equal(edit('/private/tmp/claude-1/x.md'), null);
+  for (const dir of WINDOWS ? [`${tmpdir()}\\claude`] : ['/tmp/claude-1', '/private/tmp/claude-1']) assert.equal(edit(`${dir}/x.md`), null, dir);
 });
 test('.. 로 허용 폴더를 벗어나면 거부', () => assert.ok(edit(`${HOME}/.claude/dispatch/../settings.json`)));
 test('compact 메모가 아닌 state 파일은 거부', () => assert.ok(edit(`${HOME}/.claude/state/compact/s.json`)));

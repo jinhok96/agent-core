@@ -19,7 +19,8 @@ const HOST: Host = Host {
     send: "SendMessage",
     worktree: "EnterWorktree",
     memory: r#"projects/([^/\s"'`]+)/memory"#,
-    scratch: r"^(?:/private)?/tmp/claude-",
+    // Claude Code 는 Windows 에서 사용자 임시 폴더의 claude 를 쓴다.
+    scratch: if cfg!(windows) { r"^{tmp}/claude[-/]" } else { r"^(?:/private)?/tmp/claude-" },
     usage: "state/claude-usage.json",
     paseo_tool: |name| format!("{}{name}", input::PASEO),
     load: |tools| format!("ToolSearch \"select:{}\"", tools.join(",")),

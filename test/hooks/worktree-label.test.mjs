@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
-import { HOME, configure, hook, denyReason, tempHome } from './helper.mjs';
+import { mkdirSync } from 'node:fs';
+import { HOME, configure, fakePaseo, hook, denyReason, tempHome } from './helper.mjs';
 
 configure(HOME);
 
@@ -13,12 +13,7 @@ for (const name of ['acme-web', 'acme-api', 'widgets']) {
   mkdirSync(`${R}/${name}`, { recursive: true });
   execFileSync('git', ['init', '-q', `${R}/${name}`], { env: env0 });
 }
-mkdirSync(`${HOME}/.local/bin`, { recursive: true });
-writeFileSync(
-  `${HOME}/.local/bin/paseo`,
-  `#!/bin/sh\nprintf '[{"id":"me","labels":%s}]' "$LABELS"\n`,
-);
-chmodSync(`${HOME}/.local/bin/paseo`, 0o755);
+fakePaseo(HOME, `printf '[{"id":"me","labels":%s}]' "$LABELS"\n`);
 
 const check = (input, { labels = '{}', agent = 'me' } = {}) =>
   denyReason(hook('pre-tool-use', input, { env: { LABELS: labels, ...(agent ? { PASEO_AGENT_ID: agent } : {}) } }));

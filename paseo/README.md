@@ -11,6 +11,7 @@
 | `server/extensions.ts`, `client/extensions.ts`, `shared/extensions.ts` | 확장 목록 `extensions`. 확장이 없으면 빈 목록 |
 | `server/core/config.ts` | 작은 모델 이름, 옮긴 데이터 위치, 이 플러그인의 설정(`SETTINGS`) |
 | `server/core/data-path.ts` | `dataPath(server, "<플러그인 id>/<이름>")` |
+| `server/core/system.ts` | 홈 폴더, PATH, 명령 실행처럼 운영체제마다 다른 것(「운영체제 차이」) |
 | `server/core/small-model.ts` | `askSmallModel(지시, JSON 스키마, 글)`. `adapters/<서비스>/paseo/` 에서 옵니다 |
 | `tsconfig.json` | 플러그인에 없으면 `paseo/tsconfig.json` |
 
@@ -48,6 +49,26 @@ Paseo 컴파일러가 `client/`·`server/`·`shared/` 밖의 코드를 거절해
 - 실행에 패키지나 만든 파일이 필요하면 플러그인에 `package.json` 과 `package-lock.json` 을 두고 `paseo-plugin.json` 의 `build` 에 명령을 적습니다. 예: `[["npm", "ci", "--omit=dev"], ["node", "editor/build.mjs"]]`.
   Paseo 는 폴더로 등록한 플러그인의 `build` 를 돌리지 않으므로 `apply` 가 그 플러그인이 바뀌었을 때 돌립니다.
 
+## 운영체제 차이
+
+macOS·Linux·Windows 의 차이는 `server/core/system.ts`(원본 `_shared/server/system.ts`)가 맡습니다. 플러그인은 `process.env.HOME`·`PATH`·`child_process` 를 직접 쓰지 않습니다.
+
+| 이름 | 쓰는 때 |
+|---|---|
+| `run(명령, 인자, { cwd, env, input, timeout, maxBuffer })` | 명령을 돌려 표준 출력을 받습니다. Windows 의 `.cmd`(npm·paseo 등)도 이름만으로 부릅니다. `gh` 는 레포 소유자에 맞는 계정으로 부르는 래퍼가 먼저 걸립니다 |
+| `childEnv(더할 값)`, `PATH` | 오래 도는 명령을 `@getpaseo/plugin/server` 의 `spawnProcess` 로 직접 띄울 때의 `env`. `{ ...process.env, PATH }` 는 Windows 에서 `Path` 와 `PATH` 가 함께 남으므로 쓰지 않습니다 |
+| `PASEO` | `paseo` CLI 의 경로. `run(PASEO, ["ls"])` |
+| `loginShell(명령)` | 사용자의 로그인 셸로 돌릴 `[실행 파일, 인자]`. Windows 는 Git Bash 입니다. `run(...(await loginShell("npm test")), { cwd })` |
+| `HOME`, `expandHome(경로)` | 홈 폴더와 앞의 `~` |
+| `isInside(경로, 폴더)` | 폴더 안의 경로인지. Windows 의 구분자와 대소문자 차이를 맞춥니다 |
+| `rename(원래, 새)` | 다 쓴 임시 파일을 제자리에 바꿔 끼울 때. Windows 에서 다른 프로그램이 잠깐 잡은 파일을 기다립니다 |
+| `WINDOWS` | 위의 것으로 되지 않는 분기 |
+
+- macOS·Linux 의 `run` 은 `execFile` 그대로입니다. `PATH` 에 `/usr/sbin`·`/sbin` 은 없으므로 `lsof` 처럼 거기 있는 명령을 부르면 `env` 의 `PATH` 로 더합니다.
+- `timeout` 이 지나면 macOS·Linux 는 띄운 프로세스만, Windows 는 그 아래 프로세스까지 끕니다. 셸로 돌린 명령의 하위 프로세스까지 꺼야 하면 `spawnProcess` 로 직접 띄워 그룹을 끕니다.
+- Windows 에서 `.cmd` 에 줄바꿈이 든 인자를 넘기면 `run` 이 던집니다. 긴 글은 `input` 이나 파일로 넘깁니다.
+- 경로를 `/` 로 자르거나 이어 붙이지 않고 `node:path` 로 다룹니다. 화면 코드는 서버가 준 경로에 `\` 가 있을 수 있다고 봅니다.
+
 ## 확인
 
 ```bash
@@ -57,3 +78,4 @@ npm run check:paseo -- ../my-profile   # core 작업 트리 + 그 프로필
 ```
 
 조립한 결과마다 타입 검사(`editor/`·`terminal/` 처럼 따로 `tsconfig.json` 이 있는 폴더 포함)와 레포 밖에 복사한 실제 Paseo 컴파일을 하고, 진입점을 한 번 불러 등록한 것을 보여 줍니다.
+그 뒤 core 의 조립 결과로 `test/paseo/` 의 서버 테스트를 돌립니다. 도우미를 쓰는 서버 코드는 조립해야 불러올 수 있으므로 테스트를 여기에 둡니다(`setup.mjs` 의 `load`·`command`).
