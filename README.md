@@ -5,8 +5,8 @@
 
 | 위치 | 두는 것 |
 |---|---|
-| `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트 |
-| `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기. 지금은 `claude` 만 있습니다 |
+| `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트·[훅](agent/hooks/README.md) |
+| `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기와, 그 서비스에만 뜻이 있는 스킬(`skills/`). 지금은 `claude` 만 있습니다 |
 | `paseo/` | Paseo 플러그인(옮기는 중). 형식은 [paseo/README.md](paseo/README.md) |
 | `examples/profile/` | 프로필 예시. CI 가 이것만으로 설치되는지 확인합니다 |
 
@@ -23,6 +23,7 @@
 
 `profile.json` 에는 다음도 둘 수 있습니다.
 
+- `hooks`: 레포 이름·이슈 규칙처럼 훅이 쓰는 값. 칸은 [agent/hooks/README.md](agent/hooks/README.md) 에 있습니다
 - `accounts`: 레포 소유자별 GitHub 계정. `[{ "owners": ["acme"], "login": "acme-bot", "name": "Acme Bot", "email": "bot@example.com" }]`
 - `paseo`: 플러그인 데이터 위치(`data`)와 플러그인별 설정(`settings`)
 
@@ -36,13 +37,19 @@ node bin/agent-core.mjs plan --profile ../my-profile
 
 | 설치 위치 | 내용 |
 |---|---|
-| `~/.claude` | 지침·스킬·서브에이전트·스크립트·설정 |
+| `~/.claude` | 지침·스킬·서브에이전트·스크립트·설정·훅. 훅은 `apply` 가 빌드하므로 [Rust](https://rustup.rs) 가 있어야 합니다 |
 | `~/.local/share/agent-core/paseo/<id>` | 조립한 플러그인. `paseo plugin install <폴더>` 로 등록합니다 |
 | `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다 |
 
 시험할 때는 `--home <임시 폴더>` 를 줍니다. 홈 대신 그 폴더에 설치하고 기기 설정도 거기서 읽습니다.
 
 `apply` 는 자신이 만든 파일만 바꾸고 지웁니다. 직접 고친 파일이나 원래 있던 파일이 있으면 아무것도 쓰지 않고 멈춥니다.
+
+`settings.json` 은 Claude Code 와 다른 앱도 고치므로 파일이 아니라 칸(배열은 원소)마다 견줍니다. core 와 프로필이 넣은 것만 바꾸거나 지우고 나머지는 남깁니다.
+넣은 값을 누가 고쳤으면 `settings.json (theme)` 처럼 그 자리를 알리고 멈춥니다. 그러면 프로필의 `providers/claude/settings.json` 에 다음처럼 적습니다.
+
+- 고친 값을 쓰려면 그 값을 적습니다. 배열은 core 것에 이어 붙으므로, 원소를 고치거나 빼려면 `{"permissions": {"allow": {"$set": ["Bash(npx eslint *)"]}}}` 처럼 `$set` 으로 통째로 바꿉니다.
+- core 의 값을 쓰지 않으려면 `null` 로 적습니다. 지난 설치가 넣은 것은 지우고, 누가 고친 값은 남깁니다.
 
 ## GitHub 계정
 

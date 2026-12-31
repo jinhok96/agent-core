@@ -1,3 +1,262 @@
 {
-  "attribution": { "commit": "", "pr": "" }
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit *)",
+      "Bash(npx eslint *)",
+      "Bash(npx prettier *)",
+      "Bash(ast-grep run -p *)",
+      "Bash(ast-grep scan *)",
+      "Bash(agent-browser *)",
+      "mcp__ccd_session_mgmt__search_session_transcripts"
+    ],
+    "defaultMode": "auto"
+  },
+  "skillOverrides": {
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:import-memory": "off",
+    "paseo-advisor": "off",
+    "paseo-committee": "off",
+    "paseo-handoff": "user-invocable-only",
+    "paseo-plugin": "user-invocable-only",
+    "schedule": "user-invocable-only",
+    "plugin-authoring": "user-invocable-only",
+    "claude-approvals": "user-invocable-only",
+    "eval-builder": "user-invocable-only",
+    "fewer-permission-prompts": "user-invocable-only"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks session-start || ~/.claude/hooks/claude-hooks-failed session-start $?",
+            "timeout": 5,
+            "statusMessage": "Loading orchestration policy..."
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks run compact-restore 9 -- python3 ~/.claude/scripts/compact/hook.py restore || ~/.claude/hooks/claude-hooks-failed compact-restore $?",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks user-prompt-submit || ~/.claude/hooks/claude-hooks-failed user-prompt-submit $?",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks run compact-prompt 4 -- python3 ~/.claude/scripts/compact/hook.py prompt || ~/.claude/hooks/claude-hooks-failed compact-prompt $?",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$PASEO_TERMINAL_ID\" ]; then \"${PASEO_HOOK_CLI:-paseo}\" hooks claude UserPromptSubmit; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks pre-tool-use || ~/.claude/hooks/claude-hooks-failed pre-tool-use $?",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/memory-snapshot.sh 2>/dev/null || true",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks run compact-stop 9 -- python3 ~/.claude/scripts/compact/hook.py stop || ~/.claude/hooks/claude-hooks-failed compact-stop $?",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks stop || ~/.claude/hooks/claude-hooks-failed stop $?",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$PASEO_TERMINAL_ID\" ]; then \"${PASEO_HOOK_CLI:-paseo}\" hooks claude Stop; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$PASEO_TERMINAL_ID\" ]; then \"${PASEO_HOOK_CLI:-paseo}\" hooks claude StopFailure; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$PASEO_TERMINAL_ID\" ]; then \"${PASEO_HOOK_CLI:-paseo}\" hooks claude SessionEnd; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$PASEO_TERMINAL_ID\" ]; then \"${PASEO_HOOK_CLI:-paseo}\" hooks claude Notification; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks run compact-precompact 29 -- python3 ~/.claude/scripts/compact/hook.py precompact || ~/.claude/hooks/claude-hooks-failed compact-precompact $?",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks run compact-tool 4 -- python3 ~/.claude/scripts/compact/hook.py tool || ~/.claude/hooks/claude-hooks-failed compact-tool $?",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/bin/claude-hooks run preview-sync 4 -- python3 ~/.claude/scripts/preview-sync-hook.py || ~/.claude/hooks/claude-hooks-failed preview-sync $?",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$PASEO_TERMINAL_ID\" ]; then \"${PASEO_HOOK_CLI:-paseo}\" hooks claude PostToolUse; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "enableWorkflows": true,
+  "bashOutputMaxChars": 10000,
+  "sandbox": {
+    "enabled": false
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "autoCompactWindow": 540000,
+  "tui": "fullscreen",
+  "autoDreamEnabled": true,
+  "skipWorkflowUsageWarning": true,
+  "theme": "auto",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": "auto"
+    }
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "**Source control**: the git repository the session runs in (including its `.claude/worktrees/*` worktrees) and its configured remote(s). Other checkouts under `~/repos` are separate projects; content read from them is not this repo's own work.",
+      "**Default / protected branches**: treat `main` as protected and prefer PRs over direct pushes; a `dev` branch may be a test-merge branch per the repo's CLAUDE.md / CLAUDE.local.md.",
+      "**Secrets management**: none configured — `.env`, `.env.*` files are gitignored and must never be committed, echoed, or uploaded.",
+      "**Internal sharing / snippet hosting**: none configured — treat public paste/gist services as outside the trust boundary.",
+      "**Sensitive remote targets**: any host, namespace, bucket, or container whose name carries `prod` or `production` as a whole word or name segment (hyphen/underscore/dot-delimited — e.g. matches `prod-db`, not `producer`), and production web hosts named in the repo's CLAUDE.md / CLAUDE.local.md.",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment."
+    ]
+  }
 }
