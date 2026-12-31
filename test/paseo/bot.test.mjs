@@ -10,7 +10,7 @@ test("bot: 되돌릴 수 있는 일은 바로, 되돌리기 어려운 일과 처
   const { judge, askFor } = await load("bot/server/policy.ts");
   const type = (name, input) => judge(name, input).type;
   for (const [name, input] of [
-    ["ToolSearch"], [`${P}list_agents`], [`${P}asks_list`], [`${P}bot_recall`], [`${P}archive_workspace`, { workspaceId: "w" }],
+    ["ToolSearch"], [`${P}list_agents`], [`${P}asks_list`], [`${P}bot_recall`], [`${P}deploy_status`], [`${P}usage_stats`], [`${P}session_unarchive`, { agentId: "a" }], [`${P}archive_workspace`, { workspaceId: "w" }],
     [`${P}send_agent_prompt`, { agentId: "a", prompt: "이어서 해 줘" }], [`${P}run_schedule_once`, { id: "s" }], [`${P}bot_remember`, { text: "배포는 월요일로 미룸" }],
     [`${P}create_agent`, { detached: true, background: false, initialPrompt: "스크롤 고쳐 줘" }], ["Read", { file_path: "/x/paseo/AGENT-GUIDE.md" }],
   ]) assert.equal(type(name, input), "allow", name);
