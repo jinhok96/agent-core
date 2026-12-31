@@ -43,9 +43,9 @@ if [ -n "$windows" ]; then
   procs=$(win-procs) || no_procs
   # 버려진 헤드리스 크롬을 끈다. 판정과 먼저 하는 까닭은 아래 macOS 쪽과 같다. /T 는 자식이 적어 둔 부모 번호만 보고 남의 프로세스까지 끌 수 있어 쓰지 않는다.
   orphans=0
-  while IFS=$'\t' read -r pid etime cwd; do
-    taskkill //F //PID "$pid" >/dev/null 2>&1 || { echo "헤드리스 크롬을 끄지 못함($etime): $cwd"; continue; }
-    orphans=$((orphans + 1)) && echo "헤드리스 크롬 종료($etime): $cwd"
+  while IFS=$'\t' read -r pid etime folder; do
+    taskkill //F //PID "$pid" >/dev/null 2>&1 || { echo "헤드리스 크롬을 끄지 못함($etime): $folder"; continue; }
+    orphans=$((orphans + 1)) && echo "헤드리스 크롬 종료($etime): $folder"
   done < <(read_json orphans <<<"$procs")
   [ $orphans -gt 0 ] && { sleep 3; procs=$(win-procs) || no_procs; }
   # 작업 폴더를 읽을 수 없는 프로세스(관리자 권한 등)도 있어 명령줄에 나온 경로까지 쓰는 중으로 본다.

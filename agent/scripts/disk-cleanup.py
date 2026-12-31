@@ -2,7 +2,7 @@
 
   disk-cleanup.py skip-owners <config.json>    gh 로 조회하지 않을 소유자, 한 줄에 하나
   disk-cleanup.py busy < win-procs 의 출력     프로세스의 작업 폴더와 명령줄, 한 줄에 하나
-  disk-cleanup.py orphans < win-procs 의 출력  버려진 헤드리스 크롬의 번호·떠 있던 시간·작업 폴더(탭으로 나눔), 한 줄에 하나
+  disk-cleanup.py orphans < win-procs 의 출력  버려진 헤드리스 크롬의 번호·떠 있던 시간·프로필 폴더(탭으로 나눔), 한 줄에 하나
   disk-cleanup.py sessions <워크트리 경로>... < `paseo ls` 의 출력    그 안에서 돈 세션 수와 그중 살아 있는 수
 """
 import json
@@ -48,7 +48,10 @@ def orphans():
         hours, minutes = divmod(minutes, 60)
         days, hours = divmod(hours, 24)
         if days >= 1:
-            lines.append(f"{proc['pid']}\t{days:02}-{hours:02}:{minutes:02}:{seconds:02}\t{slash(proc['cwd'] or '')}")
+            # Windows 의 Chrome 은 작업 폴더를 설치 폴더로 바꿔, 누가 띄웠는지는 프로필 폴더로 알아본다.
+            profile = re.search(r'"--user-data-dir=([^"]+)"|--user-data-dir="([^"]+)"|--user-data-dir=(\S+)', proc["command"])
+            folder = next(filter(None, profile.groups())) if profile else proc["cwd"] or ""
+            lines.append(f"{proc['pid']}\t{days:02}-{hours:02}:{minutes:02}:{seconds:02}\t{slash(folder)}")
     return lines
 
 

@@ -179,6 +179,8 @@ test("Windows 의 판정은 하나라도 어긋나거나 읽지 못하면 버려
   const cases = {
     orphan: {},
     headlessShell: { command: "C:\\x\\Chrome-Headless-Shell.exe --remote-debugging-port=9222", cwd: null },
+    profile: { command: `${chrome.command} --user-data-dir=C:\\t\\p1 about:blank` },
+    profileWithSpace: { command: `${chrome.command} "--user-data-dir=C:\\t\\p 2" about:blank` },
     parentReused: { ppid: 1001 },
     parentAlive: { ppid: 1000 },
     parentUnreadable: { ppid: 1002 },
@@ -196,9 +198,9 @@ test("Windows 의 판정은 하나라도 어긋나거나 읽지 못하면 버려
   const list = [...parents, ...Object.values(cases).map((change, index) => ({ ...chrome, ...change, pid: index + 1 }))];
   const { stdout, stderr } = py("disk-cleanup.py", ["orphans"], { input: list });
   const lines = stdout.trimEnd().split("\n").map((line) => line.split("\t"));
-  assert.deepEqual(lines.map(([pid]) => Object.keys(cases)[pid - 1]), ["orphan", "headlessShell", "parentReused"], stdout + stderr);
+  assert.deepEqual(lines.map(([pid]) => Object.keys(cases)[pid - 1]), ["orphan", "headlessShell", "profile", "profileWithSpace", "parentReused"], stdout + stderr);
   assert.match(lines[0][1], /^01-12:00:\d\d$/);
-  if (WINDOWS) assert.equal(lines[0][2], "C:/repo/app");
+  assert.deepEqual(lines.map(([, , folder]) => folder?.replaceAll("\\", "/")), ["C:/repo/app", "", "C:/t/p1", "C:/t/p 2", "C:/repo/app"]);
   assert.equal(py("disk-cleanup.py", ["orphans"], { input: parents }).stdout, "");
   // 칸이 없는 옛 win-procs 의 결과로는 아무것도 고르지 않는다.
   const old = py("disk-cleanup.py", ["orphans"], { input: [{ ...chrome, pid: 1, connections: undefined }] });
@@ -255,11 +257,11 @@ test("Windows 에서 버려진 헤드리스 크롬만 끈다", { skip: !WINDOWS 
 
   const { log, status } = clean();
   assert.equal(status, 0, log);
-  const left = new Set(all().map((proc) => proc.pid));
-  assert.deepEqual(Object.keys(found).filter((name) => !left.has(found[name].pid)), ["orphan", "chrome"], log);
+  // 끝난 번호는 곧 다시 쓰이므로 시작한 때까지 견준다.
+  const left = new Map(all().map((proc) => [proc.pid, proc.started]));
+  assert.deepEqual(Object.keys(found).filter((name) => left.get(found[name].pid) !== found[name].started), ["orphan", "chrome"], log);
   assert.equal(log.match(/^헤드리스 크롬 종료\(02-00:\d\d:\d\d\): .+$/gm)?.length, 2, log);
-  assert.ok(log.includes(`): ${slash(work)}\n`), log);
-  t.diagnostic(log.match(/^헤드리스 크롬 종료.+$/gm).join(" | "));
+  for (const folder of [work, join(HOME, "chrome-profile")]) assert.ok(log.includes(`): ${slash(folder)}\n`), log);
   // 크롬이 띄운 자식들도 따라 끝난다.
   await until(() => !all().some((proc) => proc.command?.includes("chrome-profile")));
 });
