@@ -110,6 +110,12 @@
 - PR 을 열면 묻지 않고 그 세션의 Auto-fix 를 켠다(데스크톱 앱은 `ccd_pr`, paseo 는 `subscribe_change_request`, 절차는 `pr-open` 스킬). auto-merge 와 다르다.
 - 커밋 메시지는 `commit` 스킬, PR 은 `pr-open` 스킬을 따른다. 레포 `CLAUDE.md` 에 커밋·PR 형식이 있으면 그것이 우선한다.
 
+## 이 환경(지침·스킬·훅·루틴)을 고칠 때
+
+- 설치된 파일(`~/.claude` 의 지침·스킬·에이전트·훅·스크립트·루틴, 설치된 Paseo 플러그인)을 고치지 않고 원본을 고친 뒤 `apply` 한다. 설치된 파일을 고치면 다음 `apply` 가 멈춘다.
+  원본 폴더는 `~/.claude/scripts/config.json` 의 `profile`(이 프로필)과 `core`(공용 agent-core)에 있다.
+- 새 규칙·스킬은 프로필에 둔다. 회사와 컴퓨터가 바뀌어도 맞고 사용자가 올리자고 한 것만 `promote` 로 core 에 올린다. 절차는 core 의 `docs/promote.md` 에 있고, `--approve` 는 사용자가 내용을 보고 승인한 뒤에만 돌린다.
+
 ## 코드 도구 라우팅 (rg · ast-grep)
 
 코드 탐색 도구 선택의 단일 기준이다. 에이전트 정의의 탐색 지시는 이 표를 따른다.
