@@ -121,7 +121,9 @@ async function check({ name, dir }) {
     console.error(`실패  ${name}\n${error.stdout || error.stack}`);
   }
 }
-const queue = [...jobs];
+// npm ci 가 있는 플러그인이 가장 오래 걸린다. 끝에 혼자 남지 않게 먼저 시작한다.
+const builds = ({ dir }) => JSON.parse(readFileSync(join(dir, "paseo-plugin.json"), "utf8")).build?.length ?? 0;
+const queue = jobs.toSorted((a, b) => builds(b) - builds(a));
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => { while (queue.length) await check(queue.shift()); }));
 console.log(`플러그인 ${jobs.length}개 중 실패 ${failed.length}개`);
 

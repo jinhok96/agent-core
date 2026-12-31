@@ -1,9 +1,9 @@
 // bootstrap·promote 테스트가 쓰는 임시 홈. gh·claude·paseo 는 가짜라 실제 계정·모델·데몬에 닿지 않는다.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { realpath } from "../lib/platform.mjs";
 import { FAKE_BIN, REPO, script } from "./fakes.mjs";
 
@@ -38,7 +38,9 @@ export function setup(t) {
 
   const core = join(home, "repos/agent-core");
   const files = git(REPO, "ls-files", "--cached", "--others", "--exclude-standard").split("\n").filter((path) => !path.startsWith("test/") && existsSync(join(REPO, path)));
-  for (const path of files) cpSync(join(REPO, path), join(core, path));
+  // 파일마다 부르는 cpSync 는 Windows 에서 몇 배 느리다.
+  for (const dir of new Set(files.map(dirname))) mkdirSync(join(core, dir), { recursive: true });
+  for (const path of files) copyFileSync(join(REPO, path), join(core, path));
   // 훅이 부르는 전체 테스트가 다시 이 테스트를 부르지 않게 한다.
   writeFileSync(join(core, "package.json"), JSON.stringify({ type: "module", scripts: { test: "true" } }));
   git(home, "init", "-q", "-b", "main", core);

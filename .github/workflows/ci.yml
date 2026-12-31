@@ -54,3 +54,8 @@ jobs:
         with:
           node-version: 24
       - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"
+        # 설치가 되는지만 본다. 최적화한 훅은 hooks 가 빌드해 시험한다.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: 0
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
