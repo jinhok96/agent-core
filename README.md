@@ -10,6 +10,10 @@
 | `paseo/` | Paseo 플러그인(옮기는 중). 형식은 [paseo/README.md](paseo/README.md) |
 | `examples/profile/` | 프로필 예시. CI 가 이것만으로 설치되는지 확인합니다 |
 
+- 새 컴퓨터에 설치하기: [docs/new-computer.md](docs/new-computer.md)
+- 프로필의 규칙을 core 로 올리기: [docs/promote.md](docs/promote.md)
+- 쓰던 환경을 바꾸고 되돌리기: [docs/cutover.md](docs/cutover.md)
+
 ## 프로필
 
 | 파일 | 뜻 |
@@ -18,6 +22,7 @@
 | `forbidden.txt` | core 에 들어가면 안 되는 단어. 한 줄에 정규식 하나 |
 | `instructions/` `skills/` `agents/` `scripts/` `routines/` | core 뒤에 붙거나 더해지는 것 |
 | `skills/<core 스킬>/profile.md` | core 스킬에 더하는 규칙. core 스킬은 이 파일이 있으면 이어서 읽고, 서로 다르면 이 파일을 따릅니다 |
+| `agents/profile.md` | 서브에이전트와 세션 정책의 근거(core `agents/README.md`)에 더하는 측정과 결정 기록 |
 | `routines/<core 루틴>/profile.md` | `weekly-retro` 에 더하는 규칙. 회고가 스스로 고칩니다 |
 | `providers/claude/settings.json` | core 설정에 합칠 값 |
 | `providers/claude/model-guide/` | 모델 가이드에 더하는 작업 환경(`work-environment.md`)과 측정 기록. core 파일과 이름이 겹치면 멈춥니다 |
@@ -39,8 +44,12 @@
 
 ## 설치
 
+새 컴퓨터는 `bootstrap` 하나로 준비합니다. 그 뒤에는 프로필을 고칠 때마다 `plan` 으로 보고 `apply` 합니다.
+
 ```bash
 node bin/agent-core.mjs plan --profile ../my-profile
+node bin/agent-core.mjs apply --profile ../my-profile
+node bin/agent-core.mjs pin --profile ../my-profile    # 프로필이 쓰는 core 버전 올리기
 ```
 
 | 설치 위치 | 내용 |
@@ -48,11 +57,11 @@ node bin/agent-core.mjs plan --profile ../my-profile
 | `~/.claude` | 지침·스킬·서브에이전트·스크립트·루틴(`scheduled-tasks/`)·모델 가이드·설정·훅. 훅은 `apply` 가 빌드하므로 [Rust](https://rustup.rs) 가 있어야 합니다 |
 | `~/.local/share/agent-core/paseo/<id>` | 조립한 플러그인. `paseo plugin install <폴더>` 로 등록합니다 |
 | `~/.local/share/agent-core/launchd/<라벨>.plist` | 이 기기의 경로를 채운 launchd 작업. 아래처럼 직접 등록합니다 |
-| `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다 |
+| `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다(`bootstrap` 이 넣습니다) |
 
 시험할 때는 `--home <임시 폴더>` 를 줍니다. 홈 대신 그 폴더에 설치하고 기기 설정도 거기서 읽습니다.
 
-`apply` 는 자신이 만든 파일만 바꾸고 지웁니다. 직접 고친 파일이나 원래 있던 파일이 있으면 아무것도 쓰지 않고 멈춥니다.
+`apply` 는 자신이 만든 파일만 바꾸고 지웁니다. 직접 고친 파일이나 원래 있던 파일이 있으면 아무것도 쓰지 않고 멈춥니다. `--backup <새 폴더>` 를 주면 사본을 남기고 덮으며, `restore <폴더>` 로 설치 전으로 되돌립니다.
 
 `settings.json` 은 Claude Code 와 다른 앱도 고치므로 파일이 아니라 칸(배열은 원소)마다 견줍니다. core 와 프로필이 넣은 것만 바꾸거나 지우고 나머지는 남깁니다.
 넣은 값을 누가 고쳤으면 `settings.json (theme)` 처럼 그 자리를 알리고 멈춥니다. 그러면 프로필의 `providers/claude/settings.json` 에 다음처럼 적습니다.
@@ -80,16 +89,18 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<라벨>.plist
 
 ## GitHub 계정
 
-회사와 개인처럼 계정이 여럿인 기기에서 레포마다 맞는 계정만 쓰게 합니다. 기준은 `profiles` 에 적은 모든 프로필의 `accounts` 입니다.
+회사와 개인처럼 계정이 여럿인 기기에서 레포마다 맞는 계정만 쓰게 합니다. 기준은 `profiles` 에 적은 모든 프로필의 `accounts` 이고, `bootstrap` 이 아래를 모두 켭니다. `accounts` 를 고치면 다시 돌립니다.
+
+- **git 설정**: remote 주소의 소유자로 작성자와 push 계정을 고릅니다. 토큰은 쓸 때마다 `gh` 에서 받고 저장하지 않습니다.
 
 - **`gh` 래퍼**: `-R`, `--owner`·`--org`, 명령에 적은 레포·주소, 지금 폴더의 remote 순서로 소유자를 찾아 그 계정의 토큰을 `GH_TOKEN` 으로 넣습니다. 활성 계정은 바꾸지 않고 토큰을 저장하거나 출력하지 않습니다. 모르는 소유자, `gh auth`, 이미 `GH_TOKEN` 이 있는 호출은 그대로 넘깁니다. 그 계정으로 로그인돼 있지 않으면 다른 계정으로 부르지 않고 멈춥니다.
-- **git 훅**: 커밋과 푸시 때 작성자·커미터·태그를 만든 사람이 그 계정과 다르면 막습니다. core 는 아래 `.githooks` 에 들어 있고, 프로필 레포는 한 번 켭니다.
+- **git 훅**: 커밋과 푸시 때 작성자·커미터·태그를 만든 사람이 그 계정과 다르면 막습니다. 손으로 켜려면 프로필 레포에서 아래를 돌립니다.
 
 ```bash
 git -C ../my-profile config core.hooksPath "$PWD/.githooks/profile"
 ```
 
-git 은 이 폴더가 없어도 알리지 않고 훅을 건너뜁니다. core 체크아웃을 옮기면 다시 켭니다.
+git 은 이 폴더가 없어도 알리지 않고 훅을 건너뜁니다. core 체크아웃을 옮기면 `bootstrap` 을 다시 돌립니다.
 
 ## core 를 고칠 때
 

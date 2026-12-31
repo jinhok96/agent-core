@@ -206,7 +206,7 @@ test("agent/ 의 문서는 특정 서비스의 모델 이름을 쓰지 않고, �
   for (const [path, text] of files.filter(([p]) => p.endsWith(".md")))
     assert.doesNotMatch(text, /\b(?:opus|sonnet|haiku|fable|gpt-\d|gemini)\b/i, path);
   const front = (text, key) => text.match(/^---\n([\s\S]*?)\n---\n/)?.[1].match(new RegExp(`^${key}: *(.+)$`, "m"))?.[1];
-  for (const [path, text] of files.filter(([p]) => /^(?:skills|routines)\/[^/]+\/SKILL\.md$/.test(p) || /^agents\/[^/]+\.md$/.test(p))) {
+  for (const [path, text] of files.filter(([p]) => /^(?:skills|routines)\/[^/]+\/SKILL\.md$/.test(p) || /^agents\/(?!README)[^/]+\.md$/.test(p))) {
     const [top, name] = path.replace(/\.md$/, "").split("/");
     assert.equal(front(text, "name"), name, path);
     assert.ok(front(text, "description"), path);
