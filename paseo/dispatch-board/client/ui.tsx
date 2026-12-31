@@ -130,6 +130,9 @@ export const WEIGHT = { normal: "normal", medium: "500" } as const;
 /** 손가락으로 쓰는 기기. 창이 넓어도(펼친 폴더블·태블릿) 단추를 손가락 크기로 두고, 마우스를 올려야 뜨는 단추를 늘 보인다. */
 export const TOUCH = Platform.OS !== "web" || Boolean((globalThis as { matchMedia?(q: string): { matches: boolean } }).matchMedia?.("(pointer: coarse)").matches);
 
+/** 명령·경로를 보이는 글꼴. 한국어 Windows 의 monospace 는 굴림체라 백슬래시가 ₩ 로 보인다. */
+export const PLAIN_MONO = Platform.OS === "web" && /Windows/.test((globalThis as { navigator?: { userAgent: string } }).navigator?.userAgent ?? "") ? "Consolas, monospace" : "monospace";
+
 /** 포인터 32, 터치 44 (control-geometry.ts). sm 은 28 / 32. */
 export function controlHeight(compact: boolean, size: "md" | "sm" = "md") {
   if (size === "sm") return compact || TOUCH ? 32 : 28;

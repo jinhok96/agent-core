@@ -20,6 +20,9 @@ interface Task {
   triggers: { type: number; start: string | null; every: string | null; days: number }[];
 }
 
+/** 정하지 않았으면 agent-core 가 만든 작업만 본다. launchd 의 폴더와 달리 루트 폴더에는 다른 프로그램의 작업이 섞여 있다. */
+const prefix = () => settings.launchdPrefix || "agent-core";
+
 const POWERSHELL = join(process.env.SystemRoot ?? "C:\\Windows", "System32/WindowsPowerShell/v1.0/powershell.exe");
 /** 다른 프로그램의 작업은 읽지 않고, 읽지 못한 작업은 건너뛴다. 하나 때문에 화면·달력 전체가 실패하지 않게 한다. */
 const query = (prefix: string) => `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $env:PSModulePath = "$PSHOME\\Modules"
@@ -43,7 +46,7 @@ ConvertTo-Json -Compress -Depth 4 -InputObject @($tasks)`;
 let asking: Promise<Task[]> | undefined;
 /** 정의와 상태를 함께 묻는 화면이 PowerShell 을 두 번 띄우지 않게, 도는 중인 조회를 같이 쓴다. */
 function tasks(): Promise<Task[]> {
-  asking ??= cli(POWERSHELL, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(query(settings.launchdPrefix), "utf16le").toString("base64")])
+  asking ??= cli(POWERSHELL, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(query(prefix()), "utf16le").toString("base64")])
     .then((out) => JSON.parse(out) as Task[])
     .catch((error) => {
       // 에러 문구에 인코딩한 조회문이 통째로 들어 있어 화면에는 짧게 낸다.

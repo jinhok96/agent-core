@@ -50,7 +50,7 @@ const VIEWER_TEMPLATE = String.raw`<!doctype html>
   #screen { position: absolute; left: 0; top: 0; user-select: none; -webkit-user-drag: none; image-rendering: auto; }
   #stage.picking, #stage.picking #screen { cursor: crosshair; }
   #box { position: absolute; display: none; pointer-events: none; border: 2px solid var(--accent); background: rgba(59,130,246,0.12); border-radius: 2px; }
-  #tip { position: absolute; display: none; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: rgba(24,24,27,0.96); color: #fff; font: 500 11px/1.45 ui-monospace, Menlo, monospace; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+  #tip { position: absolute; display: none; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: rgba(24,24,27,0.96); color: #fff; font: 500 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
   #tip .dim { color: #a1a1aa; margin-left: 6px; }
   #ime { position: absolute; left: 8px; bottom: 8px; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; }
   #compose { position: absolute; left: 8px; bottom: 8px; display: none; padding: 4px 8px; border-radius: 6px; background: var(--fg); color: var(--bg); }

@@ -202,7 +202,7 @@ export function editDiffDoc(input: { filePath: string; before: string; after: st
   const data = JSON.stringify({ a, b, rows, lang: languageOf(input.filePath), ctx: input.ctx ?? 20 }).replace(/</g, "\\u003c");
   return `<style>
 html,body{margin:0;background:${c.surface0};color:${c.foreground}}
-table{width:100%;border-collapse:collapse;table-layout:fixed;font:${code}px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font:${code}px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 col.n{width:44px}
 td{vertical-align:top;padding:0 6px}
 td.n{text-align:right;color:${c.foregroundMuted};user-select:none;font-size:${code - 1}px}

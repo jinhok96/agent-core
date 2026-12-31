@@ -434,6 +434,7 @@ test("Windows: 작업 스케줄러에 등록한 작업의 일정·결과·로그
   const jobs = async () => Object.fromEntries((await listAutomations()).jobs.filter((job) => job.label.startsWith(prefix)).map((job) => [job.label.slice(prefix.length + 1), job]));
   await until(async () => (await jobs()).daily.lastExit === 3);
   const { daily, weekly, "routine-catchup": catchup } = await jobs();
+  assert.deepEqual((await listAutomations()).jobs.map((job) => job.label).filter((label) => !label.startsWith("agent-core")), [], "launchdPrefix 를 정하지 않으면 다른 프로그램의 작업은 보이지 않는다");
   assert.deepEqual([daily.schedule, daily.loaded, daily.running], ["매일 03:30", true, false]);
   assert.deepEqual([weekly.schedule, weekly.loaded, weekly.lastExit], ["매주 월요일 09:05, 매주 금요일 09:05", false, null]);
   assert.deepEqual(

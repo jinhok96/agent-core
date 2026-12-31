@@ -10,7 +10,7 @@ const vault = await load("secret-manager/server/vault.ts");
 const { projectPath, projectRoot, runWithSecrets } = await load("secret-manager/server/run.ts");
 const { captureValue } = await load("secret-manager/server/capture.ts");
 /** macOS 에서 금고를 열면 쓰는 사람의 Keychain 을 건드린다. */
-const ONLY_WINDOWS = { skip: !WINDOWS && "Windows 의 키 보관·클립보드 시험" };
+const ONLY_WINDOWS = { skip: !WINDOWS && "Windows 의 키 보관 시험" };
 
 const secret = (name, value) => ({ id: name, name, scope: null, description: "", value, updatedAt: "" });
 const shell = (line, options = {}) => runWithSecrets({ command: line, cwd: HOME, secrets: [], agentEnv: {}, timeoutMs: 60_000, signal: new AbortController().signal, ...options });
@@ -147,7 +147,9 @@ test("명령과 파일에서 값을 가져온다", async () => {
   for (const path of ["utf16.txt", "bom.txt"]) assert.equal(await capture({ kind: "file", path }), "토큰");
 });
 
-test("클립보드에서 값을 가져온다", ONLY_WINDOWS, async () => {
+// 클립보드를 바꾸고 비우므로, 쓰는 사람의 컴퓨터에서는 돌리지 않는다.
+const ONLY_CI = { skip: !(WINDOWS && process.env.CI) && "CI 의 Windows 에서만 돌리는 클립보드 시험" };
+test("클립보드에서 값을 가져온다", ONLY_CI, async () => {
   const clip = (script) => execFileSync("powershell.exe", ["-NoProfile", "-Command", script]);
   clip("Set-Clipboard -Value ([string][char]0xAC00 + ' fake')");
   assert.equal(await capture({ kind: "clipboard" }), "가 fake");

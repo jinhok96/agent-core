@@ -208,7 +208,7 @@ const pickJs = (note: boolean) => `new Promise((resolve) => {
   if (window.__abPickCancel) window.__abPickCancel();
   const box = document.createElement("div"), tip = document.createElement("div");
   box.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;${note ? "border:1px dashed #3b82f6" : "border:2px solid #3b82f6;background:rgba(59,130,246,.12)"};border-radius:2px;display:none";
-  tip.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;padding:3px 8px;border-radius:6px;background:rgba(24,24,27,.96);color:#fff;font:500 11px/1.45 ui-monospace,Menlo,monospace;white-space:nowrap;max-width:calc(100vw - 8px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;display:none";
+  tip.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;padding:3px 8px;border-radius:6px;background:rgba(24,24,27,.96);color:#fff;font:500 11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;max-width:calc(100vw - 8px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;display:none";
   document.documentElement.append(box, tip);
   ${DETAIL_JS}
   // 고치기 전 모습을 찍는 동안에는 페이지가 마우스를 받지 않게 해 두므로(before.ts), 훑는 사이만 풀어 가려진 것과 눌리는 자리를 제대로 본다.

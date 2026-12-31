@@ -110,7 +110,7 @@
 | `reposDir` | 레포를 모아 둔 폴더(기본 `~/repos`). 프로젝트로 고를 레포를 여기서 찾습니다 |
 | `directRepos` | PR 없이 기본 브랜치에 바로 푸시하는 레포. 「마무리」가 뜨지 않습니다 |
 | `appNames` | 「브라우저 열기」 창에 보일 앱 이름표(`{ "<앱 폴더>": "<이름>" }`). 적은 차례로 놓습니다 |
-| `launchdPrefix` | 「자동 작업」에 보일 launchd·작업 스케줄러 작업 이름의 앞부분(기본은 모두) |
+| `launchdPrefix` | 「자동 작업」에 보일 launchd·작업 스케줄러 작업 이름의 앞부분(기본은 launchd 는 모두, 작업 스케줄러는 `agent-core`) |
 | `usageReviewProject` | Paseo 사용 리뷰에서 만든 카드의 프로젝트 이름 |
 | `webhookRepos` | PR·배포 실행의 변화를 웹훅(`gh webhook forward`)으로 바로 받을 레포(`<소유자>/<레포>`). 적지 않은 레포는 주기적으로 읽습니다 |
 | `stories` | 플레이그라운드가 조립 예시를 찾을 디자인 시스템 레포: `name`(화면에 쓰는 이름)·`repo`(폴더)·`registry`(컴포넌트 폴더) |

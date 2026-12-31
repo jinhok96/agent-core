@@ -11,7 +11,7 @@ import { useAskState } from "./ask-state";
 import { pendingRequestsOf } from "../shared/ask-dock";
 import { useFileChanges } from "./data";
 import { diffStats, EDIT_DIFF_CSP, editDiffDoc, lineDiff, splitLines } from "./edit-diff-frame";
-import { Button, font, Icon, RADIUS, SPACE } from "./ui";
+import { Button, font, Icon, PLAIN_MONO, RADIUS, SPACE } from "./ui";
 import { reportUse } from "./web";
 
 /*
@@ -80,7 +80,7 @@ export function ApprovalPane({ id, agentId, theme, compact, tools, item }: PaneP
           <HtmlFrame html={html} csp={EDIT_DIFF_CSP} autoHeight={{ min: FRAME.min, max: Math.max(160, Math.round(height * 0.62) - 190) }} scrollEnabled />
         ) : (
           <ScrollView style={{ maxHeight: 240 }} contentContainerStyle={{ padding: SPACE[3] }}>
-            <Text selectable style={{ color: theme.colors.foreground, fontFamily: "monospace", fontSize: font(theme).meta + 1, lineHeight: 20 }}>
+            <Text selectable style={{ color: theme.colors.foreground, fontFamily: PLAIN_MONO, fontSize: font(theme).meta + 1, lineHeight: 20 }}>
               {item.text}
             </Text>
           </ScrollView>
