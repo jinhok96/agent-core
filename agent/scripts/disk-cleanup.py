@@ -2,12 +2,14 @@
 
   disk-cleanup.py skip-owners <config.json>    gh 로 조회하지 않을 소유자, 한 줄에 하나
   disk-cleanup.py busy < win-procs 의 출력     프로세스의 작업 폴더와 명령줄, 한 줄에 하나
+  disk-cleanup.py orphans < win-procs 의 출력  버려진 헤드리스 크롬의 번호·떠 있던 시간·작업 폴더(탭으로 나눔), 한 줄에 하나
   disk-cleanup.py sessions <워크트리 경로>... < `paseo ls` 의 출력    그 안에서 돈 세션 수와 그중 살아 있는 수
 """
 import json
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from host import WINDOWS, slash  # noqa: E402
@@ -24,6 +26,30 @@ def skip_owners(config):
 
 def busy():
     return [re.sub(r"\\+", "/", text) for proc in load(sys.stdin) for text in (proc["cwd"], proc["command"]) if text]
+
+
+def orphans():
+    """macOS 쪽(disk-cleanup.sh)과 같은 판정이다. 값을 읽지 못한 프로세스는 버려졌다고 보지 않는다."""
+    procs = {proc["pid"]: proc for proc in load(sys.stdin)}
+    lines = []
+    for proc in procs.values():
+        started, command = proc["started"], (proc["command"] or "").lower()
+        if not started or not proc["ports"] or proc["connections"]:
+            continue
+        if "--remote-debugging-port=" not in command or "agent-browser" in command:
+            continue
+        if "chrome-headless-shell" not in command and "--headless" not in command:
+            continue
+        # Windows 는 부모가 끝나도 그 번호를 남기고, 번호는 다시 쓰인다. 자식보다 늦게 시작한 것은 번호만 물려받은 다른 프로세스다.
+        parent = procs.get(proc["ppid"])
+        if parent and (parent["started"] or 0) <= started:
+            continue
+        minutes, seconds = divmod(int(time.time() - started / 1000), 60)
+        hours, minutes = divmod(minutes, 60)
+        days, hours = divmod(hours, 24)
+        if days >= 1:
+            lines.append(f"{proc['pid']}\t{days:02}-{hours:02}:{minutes:02}:{seconds:02}\t{slash(proc['cwd'] or '')}")
+    return lines
 
 
 def fold(path):
@@ -48,7 +74,8 @@ def sessions(*worktrees):
 
 
 try:
-    lines = {"skip-owners": skip_owners, "busy": busy, "sessions": sessions}[sys.argv[1]](*sys.argv[2:])
+    lines = {"skip-owners": skip_owners, "busy": busy, "orphans": orphans, "sessions": sessions}[sys.argv[1]](*sys.argv[2:])
 except (OSError, ValueError, LookupError, TypeError, AttributeError, RecursionError) as error:
     sys.exit(f"{sys.argv[1]} 의 JSON 을 읽지 못함: {type(error).__name__}")
-print("\n".join(lines))
+if lines:
+    print("\n".join(lines))
