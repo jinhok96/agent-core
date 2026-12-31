@@ -105,10 +105,10 @@ if (args[0] === "provider") console.log(JSON.stringify([{ id: "claude-opus-9-1",
 });
 
 test("모델 자료 수집은 Git Bash 밖에서도 열리는 폴더를 낸다", only, () => {
-  // 받지 못한 문서는 「없음」으로 적으므로 네트워크가 없어도 된다.
-  const result = run(BASH, [join(HOME, ".claude/skills/claude-update-check/collect.sh"), "claude-opus-9-1"], { env: { TMPDIR: HOME } });
+  // 모델은 위에서 맞춘 상태 파일에서 읽는다. 받지 못한 문서는 「없음」으로 적으므로 네트워크가 없어도 된다.
+  const result = run(BASH, [join(HOME, ".claude/skills/claude-update-check/collect.sh")], { env: { TMPDIR: HOME } });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(result.stdout.trim(), "INDEX.txt"), "utf8").trim().split("\n").length, 12);
+  assert.equal(readFileSync(join(result.stdout.trim(), "INDEX.txt"), "utf8").trim().split("\n").length, 18);
 });
 
 test("리뷰 평가의 표본 레포는 다시 만들 수 있다", only, () => {

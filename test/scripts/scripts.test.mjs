@@ -280,6 +280,19 @@ test("set-effort 는 npm exec 로 받은 클라이언트로 루틴의 effort 를
   assert.equal(result.stdout, "r1 루틴 r1: m high\n", result.stderr);
 });
 
+test("모델 가이드 쓰기는 저장한 뒤 쓴 턴과 비용을 알린다", () => {
+  const docs = join(HOME, "guide-docs");
+  mkdirSync(docs);
+  mkdirSync(join(CLAUDE, "state"), { recursive: true });
+  writeFileSync(join(CLAUDE, "state/model-facts.md"), "사용 실태\n");
+  writeFileSync(join(HOME, "environment.md"), "작업 환경\n");
+  fake("claude", `echo 가이드 > guide.md\necho '[{"type":"system"},{"num_turns":7,"total_cost_usd":1.25,"modelUsage":{"b":{},"a":{}}}]'`);
+  const result = run(BASH, [join(CLAUDE, "skills/claude-update-check/write-guide.sh"), docs, join(HOME, "guide.md"), join(HOME, "environment.md")]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^턴 7, \$1\.25, 모델 a,b\r?\n/);
+  assert.equal(readFileSync(join(HOME, "guide.md"), "utf8").trim(), "가이드");
+});
+
 test("Paseo 업데이트 수집은 두 버전 사이의 변경을 폴더에 모은다", (t) => {
   const source = join(HOME, ".cache/paseo-src");
   mkdirSync(join(source, "packages/plugin/src"), { recursive: true });

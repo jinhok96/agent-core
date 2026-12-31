@@ -11,6 +11,8 @@
 # (아래 「paseo 워크트리」 단계). 도는 프로세스는 끄지 않는다.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 shopt -s nullglob
+here=$(cd "$(dirname "$0")" && pwd)
+read_json() { python3 "$here/disk-cleanup.py" "$@"; }
 
 # 맨 앞은 레포 소유자에 맞는 계정으로 부르는 gh 래퍼다. 없으면 gh 는 활성 계정만 써서 다른 계정의 비공개 레포를 읽지 못한다.
 OLD_PATH=$PATH
@@ -25,8 +27,6 @@ if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
   export PATH="$HOME/.local/share/agent-core/bin:$HOME/.local/bin:/usr/bin:$OLD_PATH"
   home=$(cygpath -m "$HOME") log="$HOME/.claude/state/disk-cleanup.log"  # git 과 Paseo 는 경로를 C:/… 로 낸다
   mkdir -p "$HOME/.claude/state"
-  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
-  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
   shopt -s nocasematch
   avail() { df -k --output=avail "$HOME" | tail -1; }
   in_use() { printf '%s\n' "$busy" | grep -qiF -- "$1"; }
@@ -41,7 +41,7 @@ echo "=== $(date '+%F %T') 시작 (여유 $((before / 1024 / 1024))GB)"
 if [ -n "$windows" ]; then
   # 작업 폴더를 읽을 수 없는 프로세스(관리자 권한 등)도 있어 명령줄에 나온 경로까지 쓰는 중으로 본다.
   procs=$(win-procs) || { echo "프로세스를 조회하지 못해 아무것도 지우지 않음"; exit 1; }
-  busy=$(jq -r '.[] | .cwd, .command | select(.) | gsub("\\\\+"; "/")' <<<"$procs")
+  busy=$(read_json busy <<<"$procs")
   [ -n "$busy" ] || { echo "프로세스 목록을 읽지 못해 아무것도 지우지 않음"; exit 1; }
 else
   busy=$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
@@ -65,7 +65,7 @@ wait_github() {
 }
 
 # gh 로 조회할 수 없는 소유자는 프로필이 뺀다(profile.json 의 scripts.cleanupSkipOwners).
-skip_owners=$(jq -r '.cleanupSkipOwners // [] | .[]' "$(dirname "$0")/config.json" 2>/dev/null)
+skip_owners=$(read_json skip-owners "$here/config.json" 2>/dev/null)
 
 for repo in "$home"/repos/*/; do
   repo=${repo%/}
@@ -95,12 +95,7 @@ if agents=$(paseo ls -a -g --json 2>/dev/null) && [ -n "$agents" ]; then
   for wt in "$home"/.paseo/worktrees/*/*/; do
     wt=${wt%/}
     [ ! -L "$wt" ] || continue
-    # 세션이 보관됐어도 상위 세션(분배 세션 등)이 살아 있으면 그 상위가 워크트리를 계속 쓴다. 상위를 따라 올라가 하나라도 살아 있으면 살아 있는 것으로 센다.
-    counts=$(printf '%s\n' "$agents" | jq -r --arg a "$wt" --arg b "~${wt#"$home"}" --arg windows "$windows" '
-      def path: if $windows == "" then . else gsub("\\\\"; "/") | ascii_downcase end;
-      (map({key: .id, value: .}) | from_entries) as $by
-      | def live: .archivedAt == null or ((.labels["paseo.parent-agent-id"] // null) as $p | $p != null and $by[$p] != null and ($by[$p] | live));
-      [.[] | select((.cwd | path) as $c | any(($a, $b) | path; . as $p | $c == $p or ($c | startswith($p + "/"))))] | "\(length) \([.[] | select(live)] | length)"')
+    counts=$(printf '%s\n' "$agents" | read_json sessions "$wt" "~${wt#"$home"}")
     read -r total live <<<"$counts"
     [ "${total:-0}" -gt 0 ] && [ "${live:-1}" -eq 0 ] || continue
     [ -z "$(git -C "$wt" status --porcelain 2>/dev/null)" ] || { echo "건너뜀(미커밋): $wt"; continue; }

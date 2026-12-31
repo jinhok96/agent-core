@@ -10,18 +10,18 @@
 # DRY_RUN=1 이면 무엇이 바뀔지만 적는다.
 set -uo pipefail
 OLD_PATH=$PATH
+here=$(cd "$(dirname "$0")" && pwd)
+models() { python3 "$here/models.py" "$@"; }
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.local/bin"
 within30() { perl -e 'alarm 30; exec @ARGV' "$@"; }
 if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
   # 도구가 설치된 자리가 기기마다 달라 있던 PATH 를 이어 쓴다. 맨 앞의 폴더에 paseo 가 있다.
   export PATH="$HOME/.local/share/agent-core/bin:$HOME/.local/bin:/usr/bin:$OLD_PATH"
-  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
-  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
   within30() { timeout 30 "$@"; }  # perl 의 alarm 은 Windows 프로그램을 끝내지 못한다
 fi
 STATE="$HOME/.claude/state/claude-models.json"
 REVIEWED="$HOME/.claude/model-guide/VERSION"
-CORE=$(jq -r .core "$HOME/.claude/scripts/config.json")  # 고칠 원본이 있는 agent-core 레포
+CORE=$(models core "$HOME/.claude/scripts/config.json")  # 고칠 원본이 있는 agent-core 레포
 CONFIG="$HOME/.paseo/config.json"
 MARK_DIR="$HOME/.cache/claude-models"
 DRY_RUN=${DRY_RUN:-0}
@@ -32,51 +32,46 @@ resolve() {
   (cd /tmp && ANTHROPIC_BASE_URL=http://127.0.0.1:9 CLAUDE_CODE_MAX_RETRIES=0 within30 \
     claude -p --model "$1" --setting-sources "" --strict-mcp-config --tools "" --no-session-persistence \
     --output-format stream-json --verbose x </dev/null 2>/dev/null) |
-    jq -r 'select(.type=="system" and .subtype=="init") | .model' | head -1
+    models init | head -1
 }
 
 # ---- 1. 별칭 → ID ----
-json='{}'
+ids=()
 for family in opus sonnet haiku fable; do
   id=$(resolve "$family")
   if ! [[ "$id" =~ ^claude-$family-[0-9]+(-[0-9]+)*$ ]]; then
     log "$family 별칭을 읽지 못함(${id:-응답 없음}), 이번에는 아무것도 바꾸지 않음"
     exit 0
   fi
-  json=$(jq -c --arg f "$family" --arg id "$id" '.[$f]=$id' <<<"$json")
+  ids+=("$id")
 done
-old=$(jq -cS '.models' "$STATE" 2>/dev/null || echo null)
-if [ "$old" != "$(jq -cS . <<<"$json")" ]; then
-  log "모델: $old → $json"
+change=$(models change "$STATE" "${ids[@]}")
+if [ -n "$change" ]; then
+  log "모델: $change"
   if [ "$DRY_RUN" != 1 ]; then
     mkdir -p "$(dirname "$STATE")"
-    jq -n --argjson m "$json" --arg at "$(date '+%F %T')" '{models: $m, changedAt: $at}' > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+    models state "$(date '+%F %T')" "${ids[@]}" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
   fi
 fi
-opus=$(jq -r .opus <<<"$json")
+opus=${ids[0]}
 
 # ---- 2. Paseo 프로필·표시 모델 ----
-label=$(paseo provider models claude --json 2>/dev/null | jq -r --arg id "$opus" '.[] | select(.id==$id) | .model')
+label=$(paseo provider models claude --json 2>/dev/null | models label "$opus")
 if [ -n "$label" ]; then
-  # 프로필 이름은 옛 모델 이름 그대로일 때만 바꾼다(사용자가 붙인 이름은 둔다).
-  want=$(jq --arg id "$opus" --arg label "$label" '
-    (.daemon.agentProfiles // [] | map(if .provider=="claude" and ((.model // "") | test("^claude-opus-")) and .model!=$id
-      then .model=$id | (if (.name | test("^Opus [0-9.]+$")) then .name=$label else . end) else . end)) as $profiles
-    | (.agents.providers.claude.shownModels // [] | map(if test("^claude-opus-") then $id else . end) | unique) as $shown
-    | {profiles: $profiles, shown: $shown,
-       changed: ($profiles != (.daemon.agentProfiles // []) or $shown != (.agents.providers.claude.shownModels // [] | unique))}' "$CONFIG")
-  if [ "$(jq -r .changed <<<"$want")" = true ]; then
+  want=$(models paseo "$CONFIG" "$opus" "$label")
+  if [ -n "$want" ]; then
+    { read -r profiles; read -r shown; } <<<"$want"
     log "Paseo 프로필·표시 모델을 $opus($label) 로 바꿈"
     if [ "$DRY_RUN" != 1 ]; then
-      paseo daemon config set daemon.agentProfiles "$(jq -c .profiles <<<"$want")" >/dev/null &&
-        paseo daemon config set agents.providers.claude.shownModels "$(jq -c .shown <<<"$want")" >/dev/null &&
+      paseo daemon config set daemon.agentProfiles "$profiles" >/dev/null &&
+        paseo daemon config set agents.providers.claude.shownModels "$shown" >/dev/null &&
         paseo reload >/dev/null || log "Paseo 설정 바꾸기 실패"
     fi
   fi
 fi
 
 # ---- 3. 환경 맞추기 세션 ----
-now=$(jq -r '"\(.opus) \(.sonnet) \(.haiku)"' <<<"$json")
+now="${ids[0]} ${ids[1]} ${ids[2]}"
 reviewed=$(cat "$REVIEWED" 2>/dev/null)
 [ "$now" = "$reviewed" ] && exit 0
 mark="$MARK_DIR/checked-${now// /_}"

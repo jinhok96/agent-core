@@ -5,11 +5,7 @@
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/bin:/bin:$PATH"
 STATE="$HOME/.claude/state/claude-models.json"
-if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
-  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
-  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
-fi
-[ $# -gt 0 ] || set -- $(jq -r '.models | .opus, .sonnet, .haiku' "$STATE")
+[ $# -gt 0 ] || set -- $(python3 -c 'import json, sys; models = json.load(open(sys.argv[1], encoding="utf-8"))["models"]; print(models["opus"], models["sonnet"], models["haiku"], end="")' "$STATE")
 [ $# -gt 0 ] || { echo "모델 ID 가 없습니다" >&2; exit 1; }
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/claude-docs.XXXXXX")

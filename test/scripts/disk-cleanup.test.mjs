@@ -130,6 +130,19 @@ test("GitHub 를 읽지 못하면 그 레포를 건너뛴다", () => {
   assert.match(log, /gh 실패, 건너뜀/);
 });
 
+test("세션 목록을 읽지 못하면 세션 워크트리를 지우지 않는다", () => {
+  const path = worktree(join(HOME, ".paseo/worktrees/abc/unread"), "unread");
+  const archived = JSON.stringify([{ id: "z", cwd: path, archivedAt: "2026-01-01T00:00:00Z", labels: {} }]);
+  for (const broken of [archived.slice(0, -1), `${archived} x`, "[1]", "{}"]) {
+    writeFileSync(join(HOME, "agents.json"), broken);
+    const { log } = clean();
+    assert.ok(existsSync(path), `${broken}\n${log}`);
+  }
+  writeFileSync(join(HOME, "agents.json"), archived);
+  const { log } = clean();
+  assert.ok(!existsSync(path), log);
+});
+
 test("프로세스를 조회하지 못하면 아무것도 지우지 않는다", { skip: !WINDOWS && "Windows 에만 있는 길" }, () => {
   fake("win-procs", "exit 1", LOCAL);
   writeFileSync(script, readFileSync(script, "utf8").replace("$(win-procs)", '$("$HOME/.local/bin/win-procs")'));

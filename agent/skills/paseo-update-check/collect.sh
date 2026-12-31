@@ -11,12 +11,10 @@ SRC=~/.cache/paseo-src
 APP_RES=/Applications/Paseo.app/Contents/Resources
 app_version() { defaults read "$APP_RES/../Info.plist" CFBundleShortVersionString 2>/dev/null || echo ?; }
 if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
-  command -v jq >/dev/null || { echo "jq 가 없습니다. winget install jqlang.jq 로 설치합니다" >&2; exit 1; }
-  jq() { command jq -b "$@"; }  # CR 을 붙이지 않게 한다
   app_version() { powershell -NoProfile -Command '(Get-Item "$env:LOCALAPPDATA\Programs\Paseo\Paseo.exe" -ErrorAction Stop).VersionInfo.ProductVersion' 2>/dev/null | tr -d '\r' | grep . || echo ?; }
 fi
 
-from=${1:-$(cat "$PLUGINS/PASEO_VERSION" 2>/dev/null || jq -er '.devDependencies["@getpaseo/plugin"]' "$PLUGINS/package.json")}
+from=${1:-$(cat "$PLUGINS/PASEO_VERSION" 2>/dev/null || python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["devDependencies"]["@getpaseo/plugin"], end="")' "$PLUGINS/package.json")}
 to=${2:-$(gh api "repos/$REPO/releases/latest" --jq .tag_name)}
 from=${from#v}; to=${to#v}
 out=$(mktemp -d /tmp/paseo-update-XXXX)
