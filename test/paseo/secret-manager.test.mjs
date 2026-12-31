@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { BEAT, HOME, load, put, shellScript, stopped, WINDOWS } from "./setup.mjs";
 
 if (!WINDOWS) process.env.SHELL = "/bin/sh";
@@ -108,43 +108,45 @@ test("Windows 프로그램이 CRLF 로 바꿔 낸 여러 줄 값도 가린다", 
   assert.equal(got.output, "***FAKE_PEM***");
 });
 
-test("표준 입력은 비어 있고, 명령이 끝나면 남긴 프로세스도 끝난다", async () => {
-  const file = join(HOME, "beat-1");
-  const got = await shell(`cat; ${beat} "$BEAT" & while [ ! -s "$BEAT" ]; do sleep 0.1; done; echo 끝`, { agentEnv: { BEAT: file } });
-  assert.deepEqual([got.exitCode, got.output], [0, "끝\n"]);
-  await stopped(file);
-});
+// 거의 기다리기만 하는 시험이라 함께 돌린다.
+describe("프로세스를 끄고 기다리는 시험", { concurrency: true }, () => {
+  test("표준 입력은 비어 있고, 명령이 끝나면 남긴 프로세스도 끝난다", async () => {
+    const file = join(HOME, "beat-1");
+    const got = await shell(`cat; ${beat} "$BEAT" & while [ ! -s "$BEAT" ]; do sleep 0.1; done; echo 끝`, { agentEnv: { BEAT: file } });
+    assert.deepEqual([got.exitCode, got.output], [0, "끝\n"]);
+    await stopped(file);
+  });
 
-test("시간이 지나거나 멈추면 하위 프로세스까지 끈다", async () => {
-  const slow = join(HOME, "beat-2");
-  const got = await shell(`${beat} "$BEAT" & ${beat} "$BEAT.2"`, { agentEnv: { BEAT: slow }, timeoutMs: 5000 });
-  assert.equal(got.timedOut, true);
-  await stopped(slow);
-  await stopped(`${slow}.2`);
+  test("시간이 지나거나 멈추면 하위 프로세스까지 끈다", async () => {
+    const slow = join(HOME, "beat-2");
+    const got = await shell(`${beat} "$BEAT" & ${beat} "$BEAT.2"`, { agentEnv: { BEAT: slow }, timeoutMs: 5000 });
+    assert.equal(got.timedOut, true);
+    await Promise.all([stopped(slow), stopped(`${slow}.2`)]);
 
-  const abort = new AbortController();
-  const file = join(HOME, "beat-3");
-  const running = shell(`${beat} "$BEAT"`, { agentEnv: { BEAT: file }, signal: abort.signal });
-  while (!existsSync(file)) await new Promise((wait) => setTimeout(wait, 50));
-  abort.abort();
-  assert.equal((await running).timedOut, false);
-  await stopped(file);
-});
+    const abort = new AbortController();
+    const file = join(HOME, "beat-3");
+    const running = shell(`${beat} "$BEAT"`, { agentEnv: { BEAT: file }, signal: abort.signal });
+    while (!existsSync(file)) await new Promise((wait) => setTimeout(wait, 50));
+    abort.abort();
+    assert.equal((await running).timedOut, false);
+    await stopped(file);
+  });
 
-test("명령과 파일에서 값을 가져온다", async () => {
-  const from = (line, extra) => capture({ kind: "command", command: line, secrets: [secret("FAKE", "가짜")], agentEnv: {}, timeoutMs: 60_000, ...extra });
-  assert.equal(await from(`printf '%s\\n\\n' "$FAKE-값"`), "가짜-값\n");
-  await assert.rejects(from(`echo 새는값; echo "새는값 $FAKE 까닭" >&2; exit 4`), (error) => /exit code 4/.test(error.message) && /까닭/.test(error.message) && !/새는값|가짜/.test(error.message));
-  await assert.rejects(from("sleep 30", { timeoutMs: 3000 }), /시간 초과/);
+  test("명령과 파일에서 값을 가져온다", async () => {
+    const from = (line, extra) => capture({ kind: "command", command: line, secrets: [secret("FAKE", "가짜")], agentEnv: {}, timeoutMs: 60_000, ...extra });
+    assert.equal(await from(`printf '%s\\n\\n' "$FAKE-값"`), "가짜-값\n");
+    await assert.rejects(from(`echo 새는값; echo "새는값 $FAKE 까닭" >&2; exit 4`), (error) => /exit code 4/.test(error.message) && /까닭/.test(error.message) && !/새는값|가짜/.test(error.message));
+    await assert.rejects(from("sleep 30", { timeoutMs: 3000 }), /시간 초과/);
 
-  put(join(HOME, "가짜.env"), 'A=1\r\nexport FAKE="따옴표 값"\r\n');
-  assert.equal(await capture({ kind: "file", path: "~/가짜.env", envKey: "FAKE" }), "따옴표 값");
-  put(join(HOME, "가짜.json"), '{"a":{"b":"필드"}}');
-  assert.equal(await capture({ kind: "file", path: "가짜.json", field: "a.b" }), "필드");
-  if (!WINDOWS) return;
-  put(join(HOME, "utf16.txt"), Buffer.from("\ufeff토큰\r\n", "utf16le"));
-  put(join(HOME, "bom.txt"), "\ufeff토큰\r\n");
-  for (const path of ["utf16.txt", "bom.txt"]) assert.equal(await capture({ kind: "file", path }), "토큰");
+    put(join(HOME, "가짜.env"), 'A=1\r\nexport FAKE="따옴표 값"\r\n');
+    assert.equal(await capture({ kind: "file", path: "~/가짜.env", envKey: "FAKE" }), "따옴표 값");
+    put(join(HOME, "가짜.json"), '{"a":{"b":"필드"}}');
+    assert.equal(await capture({ kind: "file", path: "가짜.json", field: "a.b" }), "필드");
+    if (!WINDOWS) return;
+    put(join(HOME, "utf16.txt"), Buffer.from("\ufeff토큰\r\n", "utf16le"));
+    put(join(HOME, "bom.txt"), "\ufeff토큰\r\n");
+    for (const path of ["utf16.txt", "bom.txt"]) assert.equal(await capture({ kind: "file", path }), "토큰");
+  });
 });
 
 // 클립보드를 바꾸고 비우므로, 쓰는 사람의 컴퓨터에서는 돌리지 않는다.
