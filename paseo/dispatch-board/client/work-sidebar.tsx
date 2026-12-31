@@ -6,6 +6,7 @@ import {
   useSettings,
   useTerminals,
   useWorkspace,
+  useWorkspaceLayout,
   useWorkspaces,
   type AgentRef,
   type PluginSidebarViewProps,
@@ -42,7 +43,7 @@ import { openCardEditor, openScreen } from "./screens";
 import { PrBlock, prCompactLabel, prOverall, prSummary, shownPrs } from "./pr";
 import { cardProjectName, useUserProjects } from "./projects";
 import { formatAt, scheduleLabel } from "./schedule-start";
-import { ROUTINES_UNREAD_KEY, useRoutineRuns, useSession, type SessionInfo } from "./session";
+import { openSubagentTab, ROUTINES_UNREAD_KEY, SUBAGENT_PANEL, useRoutineRuns, useSession, type SessionInfo } from "./session";
 import { groupItems, TURN_STATES, type AgentStates, type Hold, type LiveGroup, type SidebarItem, type StateKey } from "./sidebar-groups";
 import { agentState, ago, Button, COLUMN_ICON, font, Icon, RADIUS, runningColor, SPACE, titleColor, toneColor, TOUCH, useAgo, useElapsed, useMidnight, useStableTheme, WEIGHT } from "./ui";
 import { CAN_CHAT, DockedChat } from "./ask-dock";
@@ -197,6 +198,8 @@ const useStoreValue = <T, V extends string | number | boolean>(store: ValueStore
 
 /** 열어 둔 세션. 세션을 옮기면 떠난 줄과 새로 연 줄만 다시 그린다. */
 const ActiveAgentContext = createContext(new ValueStore<AgentRef | null>(null));
+/** 보고 있는 서브에이전트 탭의 도구 호출 id. */
+const ActiveSubagentContext = createContext(new ValueStore<string | null>(null));
 /** 메인 세션 줄과 그 하위 줄이 「내 차례」 판 위에 있는지. */
 const RaisedContext = createContext(new ValueStore(false));
 const ON_PANEL = new ValueStore(true);
@@ -558,7 +561,7 @@ const AgentRow = memo(function AgentRowBody({
         second={doing && !quiet && !session.pending ? (doing.text ?? STARTING) : null}
         secondLines={1}
       />
-      <ChildRows refs={children} subagents={subagents} theme={theme} compact={compact} indent={indent + 1} onOpen={onOpen} onOpenParent={() => onOpen(reference, session)} onMenu={onMenu} />
+      <ChildRows refs={children} subagents={subagents} theme={theme} compact={compact} indent={indent + 1} onOpen={onOpen} parent={session} onOpenParent={() => onOpen(reference, session)} onMenu={onMenu} />
     </View>
   );
 });
@@ -571,6 +574,7 @@ function ChildRows({
   compact,
   indent,
   onOpen,
+  parent,
   onOpenParent,
   onMenu,
 }: {
@@ -580,12 +584,19 @@ function ChildRows({
   compact: boolean;
   indent: number;
   onOpen(ref: AgentRef, session: SessionInfo | null): void;
-  /** 서브에이전트는 따로 열 화면이 없어 띄운 세션을 연다. */
+  /** 서브에이전트를 띄운 세션. 화면 세션 목록에 없으면 null. */
+  parent: SessionInfo | null;
   onOpenParent(): void;
   onMenu(agentId: string, rect: TriggerRect): void;
 }) {
   const count = refs.length + subagents.length;
   const quiet = count > MAX_TOLD;
+  const viewing = useStoreValue(useContext(ActiveSubagentContext), (id) => subagents.findIndex((sub) => sub.toolUseId !== null && sub.toolUseId === id));
+  /** 띄운 세션으로 간 뒤 그 위에 서브에이전트 대화 탭을 연다. */
+  const openSubagent = (sub: Subagent) => {
+    onOpenParent();
+    if (parent && sub.toolUseId) openSubagentTab({ workspaceId: parent.workspaceId, parentAgentId: parent.id, subagentId: sub.toolUseId });
+  };
   const treeAt = (i: number) => (i === count - 1 ? "last" : "child");
   return (
     <>
@@ -597,14 +608,14 @@ function ChildRows({
           key={sub.id}
           theme={theme}
           compact={compact}
-          selected={false}
+          selected={i === viewing}
           indent={indent}
           tree={[treeAt(refs.length + i)]}
           icon="Bot"
           iconColor={runningColor(theme)}
           title={sub.title}
           accessibilityLabel={`${sub.title}, 서브에이전트 진행 중`}
-          onPress={onOpenParent}
+          onPress={() => openSubagent(sub)}
           meta={<ElapsedMeta theme={theme} since={sub.since} />}
           second={quiet ? null : (sub.text ?? STARTING)}
           secondLines={1}
@@ -825,7 +836,7 @@ const ItemRow = memo(function ItemRow({
           ) : null}
         </RowFrame>
         {/* 하위 세션과 서브에이전트는 펼치지 않아도 모두 보인다. 펼치면 PeekPanel 안으로 옮겨 그린다. */}
-        {!peeked ? <ChildRows refs={children} subagents={subagents} theme={theme} compact={compact} indent={1} onOpen={actions.onOpen} onOpenParent={open} onMenu={actions.onSessionMenu} /> : null}
+        {!peeked ? <ChildRows refs={children} subagents={subagents} theme={theme} compact={compact} indent={1} onOpen={actions.onOpen} parent={session} onOpenParent={open} onMenu={actions.onSessionMenu} /> : null}
       </View>
     </RaisedContext.Provider>
   );
@@ -901,7 +912,7 @@ function PeekPanel({
       ) : null}
       {childRefs.length + subagents.length ? (
         <View style={{ marginHorizontal: raised ? SPACE[1] - SPACE[2] : 0 }}>
-          <ChildRows refs={childRefs} subagents={subagents} theme={theme} compact={compact} indent={1} onOpen={actions.onOpen} onOpenParent={onOpenSession} onMenu={actions.onSessionMenu} />
+          <ChildRows refs={childRefs} subagents={subagents} theme={theme} compact={compact} indent={1} onOpen={actions.onOpen} parent={session} onOpenParent={onOpenSession} onMenu={actions.onSessionMenu} />
         </View>
       ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE[1.5] }}>
@@ -1051,10 +1062,17 @@ const TAB = "tab:";
 export function WorkSidebar(props: PluginSidebarViewProps) {
   const theme = useStableTheme(props.theme);
   const activeAgent = useValueStore(props.active.agent);
+  const viewing = useWorkspaceLayout(props.active.workspace?.id ?? "", ({ tabs, focusedTabId }) => {
+    const tab = tabs.find((t) => t.id === focusedTabId);
+    return tab?.panelId === SUBAGENT_PANEL ? { id: String(tab.params.subagentId), parentId: String(tab.params.parentAgentId) } : null;
+  });
+  const activeSubagent = useValueStore(viewing?.id ?? null);
   return (
     <AgentIndexProvider>
       <ActiveAgentContext.Provider value={activeAgent}>
-        <WorkSidebarView {...props} theme={theme} />
+        <ActiveSubagentContext.Provider value={activeSubagent}>
+          <WorkSidebarView {...props} theme={theme} activeId={props.active.agent?.id ?? viewing?.parentId ?? null} />
+        </ActiveSubagentContext.Provider>
       </ActiveAgentContext.Provider>
     </AgentIndexProvider>
   );
@@ -1120,7 +1138,8 @@ export function useSidebarOrder(): ReadonlyMap<string, number> {
   }, [states, cards, runs, kids]);
 }
 
-function WorkSidebarView({ theme, layout, navigation, active, dismiss }: PluginSidebarViewProps) {
+/** activeId 는 보고 있는 세션이다. 서브에이전트 탭을 보고 있으면 그것을 띄운 세션으로 친다. */
+function WorkSidebarView({ theme, layout, navigation, activeId, dismiss }: PluginSidebarViewProps & { activeId: string | null }) {
   useEffect(() => setQuoteTheme(theme.colors), [theme]);
   const compact = layout.compact;
   /** 줄과 단추를 손가락 크기로 그린다(펼친 폴더블은 창이 넓어도 손가락으로 누른다). */
@@ -1151,7 +1170,6 @@ function WorkSidebarView({ theme, layout, navigation, active, dismiss }: PluginS
 
   // 내 차례 줄을 열면 「확인 필요」가 바로 지워진다. 누른 줄이 사라지지 않게 다른 세션으로 떠날 때까지 제자리에 둔다.
   const [hold, setHold] = useState<(Hold & { seen: boolean }) | null>(null);
-  const activeId = active.agent?.id ?? null;
   const { groups, drawers } = useMemo(
     () => groupItems({ states, cards: board?.cards ?? [], routines: routineRuns, hold }),
     [states, board, routineRuns, hold],
