@@ -22,6 +22,7 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 - 작업 보드 칸 이동 이력: 서버가 카드 칸이 바뀔 때마다 `dispatch-board/board-moves.jsonl` 에 한 줄(`at`·`cardId`·`from`·`to`·`by`)을 덧붙입니다. 화면은 없고, 칸별 체류 시간·처리량을 물으면 이 파일과 `dispatch-board/board.json` 으로 집계합니다. 이력 파일은 고치지 않습니다. `estimated` 줄은 이력을 남기기 전 카드를 `createdAt`·`updatedAt` 으로 소급한 추정입니다.
 - 사용 리뷰: 데이터는 `usage-log/review/`(git 아님), 루틴 절차는 `~/.claude/scheduled-tasks/paseo-usage-review/SKILL.md` 입니다.
 - 루틴: 예약 작업 실행·멈춤·재개·수정·삭제는 `mcp__paseo__run_schedule_once`·`pause_schedule`·`resume_schedule`·`update_schedule`·`delete_schedule`(파일 `~/.paseo/schedules/*.json`)로 합니다. 루틴 세션은 보드 카드가 되지 않고 14일 뒤 보관됩니다. 사용자가 직접 메시지를 보낸 루틴 세션은 라벨 `routine-adopted` 가 붙어 일반 작업 세션(카드 있음, 자동 보관 없음)이 됩니다. 프롬프트·스크립트는 `~/.claude/scheduled-tasks/<루틴>/` 에 있습니다.
+- 새 Claude 모델: 매시간 도는 launchd 의 Paseo 자동 업데이트 작업이 부르는 `~/.claude/scripts/claude-models/sync.sh` 가 최신 모델 ID 를 `~/.claude/state/claude-models.json`(dispatch-board 의 `dispatch-board/claude-models.json` 자리와 같아야 함)에 적고, dispatch-board 가 새 세션을 모두 그 ID 로 엽니다(이어 하는 세션은 그대로). 모델이 바뀌면 `claude-update-check` 스킬 세션이 한 번 떠서 전역 환경을 맞춥니다. 기준은 `~/.claude/model-guide/` 입니다.
 - 자동 작업: launchd 작업을 켜고 끄는 것은 사용자에게 확인받고 `launchctl` 로 합니다.
 
 ## 다른 수단으로 다루는 화면

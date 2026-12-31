@@ -1,0 +1,8 @@
+[package]
+name = "claude-hooks"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+agent-hooks = { path = "../../../agent/hooks" }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }

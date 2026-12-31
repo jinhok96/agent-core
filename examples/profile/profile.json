@@ -3,5 +3,30 @@
   "core": "HEAD",
   "provider": "claude",
   "models": { "main": "opus", "mid": "sonnet", "small": "haiku", "review": "opus" },
-  "overrides": []
+  "overrides": [],
+  "hooks": {
+    "sharedTrees": [
+      "~/repos/notes"
+    ],
+    "editInPlace": [
+      "notes"
+    ],
+    "componentNames": "Ac[A-Z][A-Za-z]+",
+    "worktreeLabels": [
+      {
+        "repos": "^acme-",
+        "label": "issue",
+        "reason": "{repo} 작업은 이슈 키를 issue 라벨로 남긴 뒤 시작합니다(세션 {agent})."
+      }
+    ],
+    "hints": [
+      {
+        "name": "고객 문의",
+        "pattern": "고객 ?문의",
+        "tools": [
+          "ticket_list"
+        ]
+      }
+    ]
+  }
 }

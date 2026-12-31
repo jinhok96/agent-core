@@ -1,0 +1,9 @@
+#!/bin/sh
+# settings.json 훅 명령이 `claude-hooks … || claude-hooks-failed <이름> $?` 로 부른다.
+# 바이너리가 없거나(127) 실행할 수 없거나(126) 죽었을 때 세션을 막지 않고 통과(exit 0)시키고 hook-failures.jsonl 에 남긴다.
+# 2(run 으로 감싼 훅의 의도한 차단)는 그대로 넘긴다.
+[ "$2" = 2 ] && exit 2
+mkdir -p "$HOME/.claude/state"
+printf '{"ts":"%s","hook":"%s","reason":"exit %s","ms":0,"event":null,"tool":null,"session":null,"stderr":"claude-hooks 실행 실패(agent-core apply 를 다시 돌립니다)"}\n' \
+  "$(date +%Y-%m-%dT%H:%M:%S%z)" "$1" "$2" >> "$HOME/.claude/state/hook-failures.jsonl"
+exit 0

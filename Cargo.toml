@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["agent/hooks", "adapters/claude/hooks"]
+
+# 훅은 매 도구 호출마다 뜨므로 시작 시간·크기를 줄인다. panic 은 훅별로 잡아 통과시키므로 unwind 를 둔다.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

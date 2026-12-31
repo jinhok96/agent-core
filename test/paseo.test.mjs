@@ -19,11 +19,8 @@ function setup(t) {
     writeFileSync(join(dir, path), text);
   };
   const compose = (options = {}) => composePlugins(REPO, readProfile(profile), options);
-  // 플러그인의 build 가 부르는 npm ci 는 여기서 볼 것이 아니다(check:paseo 가 본다).
-  put("bin/npm", "#!/bin/sh\n");
-  chmodSync(join(dir, "bin/npm"), 0o755);
-  const { AGENT_CORE_CONFIG, ...env } = process.env;
-  env.PATH = `${join(dir, "bin")}:${env.PATH}`;
+  const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
+  const env = { ...rest, PATH: [join(REPO, "test/fake-cargo"), join(REPO, "test/fake-npm"), rest.PATH].join(":") };
   const apply = () => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), "apply", "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
   return { dir, profile, put, compose, apply, share: join(dir, ".local/share/agent-core") };
 }
