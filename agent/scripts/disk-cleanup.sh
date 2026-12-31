@@ -196,7 +196,7 @@ find "$HOME/Library/Application Support/com.docker.install" -maxdepth 1 -name in
 # 홈의 package.json(packageManager) 때문에 yarn 이 막히고, / 에서는 pnpm 이 임시 파일을 못 써서 TMPDIR 에서 실행한다.
 cd "${TMPDIR:-/tmp}"
 npm cache clean --force
-yarn cache clean
+if command -v yarn >/dev/null; then yarn cache clean; fi
 pnpm store prune
 
 after=$(avail)
