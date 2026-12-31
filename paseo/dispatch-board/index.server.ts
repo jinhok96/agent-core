@@ -741,6 +741,8 @@ export default function contribute(server: PluginServerContext) {
       }
     }
   };
+  // 도구나 다른 창이 프로젝트를 고쳐도 세션 카드의 자동 프로젝트를 다시 맞춘다.
+  const offProjects = onFileChange((kind) => kind === "projects" && syncSoon());
   const offBoardDue = onFileChange((kind) => kind === "board" && void checkDue());
   // 평일 주간 한도 훅이 세션을 멈추면 바로 자동 이어하기 예정으로 옮긴다.
   mkdirSync(budgetStopDir(), { recursive: true });
@@ -786,6 +788,7 @@ export default function contribute(server: PluginServerContext) {
     stopWebhooks();
     stopDeployStatus();
     if (dueTimer) clearTimeout(dueTimer);
+    offProjects();
     offBoardDue();
     budgetStopWatch.close();
     removeArchive();

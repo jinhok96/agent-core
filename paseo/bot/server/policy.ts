@@ -15,7 +15,7 @@ const UNDOABLE = new Set([
   "archive_agent", "archive_workspace", "session_archive", "create_agent", "create_workspace", "rename_workspace", "update_workspace", "update_agent",
   "send_agent_prompt", "cancel_agent", "subscribe_agent", "unsubscribe_agent", "session_schedule_resume",
   "create_schedule", "update_schedule", "pause_schedule", "resume_schedule", "run_schedule_once", "create_heartbeat",
-  "board_add", "board_update", "board_start", "notes_write", "notes_move", "notes_delete", "usage_review_comment", "review_comment",
+  "board_add", "board_update", "board_start", "projects_save", "notes_write", "notes_move", "notes_delete", "usage_review_comment", "review_comment",
   "bot_remember", "bot_forget",
 ]);
 /** 묻는 세션에 보내는 승낙은 무엇을 허락하는지 글에 없다. 봇이 넘겨짚어 대신 허락하지 않게 묻는다. */
