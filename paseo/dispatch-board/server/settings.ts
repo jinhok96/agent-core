@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OTHER_PROJECT_LABEL } from "../shared/contracts";
 import { SETTINGS } from "./core/config";
 import { expandHome } from "./core/system";
 
@@ -54,6 +55,7 @@ export const settings = z
     appNames: z.record(z.string(), z.string()).default({}),
     launchdPrefix: z.string().default(""),
     usageReviewProject: z.string().optional(),
+    otherProjectName: z.string().trim().min(1).default(OTHER_PROJECT_LABEL),
     webhookRepos: z.array(z.string()).default([]),
     stories: z.object({ name: z.string(), repo: path, registry: z.string() }).optional(),
     deploy: z.object({ apps: appDeploy.optional(), targets: z.array(target).default([]) }).prefault({}),

@@ -19,16 +19,24 @@ export function useUserProjects() {
   return usePushedQuery("projects", PROJECTS_KEY, () => list({}));
 }
 
+interface ProjectNames {
+  projects: readonly UserProject[];
+  other: string;
+}
+
+/** 프로젝트 없는 세션 카드의 이름. */
+export const otherName = (projects: ProjectNames | undefined) => projects?.other ?? OTHER_PROJECT_LABEL;
+
 /** 카드의 프로젝트 이름. 세션 없는 메모 카드는 null, 프로젝트가 없거나 지워졌으면 「기타」. */
-export function cardProjectName(card: Pick<BoardCard, "sessionId" | "project" | "projectManual">, projects: readonly UserProject[] | undefined) {
+export function cardProjectName(card: Pick<BoardCard, "sessionId" | "project" | "projectManual">, projects: ProjectNames | undefined) {
   if (!card.sessionId && !card.projectManual && !card.project) return null;
-  return projects?.find((p) => p.id === card.project)?.name ?? OTHER_PROJECT_LABEL;
+  return projects?.projects.find((p) => p.id === card.project)?.name ?? otherName(projects);
 }
 
 /** 프로젝트 배지. 「기타」는 흐리게 그린다. */
 export function ProjectBadge({ theme, name }: { theme: PluginTheme; name: string | null }) {
+  const other = name === otherName(useUserProjects().data);
   if (!name) return null;
-  const other = name === OTHER_PROJECT_LABEL;
   return (
     <View
       style={{
@@ -286,7 +294,7 @@ export function ProjectsScreen({ theme, layout }: PluginScreenProps) {
               }}
             />
           ) : (
-            <Empty theme={theme} text="아직 프로젝트가 없습니다. 「새 프로젝트」로 만드세요. 프로젝트가 없으면 모든 세션이 「기타」로 보입니다." />
+            <Empty theme={theme} text={`아직 프로젝트가 없습니다. 「새 프로젝트」로 만드세요. 프로젝트가 없으면 모든 세션이 「${otherName(query.data)}」로 보입니다.`} />
           )
         ) : (
           <Empty theme={theme} text={query.error ? `프로젝트를 못 읽었습니다: ${String(query.error)}` : "불러오는 중..."} />

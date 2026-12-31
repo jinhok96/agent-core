@@ -418,7 +418,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(setKeepGoingRpc, (input, { paseo }) => (attach(), setKeepGoing(paseo, input)));
   server.handle(stopAutoResumeRpc, (input, { paseo }) => stopAutoResume(paseo, input));
   server.handle(listActivity, async () => ({ items: getActivity(), subagents: getSubagents() }));
-  server.handle(listUserProjects, async (_input, { paseo }) => ({ projects: await loadProjects(), repos: await listRepoCandidates(paseo) }));
+  server.handle(listUserProjects, async (_input, { paseo }) => ({ projects: await loadProjects(), repos: await listRepoCandidates(paseo), other: settings.otherProjectName }));
   server.handle(openRepoProject, async (input, { paseo }) => ({ workspaceId: (await paseo.workspaces.open(input.path)).id }));
   server.handle(saveUserProjects, async (input) => {
     attach();
