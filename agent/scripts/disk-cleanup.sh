@@ -10,7 +10,8 @@
 # 머지 여부와 별개로, paseo 워크트리는 에이전트가 모두 보관됐고 그 상위 세션도 살아 있지 않으면 미커밋·미푸시·사용 중 조건만 보고 지운다
 # (아래 「paseo 워크트리」 단계). 도는 프로세스는 끄지 않는다.
 
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# 맨 앞은 레포 소유자에 맞는 계정으로 부르는 gh 래퍼다. 없으면 gh 는 활성 계정만 써서 다른 계정의 비공개 레포를 읽지 못한다.
+export PATH="$HOME/.local/share/agent-core/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 exec >>"$HOME/Library/Logs/disk-cleanup.log" 2>&1
 
 avail() { df -k /System/Volumes/Data | awk 'NR==2{print $4}' }
