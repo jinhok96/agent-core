@@ -1,0 +1,340 @@
+// dispatch-board 의 서버 코드가 이 운영체제에서 도는지. 포트·서버·워크트리는 진짜 프로세스와 git 으로 본다.
+import assert from "node:assert/strict";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import fs, { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { REPO } from "../fakes.mjs";
+import { BIN, command, context, HOME, load, put, WINDOWS } from "./setup.mjs";
+
+const SHARE = join(HOME, ".local/share/agent-core");
+const LINUX = process.platform === "linux";
+// 워크트리 샌드박스 안에서는 setuid 인 ps 를 실행할 수 없다.
+const NO_PS = !WINDOWS && spawnSync("ps", ["-p", "1"]).error && "여기서는 ps 를 실행할 수 없다";
+const HOUR_AGO = new Date(Date.now() - 3_600_000).toISOString();
+// 홈에 든 한글을 lsof 가 \\x 로 바꿔 내지 않게 한다.
+process.env.LC_ALL = "C.UTF-8";
+for (const key of Object.keys(process.env)) if (/^(GIT_|PASEO_)/.test(key)) delete process.env[key];
+
+// 데이터 파일을 지켜보는 watch 는 플러그인이 내려갈 때까지 열려 있다. 그것이 테스트가 끝나는 것을 막지 않게 한다.
+const { watch } = fs;
+fs.watch = (...args) => watch(...args).unref();
+syncBuiltinESMExports();
+
+if (WINDOWS) {
+  mkdirSync(join(SHARE, "bin"), { recursive: true });
+  execFileSync("rustc", ["--edition", "2024", "-C", "debuginfo=0", "-o", join(SHARE, "bin/win-procs.exe"), join(REPO, "bin/win-procs.rs")]);
+}
+const server = (name) => load(`dispatch-board/server/${name}.ts`);
+const { openPaths, fullPath, samePath } = await server("paths");
+openPaths(context("dispatch-board"));
+
+const children = [];
+after(() => children.forEach((child) => child.kill()));
+function start(file, args, options) {
+  const child = spawn(file, args, { stdio: ["ignore", "pipe", "inherit"], ...options, env: { ...process.env, ...options.env } });
+  children.push(child);
+  return child;
+}
+const SERVE = "require('node:http').createServer().listen(Number(process.env.PORT ?? 0), '127.0.0.1', function () { console.log(this.address().port) })";
+/** 포트를 열고 기다리는 진짜 서버. */
+async function serve(cwd, env = {}, ...args) {
+  mkdirSync(cwd, { recursive: true });
+  const child = start(process.execPath, ["-e", SERVE, ...args], { cwd, env });
+  return { child, port: Number(String((await once(child.stdout, "data"))[0])) };
+}
+const alive = ({ child }) => child.exitCode === null && child.signalCode === null;
+const until = async (ok) => {
+  for (let tries = 0; !(await ok()); tries++) {
+    assert.ok(tries < 200, "시간 초과");
+    await new Promise((wait) => setTimeout(wait, 50));
+  }
+};
+
+/** 데몬 API 대역. 세션과 워크스페이스 목록을 그대로 준다. */
+const daemon = ({ agents = [], workspaces = [], ...rest }) => ({
+  agents: { list: async () => ({ entries: agents.map((agent) => ({ agent })) }), ref: (id) => ({ refresh: async () => ({ agent: agents.find((a) => a.id === id) }) }) },
+  workspaces: { list: async () => ({ entries: workspaces }), ref: (id) => ({ refresh: async () => workspaces.find((w) => w.id === id) ?? null }) },
+  ...rest,
+});
+
+test("gh 는 설치된 래퍼로 부르고, 레포를 주면 GH_REPO 로 넘긴다", async () => {
+  delete process.env.GH_REPO;
+  command(join(SHARE, "bin/gh"), 'console.log("wrapper", process.env.GH_REPO ?? "none", ...process.argv.slice(2));');
+  const { cli } = await server("exec");
+  assert.equal(await cli("gh", ["api", "graphql"], { repo: "octo/r" }), "wrapper octo/r api graphql\n");
+  assert.equal(await cli("gh", ["pr", "list"]), "wrapper none pr list\n");
+});
+
+test("소유자별로 나누고 순서를 지킨다", async () => {
+  const { groupByOwner } = await server("exec");
+  assert.deepEqual(groupByOwner(["acme/a", "octo/b", "Acme/c"], (slug) => slug.split("/")[0]), [["acme/a", "Acme/c"], ["octo/b"]]);
+});
+
+test("홈 폴더 아래에서 띄운 서버의 포트·폴더·명령줄·환경 변수를 읽는다", async () => {
+  const { listDevServers, readEnv, commandOf, winProcs } = await server("ports");
+  const cwd = join(HOME, "서버 폴더");
+  const inside = await serve(cwd, { PASEO_TERMINAL_ID: "t-1" }, "storybook");
+  const outside = await serve(REPO);
+  const { servers } = await listDevServers();
+  assert.deepEqual(servers.find((s) => s.port === inside.port), { port: inside.port, pid: inside.child.pid, command: "node", cwd });
+  assert.ok(!servers.some((s) => s.port === outside.port));
+  if (!NO_PS) assert.match(await commandOf(inside.child.pid), /storybook/);
+  if (!NO_PS && !LINUX) assert.deepEqual(await readEnv(inside.child.pid, "PASEO_TERMINAL_ID", "PASEO_NONE"), ["t-1", null]);
+  if (WINDOWS) assert.ok((await winProcs()).every((found) => !("env" in found)), "환경 변수가 함께 나왔다");
+  inside.child.kill();
+  await once(inside.child, "exit");
+  assert.ok(!(await listDevServers()).servers.some((s) => s.port === inside.port));
+  assert.deepEqual(await readEnv(inside.child.pid, "PASEO_TERMINAL_ID"), [null]);
+});
+
+test("보관된 세션이 남긴 서버만 끈다", { skip: NO_PS || (LINUX && "ps 가 환경 변수를 내지 않는다") }, async () => {
+  const { findLeftoverServers, stopLeftoverServers } = await server("leftover-servers");
+  const agents = [
+    { id: "s-done", status: "idle", archivedAt: HOUR_AGO, workspaceId: "s-w1" },
+    { id: "s-child", status: "idle", archivedAt: HOUR_AGO, workspaceId: "s-w2", parentAgentId: "s-live" },
+    { id: "s-live", status: "idle", archivedAt: null, workspaceId: "s-w3" },
+    { id: "s-now", status: "idle", archivedAt: new Date().toISOString(), workspaceId: "s-w4" },
+  ];
+  const paseo = daemon({ agents, workspaces: [{ id: "s-w3" }] });
+  const cwd = join(HOME, "남은 서버");
+  const left = await serve(cwd, { PASEO_AGENT_ID: "s-done", PASEO_WORKSPACE_ID: "s-w1" });
+  const terminal = await serve(cwd, { PASEO_WORKSPACE_ID: "s-w1" });
+  const kept = [
+    await serve(cwd, { PASEO_AGENT_ID: "s-child" }), // 살아 있는 상위 세션이 쓸 수 있다.
+    await serve(cwd, { PASEO_AGENT_ID: "s-live" }),
+    await serve(cwd, { PASEO_AGENT_ID: "s-now" }),
+    await serve(cwd, { PASEO_AGENT_ID: "s-unknown" }),
+    await serve(cwd),
+  ];
+  const pids = (found) => found.map((s) => s.pid).sort();
+  assert.deepEqual(pids(await findLeftoverServers(paseo)), pids([left.child, terminal.child]));
+  await stopLeftoverServers(paseo);
+  await until(() => !alive(left) && !alive(terminal));
+  assert.ok(kept.every(alive), "남겨야 할 서버를 껐다");
+  assert.deepEqual(await findLeftoverServers(paseo), []);
+});
+
+const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
+const repo = join(HOME, "repos", "app");
+const worktrees = join(HOME, ".paseo", "worktrees", "r1");
+function makeRepo() {
+  if (existsSync(repo)) return;
+  mkdirSync(repo, { recursive: true });
+  execFileSync("git", ["init", "-q", "--bare", join(HOME, "origin.git")]);
+  git(repo, "init", "-q", "-b", "main");
+  put(join(repo, ".gitignore"), "node_modules\n.env\n");
+  put(join(repo, "src", "a.txt"), "a\n");
+  git(repo, "add", ".");
+  git(repo, "commit", "-qm", "처음");
+  git(repo, "remote", "add", "origin", join(HOME, "origin.git"));
+  git(repo, "push", "-q", "origin", "main");
+}
+function worktree(name) {
+  makeRepo();
+  const dir = join(worktrees, name);
+  git(repo, "worktree", "add", "-q", "-b", name, dir, "origin/main");
+  put(join(dir, ".env"), "A=1\n");
+  put(join(dir, "node_modules", "pkg", "index.js"), "");
+  return dir;
+}
+
+test("끝난 하위 세션의 워크트리만 치우고, 쓰는 중이거나 커밋 안 한 작업이 있으면 남긴다", { skip: NO_PS }, async () => {
+  const { findLeftoverWorktrees, removeLeftoverWorktrees } = await server("leftover-worktrees");
+  const names = ["a1", "a1b", "named", "dirty", "ahead", "live", "top"];
+  const [a1, a1b, named, dirty, ahead, live, top] = names.map(worktree);
+  // 끝난 워크트리의 node_modules 는 바깥 폴더로 이어진 연결과 긴 경로를 품는다. 연결 너머는 남아야 한다.
+  const shared = put(join(HOME, "공용", "keep.txt"), "남음");
+  symlinkSync(join(HOME, "공용"), join(a1, "node_modules", "linked"), "junction");
+  put(join(a1, "node_modules", ...Array(8).fill("d".repeat(40)), "deep.js"), "");
+  start(process.execPath, ["-e", "setInterval(() => {}, 1e6)"], { cwd: join(a1b, "src") });
+  start(process.execPath, ["-e", "setInterval(() => {}, 1e6)", WINDOWS ? join(named, "src").replaceAll("\\", "/").toUpperCase() : join(named, "src")], { cwd: HOME });
+  put(join(dirty, "새 파일.txt"), "");
+  put(join(ahead, "b.txt"), "b\n");
+  git(ahead, "add", "b.txt");
+  git(ahead, "commit", "-qm", "푸시 안 함");
+  const workspaces = names.map((name) => ({ id: `w-${name}`, workspaceKind: "worktree", workspaceDirectory: name === "a1" ? join("~", ".paseo", "worktrees", "r1", name) : join(worktrees, name) }));
+  const agents = names.map((name) => ({ id: name, status: "idle", cwd: join(worktrees, name), workspaceId: `w-${name}`, archivedAt: name === "live" ? null : HOUR_AGO, parentAgentId: name === "top" ? null : "parent" }));
+  const paseo = daemon({ agents, workspaces });
+  // 데몬은 워크스페이스나 폴더로 걸러 준다.
+  paseo.agents.list = async ({ filter }) => ({ entries: agents.filter((a) => a.workspaceId === filter.workspaceId || a.cwd === filter.cwd).map((agent) => ({ agent })) });
+
+  await until(async () => (await findLeftoverWorktrees(paseo)).length === 3); // 띄운 프로세스가 목록에 나올 때까지
+  const found = await findLeftoverWorktrees(paseo);
+  assert.deepEqual(found.map(({ dir, unsaved }) => [dir, unsaved]), [[a1, false], [dirty, true], [ahead, true]]);
+  await removeLeftoverWorktrees(paseo);
+  assert.ok(!existsSync(a1) && !existsSync(`${a1}.removing`));
+  assert.equal(readFileSync(shared, "utf8"), "남음");
+  assert.ok(!git(repo, "worktree", "list", "--porcelain").split("\n").some((line) => line.endsWith("/a1")), "git 에 기록이 남았다");
+  for (const dir of [dirty, ahead]) assert.ok(existsSync(join(dir, ".env")) && !existsSync(join(dir, "node_modules")), dir);
+  assert.ok(existsSync(join(dirty, "새 파일.txt")) && existsSync(join(ahead, "b.txt")));
+  for (const dir of [a1b, named, live, top]) assert.ok(existsSync(join(dir, "node_modules", "pkg", "index.js")), dir);
+});
+
+test("Windows: 목록으로는 알 수 없어도 파일을 연 프로세스가 있으면 워크트리를 하나도 지우지 않는다", { skip: !WINDOWS && "파일을 열어도 폴더를 지울 수 있다" }, async () => {
+  const { removeLeftoverWorktrees } = await server("leftover-worktrees");
+  const dir = worktree("opened");
+  const child = start(process.execPath, ["-e", "require('node:fs').openSync(process.env.OPENED); console.log(1); setInterval(() => {}, 1e6)"], { cwd: HOME, env: { OPENED: join(dir, "src", "a.txt") } });
+  await once(child.stdout, "data");
+  const agents = [{ id: "opened", status: "idle", cwd: dir, workspaceId: "w-opened", archivedAt: HOUR_AGO, parentAgentId: "parent" }];
+  const paseo = daemon({ agents, workspaces: [{ id: "w-opened", workspaceKind: "worktree", workspaceDirectory: dir }] });
+  await removeLeftoverWorktrees(paseo);
+  for (const path of [".env", "src/a.txt", "node_modules/pkg/index.js"]) assert.ok(existsSync(join(dir, path)), path);
+  assert.equal(git(dir, "status", "--porcelain"), "");
+  child.kill();
+  await once(child, "exit");
+  await removeLeftoverWorktrees(paseo);
+  assert.ok(!existsSync(dir));
+});
+
+test("package.json 의 dev 를 로그인 셸로 켜고 그 포트를 찾아낸다", { skip: NO_PS || (LINUX && "zsh 와 환경 변수를 내는 ps 가 없다") }, async (t) => {
+  const { startApp, getAppServers, stopApp } = await server("app-servers");
+  command(join(HOME, ".local/bin/paseo"), "console.log('[]')");
+  if (!WINDOWS) command(join(BIN, "paseo"), "console.log('[]')");
+  const dir = join(HOME, "repos", "web");
+  put(join(dir, "package.json"), JSON.stringify({ scripts: { dev: "node server.js" } }));
+  put(join(dir, "server.js"), SERVE);
+  const terminals = [];
+  const paseo = daemon({});
+  paseo.workspaces.ref = () => ({
+    refresh: async () => ({ workspaceDirectory: dir }),
+    terminals: {
+      list: async () => ({ entries: terminals }),
+      create: async ({ name, command, args }) => {
+        const child = start(command, args, { cwd: dir, env: { PASEO_TERMINAL_ID: "t-dev" }, detached: !WINDOWS, stdio: "ignore" });
+        terminals.push({ id: "t-dev", name, child });
+      },
+    },
+  });
+  const stop = async () => {
+    const [terminal] = terminals.splice(0);
+    if (WINDOWS) execFileSync("taskkill", ["/PID", String(terminal.child.pid), "/T", "/F"], { stdio: "ignore" });
+    else process.kill(-terminal.child.pid);
+  };
+  t.after(() => terminals.length && stop());
+  paseo.terminals = { ref: () => ({ kill: stop }) };
+  const target = { workspaceId: "w", name: "dev" };
+  assert.equal((await getAppServers(paseo, "w")).apps[0].state, "off");
+  const { port, failed } = await startApp(paseo, target);
+  assert.equal(failed, null);
+  assert.ok(port > 0);
+  assert.deepEqual((await getAppServers(paseo, "w")).apps.map(({ name, state, outside }) => [name, state, outside]), [["dev", "on", false]]);
+  await stopApp(paseo, target);
+  await until(async () => (await getAppServers(paseo, "w")).apps[0].state === "off");
+  // 세션이 터미널이나 명령으로 직접 띄운 서버도 알아본다.
+  const own = await serve(dir);
+  assert.deepEqual((await getAppServers(paseo, "w")).apps.map(({ port, outside }) => [port, outside]), [[own.port, true]]);
+});
+
+test("PR 웹훅 전달기를 붙이고, 내려갈 때 gh 가 띄운 프로세스까지 끈다", async () => {
+  const beat = join(HOME, "beat");
+  command(join(SHARE, "bin/gh"), `
+    import { spawn } from "node:child_process";
+    if (process.argv[2] === "api") console.log(7);
+    else {
+      spawn(process.execPath, ["-e", ${JSON.stringify(`setInterval(() => require("node:fs").writeFileSync(${JSON.stringify(beat)}, String(Date.now())), 50)`)}], { stdio: "ignore" });
+      console.log("Forwarding Webhook events");
+    }`);
+  const { startPrWebhooks, forwardRepos, isForwarded } = await server("pr-webhook");
+  const nothing = () => {};
+  const stop = startPrWebhooks({ onPr: nothing, onConnect: nothing, onDisconnect: nothing, onDependabotPr: nothing, onWorkflowRun: nothing });
+  forwardRepos(["octo/r"]);
+  await until(() => isForwarded("octo/r") && existsSync(beat));
+  stop();
+  await new Promise((wait) => setTimeout(wait, 1500));
+  const last = statSync(beat).mtimeMs;
+  await new Promise((wait) => setTimeout(wait, 500));
+  assert.equal(statSync(beat).mtimeMs, last, "아직 돌고 있다");
+});
+
+test("Tailscale 의 https 연결을 읽는다", { skip: NO_PS }, async () => {
+  command(join(SHARE, "bin/tailscale"), `
+    const serve = process.argv.includes("serve");
+    console.log(JSON.stringify(serve ? { TCP: { 13105: { HTTPS: true } }, Web: { "pc.example.com:13105": { Handlers: { "/": { Proxy: "http://127.0.0.1:3105" } } } } } : { BackendState: "Running", Self: { DNSName: "pc.example.com." }, CertDomains: ["pc.example.com"] }));`);
+  const { tailscaleStatus } = await server("tailscale");
+  assert.deepEqual(await tailscaleStatus(), { host: "pc.example.com", error: null, serves: [{ httpsPort: 13105, url: "https://pc.example.com:13105/", target: "http://127.0.0.1:3105" }] });
+});
+
+test("워크트리 샌드박스는 Windows 에서 감싸지 않는다", async () => {
+  const { worktreeSandbox } = await server("sandbox");
+  const cwd = worktree("sandboxed");
+  assert.equal((await worktreeSandbox({ provider: "claude", cwd }))?.wrap[0], WINDOWS ? undefined : "/usr/bin/sandbox-exec");
+});
+
+test("워크트리에서 연 세션도 원본 레포의 프로젝트로 본다", async () => {
+  const { resolveProject, listRepoCandidates } = await server("projects");
+  const { settings } = await server("settings");
+  makeRepo();
+  assert.equal(settings.reposDir, join(HOME, "repos"));
+  assert.deepEqual(await listRepoCandidates(daemon({})), [repo]);
+  const projects = [{ id: "other", name: "다른 것", main: join(HOME, "repos", "web"), subs: [] }, { id: "app", name: "앱", main: repo, subs: [] }];
+  assert.equal(await resolveProject(projects, worktree("project")), "app");
+  assert.equal(await resolveProject(projects, join(worktrees, "지워진 것", "src")), "app");
+});
+
+test("세션이 적은 경로를 절대 경로로 바꾼다", () => {
+  assert.equal(fullPath("~/a/b.html"), join(HOME, "a", "b.html"));
+  assert.equal(fullPath("b", join(HOME, "a")), join(HOME, "a", "b"));
+  assert.ok(samePath(HOME, HOME) && !samePath(HOME, join(HOME, "a")));
+  if (!WINDOWS) return assert.equal(fullPath("/c/a"), "/c/a");
+  assert.equal(fullPath("/c/Users/runner/a.html"), "c:\\Users\\runner\\a.html");
+  assert.equal(fullPath("C:/Users/runner"), "C:\\Users\\runner");
+  assert.ok(samePath("c:/Repo", "C:\\repo\\"));
+});
+
+test("화면과 함께 쓰는 경로 함수는 어느 컴퓨터의 경로든 받는다", async () => {
+  const { fileName, pathWithin, repoName, shortHome } = await load("dispatch-board/shared/paths.ts");
+  for (const [path, name] of [["/a/b.ts", "b.ts"], ["/a/b/", "b"], ["C:\\a\\b.ts", "b.ts"], ["C:/a/b\\", "b"], ["~\\a\\b", "b"], ["/a/b\\c", "b\\c"]]) assert.equal(fileName(path), name, path);
+  for (const cwd of ["/Users/runner/repos/app", "/Users/runner/repos/app/.claude/worktrees/x/src", "C:\\Users\\runner\\repos\\app", "C:\\Users\\runner\\repos\\app\\.claude\\worktrees\\x"]) assert.equal(repoName(cwd), "app", cwd);
+  assert.deepEqual(["/Users/runner/a", "C:\\Users\\runner\\a", "/opt/Users/runner"].map(shortHome), ["~/a", "~\\a", "/opt/Users/runner"]);
+  assert.equal(pathWithin("/a/b/c", "/a/"), "b/c");
+  assert.equal(pathWithin("/a", "/a"), "");
+  assert.equal(pathWithin("/ab", "/a"), null);
+  assert.equal(pathWithin("/A/b", "/a"), null);
+  assert.equal(pathWithin("c:\\Repo\\src\\a.ts", "C:/repo"), "src/a.ts");
+});
+
+test("답변에 적힌 HTML 파일을 찾아 레포 안의 자산만 실어 준다", async () => {
+  const { htmlPathsIn } = await load("dispatch-board/shared/html-file.ts");
+  assert.deepEqual(htmlPathsIn("`~/a.html` (C:\\b\\c.html) [보기](C:/d/e.htm) https://x.y/z.html"), ["~/a.html", "C:\\b\\c.html", "C:/d/e.htm"]);
+  makeRepo();
+  put(join(repo, "out", "style.css"), "body { color: red }");
+  put(join(HOME, "밖.css"), "body { color: blue }");
+  const page = put(join(repo, "out", "page.html"), '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="/out/style.css"><link rel="stylesheet" href="../../../밖.css">');
+  const { readHtmlFile } = await server("html-file");
+  const { html } = await readHtmlFile({ path: page });
+  assert.equal(html.match(/color: red/g).length, 2);
+  assert.ok(!html.includes("color: blue"));
+});
+
+test("컴포넌트를 esbuild 로 묶어 카드로 띄운다", async () => {
+  put(join(HOME, ".paseo/config.json"), JSON.stringify({ plugins: { "dispatch-board": { path: join(REPO, ".build/core/dispatch-board") } } }));
+  const dir = join(HOME, "컴포넌트");
+  const stub = "export const jsx = 1, jsxs = 1, Fragment = 1, createElement = 1, createRoot = 1;";
+  for (const file of ["react/index.js", "react/jsx-runtime.js", "react-dom/client.js"]) put(join(dir, "node_modules", file), stub);
+  const entry = put(join(dir, "badge.tsx"), 'export const Badge = ({ tone }: { tone: "red" | "blue" }) => <b className={`묶음 ${tone}`} />;');
+  const { componentPlayground } = await server("playground");
+  const rows = [];
+  const paseo = { agents: { ref: () => ({ timeline: { append: async (row) => rows.push(row) }, refresh: async () => null, setMetadata: async () => {} }) } };
+  const result = await componentPlayground.execute({ title: "배지", entry, exportName: "Badge" }, { agent: { id: "a" }, paseo });
+  assert.ok(!result.isError, result.text);
+  assert.deepEqual(rows[0].data.controls.map(({ name, options }) => [name, options]), [["tone", ["red", "blue"]]]);
+});
+
+test("Windows: 줄바꿈이 든 글과 CRLF 파일, 파일 이름에 못 쓰는 글자를 다룬다", { skip: !WINDOWS && "Windows 에만 있는 차이" }, async () => {
+  const { updateSchedule } = await server("schedules");
+  const updated = [];
+  await updateSchedule({ schedules: { update: async (...args) => updated.push(args) } }, { id: "s1", name: "", cron: "0 9 * * *", timezone: "Asia/Seoul", prompt: "첫 줄\n둘째 줄" });
+  assert.deepEqual(updated, [["s1", { name: null, prompt: "첫 줄\n둘째 줄", cadence: { type: "cron", expression: "0 9 * * *", timezone: "Asia/Seoul" } }]]);
+
+  const { getEditApprovals } = await server("edit-approval");
+  const file = put(join(HOME, "crlf.txt"), "a\r\nb\r\n");
+  const pendingPermissions = [{ id: "p", kind: "tool", name: "Edit", input: { file_path: file, old_string: "a\nb", new_string: "c" } }];
+  const { items } = await getEditApprovals(daemon({ agents: [{ id: "e", cwd: HOME, pendingPermissions }] }), { agentId: "e" });
+  assert.deepEqual([items[0].error, items[0].after], [null, "c\n"]);
+
+  const { attachmentPath } = await server("board");
+  assert.ok(attachmentPath("card", { id: "12345678", name: "화면 9:41?.png" }).endsWith("12345678-화면 9_41_.png"));
+});
