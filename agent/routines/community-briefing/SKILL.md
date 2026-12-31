@@ -11,7 +11,7 @@ description: 매일 08시, 디시 AI 활용 갤러리에 지난 24시간 올라�
 
 - 기간: 어제 08:00 ~ 오늘 08:00 (Asia/Seoul). 늦게 돌더라도 이 기간을 쓴다.
 - 누락된 날 채우기: `mcp__paseo__notes_list` 로 `커뮤니티/` 를 보고, 오늘 전 7일(오늘-7 ~ 어제) 중 `커뮤니티/<날짜>.md` 가 없는 날을 찾는다(사용량 한도 등으로 루틴이 실패한 날). `커뮤니티/` 에 있는 가장 이른 날짜 파일보다 이른 날은 세지 않는다(파일이 하나도 없으면 오늘 것만 쓴다). 누락된 날 D 의 기간은 D-1 08:00 ~ D 08:00 이고, 오늘 브리핑과 함께 그 날짜 파일로 따로 쓴다.
-- 작업 폴더: `W=$(mktemp -d /tmp/community-briefing.XXXX)`.
+- 작업 폴더: `W=$(mktemp -d /tmp/community-briefing.XXXX)`. Windows 는 이어서 `W=$(cygpath -m "$W")` 를 한다(Git Bash 의 `/tmp` 를 Read·Write·node 는 다른 폴더로 읽는다).
 
 ## 2. 목록 수집
 

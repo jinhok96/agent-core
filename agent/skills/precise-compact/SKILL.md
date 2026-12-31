@@ -52,6 +52,7 @@ description: '컨텍스트를 정밀하게 compact 한다. 기계로 뽑을 수 
    python3 ~/.claude/scripts/compact/hook.py queued "<재개할 일 한 줄, 없으면 빈 문자열>" && \
      paseo send "$PASEO_AGENT_ID" --no-wait --prompt "/compact 정밀 compact"
    ```
+   Windows 의 Git Bash 는 `/` 로 시작하는 인자를 폴더 경로로 바꾸므로 `paseo` 앞에 `MSYS_NO_PATHCONV=1` 을 붙인다.
 
    `/compact` 는 모델 턴을 만들지 않는다. 남은 일(받은 지시, 끝나지 않은 단계, 보내야 할 보고)이 있으면 반드시 재개할 일로
    넘긴다. 그러면 compact 뒤 restore 훅이 `[compact 뒤 재개] <재개할 일>` 메시지로 세션을 다시 깨운다. 넘기지 않으면 누가
