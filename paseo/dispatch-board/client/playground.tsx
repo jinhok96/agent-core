@@ -33,8 +33,10 @@ const inline = (js: string) => js.replace(/<\/(script)/gi, "<\\/$1");
 
 function frameDocument(js: string, css: string) {
   return `<style>html,body{margin:0;background:#fff}#root{padding:16px}
-.pg-row{display:flex;flex-wrap:wrap;gap:12px}
-.pg-cell{flex:1 1 200px;min-width:0;box-sizing:border-box;padding:12px;border-radius:10px;box-shadow:inset 0 0 0 1px #dfe2e6;cursor:pointer;transition:box-shadow .15s}
+.pg-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));grid-auto-rows:1fr;gap:12px}
+/* 넷이 한 줄에 못 들어가면 3+1 대신 2×2 */
+@media (min-width:444px) and (max-width:867px){.pg-row:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pg-cell{min-width:0;box-sizing:border-box;padding:12px;border-radius:10px;box-shadow:inset 0 0 0 1px #dfe2e6;cursor:pointer;transition:box-shadow .15s}
 .pg-cell:hover{box-shadow:inset 0 0 0 1px #9aa1ab}
 .pg-cell[data-on="1"]{box-shadow:inset 0 0 0 2px #2f6fed}
 .pg-label{margin-bottom:12px;font:500 12px/16px system-ui,sans-serif;color:#5c6470}</style>
