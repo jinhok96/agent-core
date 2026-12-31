@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { lintCommits, lintTree, rules } from "../lib/lint.mjs";
 import { mergeShared } from "../lib/install.mjs";
-import { mergeSettings, readFiles } from "../lib/profile.mjs";
+import { ROLES, mergeSettings, readFiles } from "../lib/profile.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // 훅 안에서 돌면 git 이 GIT_DIR·GIT_INDEX_FILE 을 넘겨 임시 레포 대신 이 레포를 건드리므로 지운다.
@@ -118,6 +118,22 @@ test("더는 넣지 않는 칸을 사용자가 고쳤으면 그 값을 남긴다
   const blocked = [];
   assert.deepEqual(mergeShared({ a: 1, b: { c: 1 }, d: [1] }, {}, { a: 2, b: { c: 1 }, d: [1, 2] }, blocked), { a: 2, d: [2] });
   assert.deepEqual(blocked, []);
+});
+
+test("모든 모델 역할을 실제 모델로 바꾸고, 그 서비스의 스킬을 함께 설치한다", (t) => {
+  const { profile, target, run } = sandbox(t);
+  mkdirSync(join(profile, "agents"), { recursive: true });
+  const config = JSON.parse(readFileSync(join(profile, "profile.json"), "utf8"));
+  const models = { main: "m-main", mid: "m-mid", small: "m-small", review: "m-review" };
+  writeFileSync(join(profile, "profile.json"), JSON.stringify({ ...config, models }));
+  for (const role of Object.keys(models)) writeFileSync(join(profile, `agents/x-${role}.md`), `---\nmodel: ${role}\n---\n`);
+  assert.equal(run("apply").status, 0);
+  for (const [role, model] of Object.entries(models)) assert.match(readFileSync(join(target, `agents/x-${role}.md`), "utf8"), new RegExp(`^model: ${model}$`, "m"));
+  for (const path of readFiles(join(target, "agents")).keys()) assert.doesNotMatch(readFileSync(join(target, "agents", path), "utf8"), new RegExp(`^model: *(${ROLES.join("|")}) *$`, "m"), path);
+  assert.ok(existsSync(join(target, "skills/claude-update-check/SKILL.md")));
+  const { mid, ...missing } = models;
+  writeFileSync(join(profile, "profile.json"), JSON.stringify({ ...config, models: missing }));
+  assert.match(run("plan").stderr, /models\.mid/);
 });
 
 test("훅은 소스가 바뀌었을 때만 빌드하고, 설정이 틀리면 설치가 실패한다", (t) => {

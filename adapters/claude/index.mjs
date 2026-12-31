@@ -2,18 +2,19 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { mergeSettings, readFiles, readSettings } from "../../lib/profile.mjs";
+import { ROLES, mergeSettings, readFiles, readSettings } from "../../lib/profile.mjs";
 
 export const defaultTarget = ".claude";
+const ROLE = new RegExp(`^model: *(${ROLES.join("|")}) *$`, "m");
 
 /** 공통 한 벌을 Claude Code 가 읽는 파일로 바꾼다. */
 export function render({ files, instructions, models, hooks }, { coreDir, profileDir }) {
   const out = new Map();
   if (instructions.length) out.set("CLAUDE.md", { content: Buffer.from(`${instructions.join("\n\n")}\n`), mode: 0o644 });
   for (const [path, file] of files) {
-    // 에이전트의 model 칸은 역할 이름(main·small·review)이다. 실제 모델은 프로필이 정한다.
+    // 에이전트의 model 칸은 역할 이름(ROLES)이다. 실제 모델은 프로필이 정한다.
     const content = path.startsWith("agents/")
-      ? Buffer.from(file.content.toString().replace(/^model: *(main|small|review) *$/m, (_, role) => `model: ${models[role]}`))
+      ? Buffer.from(file.content.toString().replace(ROLE, (_, role) => `model: ${models[role]}`))
       : file.content;
     out.set(path, { content, mode: file.mode });
   }
