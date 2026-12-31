@@ -109,10 +109,23 @@ fn agent_labels(agent_id: &str) -> Value {
     }
     let db = home().join(".paseo/paseo.db");
     let sql = format!("select json_extract(record_json, '$.labels') from agents where id = '{agent_id}'");
-    exec("/usr/bin/sqlite3", &["-readonly", &db.to_string_lossy(), &sql], Duration::from_secs(2))
-        .ok()
+    read_db(&db.to_string_lossy(), &sql)
         .and_then(|out| serde_json::from_str(out.trim()).ok())
         .unwrap_or(Value::Null)
+}
+
+/// SQLite 를 읽기 전용으로 열어 첫 칸을 받는다. 못 읽으면 None.
+#[cfg(not(windows))]
+fn read_db(db: &str, sql: &str) -> Option<String> {
+    exec("/usr/bin/sqlite3", &["-readonly", db, sql], Duration::from_secs(2)).ok()
+}
+/// Windows 에는 sqlite3 명령이 없어 Python 의 것을 쓴다.
+#[cfg(windows)]
+fn read_db(db: &str, sql: &str) -> Option<String> {
+    const READ: &str = "import pathlib, sqlite3, sys\n\
+        row = sqlite3.connect(pathlib.Path(sys.argv[1]).absolute().as_uri() + '?mode=ro', uri=True).execute(sys.argv[2]).fetchone()\n\
+        sys.stdout.buffer.write((row and row[0] or '').encode())";
+    exec("python3", &["-I", "-c", READ, db, sql], Duration::from_secs(3)).ok()
 }
 
 fn is_routine(labels: &Value) -> bool {
@@ -199,7 +212,9 @@ fn decide_ask(message: &str, propose: bool, asked: &str) -> Option<bool> {
 // 코드 블록·인라인 코드·URL·경로를 뺀 본문에서 한글이 글자(한글+영문)의 20% 미만이고 영문이 20자 이상이면 영어로 본다.
 const KOREAN_REASON: &str = "[korean-guard] 마지막 메시지가 영어로 쓰였습니다. 사용자는 영어를 읽지 못합니다. 같은 내용을 한국어로 다시 쓰세요(코드·명령·에러 원문만 그대로). 도구는 다시 부르지 않습니다.";
 static URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https?://\S+").unwrap());
-static PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[~A-Za-z0-9_.-]*/[A-Za-z0-9_./-]+").unwrap());
+static PATH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(if cfg!(windows) { r"[~A-Za-z0-9_.:-]*[/\\][A-Za-z0-9_./\\-]+" } else { r"[~A-Za-z0-9_.-]*/[A-Za-z0-9_./-]+" }).unwrap()
+});
 
 fn is_english(text: &str) -> bool {
     let s = strip_code(text);

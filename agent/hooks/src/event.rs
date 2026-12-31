@@ -99,7 +99,7 @@ pub struct Host {
     pub worktree: &'static str,
     /// dir 아래 세션 메모리 폴더의 정규식. 첫 묶음이 프로젝트 이름
     pub memory: &'static str,
-    /// 임시 작업 폴더의 정규식
+    /// 임시 작업 폴더의 정규식. `{tmp}` 는 운영체제의 임시 폴더
     pub scratch: &'static str,
     /// dir 아래 주간 사용량 파일
     pub usage: &'static str,

@@ -1,8 +1,10 @@
 //! 도구를 돌리기 전 판정. 결과 하나만 낸다: weekly-budget 의 멈춤이 먼저, 그다음 첫 거부, 그다음 ab-settle 의 입력 수정.
 use crate::config::config;
-use crate::util::{exec, home_str, is_dispatch, normalize, paseo_agent, resolve, str_at, truthy};
+use crate::util::{
+    exec, home, home_str, is_dispatch, normalize, paseo_agent, path_regex, program, resolve, same_name, secret_name, str_at, strip_dir, truthy, unify,
+};
 use crate::{Call, Event, Question, Tool, Verdict, budget, data, guard, host, memref, turn_end};
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -76,14 +78,14 @@ fn dispatch_guard(event: &Event, call: &Call) -> Option<Verdict> {
     }
     let Tool::Edit(Some(path)) = &call.tool else { return None };
     let file = resolve(&event.cwd, path);
-    let dir = regex::escape(&data("").to_string_lossy());
+    let dir = regex::escape(&format!("{}/", normalize(&data("").to_string_lossy())));
     let allowed = [
         format!(r"^{dir}dispatch/"),
         format!(r"^{dir}{}/", host.memory),
         format!(r"^{dir}state/compact/[^/]+\.notes\.md$"), // precise-compact 메모
-        host.scratch.to_string(),
+        host.scratch.replace("{tmp}", &regex::escape(&normalize(&std::env::temp_dir().to_string_lossy()))),
     ];
-    if allowed.iter().any(|r| Regex::new(r).unwrap().is_match(&file)) {
+    if allowed.iter().any(|r| path_regex(r).is_match(&file)) {
         return None;
     }
     deny(format!(
@@ -98,7 +100,9 @@ fn dispatch_guard(event: &Event, call: &Call) -> Option<Verdict> {
 // 같은 내용은 ~/.cache/paseo-src(getpaseo/paseo 전체 클론)에 설치 버전 태그로 있다.
 // 번들 하위 경로(Contents/Resources·MacOS·Frameworks)가 든 명령만 본다. 분석 스크립트가 앱 폴더 이름 문자열만 쓰는 경우는 통과한다.
 // 버전 확인(Info.plist), 목록 보기(ls·find), app-dist 를 정적 서버로 띄우는 것(http.server·agent-browser)은 소스로 대신할 수 없어 막지 않는다.
-static APP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Paseo\.app/Contents/(Resources|MacOS|Frameworks)").unwrap());
+static APP: LazyLock<Regex> = LazyLock::new(|| {
+    path_regex(if cfg!(windows) { r"Program(s|\\? Files( \(x86\))?)[/\\]+Paseo[/\\]+resources" } else { r"Paseo\.app/Contents/(Resources|MacOS|Frameworks)" })
+});
 static PLIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Paseo\.app/Contents/Info\.plist").unwrap());
 static READ_TOOL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(^|[\s;&|(])(rg|grep|egrep|sed|awk|cat|strings|python3?|node|perl)\s").unwrap());
@@ -107,18 +111,25 @@ static ASAR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"@electron/asar(?-u:\b)|(?-u:\b)asar (extract|list|extract-file)(?-u:\b)").unwrap()
 });
 
+/// 앱 번들이 있는 곳과 설치 버전을 보는 명령.
+const APP_FILES: &str = if cfg!(windows) { "Programs\\Paseo\\resources" } else { "Paseo.app" };
+const APP_VERSION: &str = if cfg!(windows) {
+    "$(~/.local/bin/paseo.cmd --version)"
+} else {
+    "$(defaults read /Applications/Paseo.app/Contents/Info.plist CFBundleShortVersionString)"
+};
+
 fn paseo_src_redirect(_: &Event, call: &Call) -> Option<Verdict> {
     let cmd = shell(call)?;
     let app = APP.is_match(&PLIST.replace_all(cmd, ""));
     if !ASAR.is_match(cmd) && !(app && READ_TOOL.is_match(cmd) && !SERVE.is_match(cmd)) {
         return None;
     }
-    deny(concat!(
-        "Paseo 앱 번들(Paseo.app 안의 app.asar·빌드 js)을 풀거나 뒤지지 않습니다. 같은 코드가 ~/.cache/paseo-src(getpaseo/paseo 전체 클론)에 있습니다. ",
-        "설치 버전 V=$(defaults read /Applications/Paseo.app/Contents/Info.plist CFBundleShortVersionString), ",
-        "태그가 없으면 git -C ~/.cache/paseo-src fetch -q --tags origin. ",
-        "검색은 git -C ~/.cache/paseo-src grep -n <패턴> v$V -- packages/, 파일은 git -C ~/.cache/paseo-src show v$V:<경로> 로 읽습니다."
-    ).to_string())
+    deny(format!(
+        "Paseo 앱 번들({APP_FILES} 안의 app.asar·빌드 js)을 풀거나 뒤지지 않습니다. 같은 코드가 ~/.cache/paseo-src(getpaseo/paseo 전체 클론)에 있습니다. \
+         설치 버전 V={APP_VERSION}, 태그가 없으면 git -C ~/.cache/paseo-src fetch -q --tags origin. \
+         검색은 git -C ~/.cache/paseo-src grep -n <패턴> v$V -- packages/, 파일은 git -C ~/.cache/paseo-src show v$V:<경로> 로 읽습니다."
+    ))
 }
 
 // ---- git-guard ------------------------------------------------------------------------------
@@ -227,6 +238,11 @@ fn blank_quotes(s: &str) -> String {
             }
             '\'' => ('\'', false),
             '"' => ('"', true),
+            '\\' if cfg!(windows) && chars.peek() == Some(&' ') => {
+                chars.next();
+                out.push_str(KEPT_SPACE);
+                continue;
+            }
             '\\' => {
                 out.push(c);
                 if let Some(n) = chars.next() {
@@ -255,7 +271,9 @@ fn blank_quotes(s: &str) -> String {
                 inner.push(n);
             }
         }
-        if closed {
+        if closed && cfg!(windows) && is_path_next(&out) && !inner.contains([';', '|', '&', '\n']) {
+            out.push_str(&inner.replace(char::is_whitespace, KEPT_SPACE));
+        } else if closed {
             out.push(close);
             out.push(close);
         } else {
@@ -266,16 +284,30 @@ fn blank_quotes(s: &str) -> String {
     out
 }
 
+/// 따옴표를 벗기거나 `\ ` 로 적은 경로 안의 공백. expand 가 되돌린다.
+const KEPT_SPACE: &str = "\u{1}";
+
+/// 바로 다음 낱말이 명령(명령의 맨 앞)이나 폴더(`cd`·`git -C`)인가.
+/// Windows 경로는 백슬래시와 공백 때문에 거의 늘 따옴표 안에 있어, 비우면 무슨 명령이고 어느 레포인지 모른다.
+fn is_path_next(before: &str) -> bool {
+    let word = before.trim_end();
+    if before.trim_end_matches([' ', '\t']).chars().next_back().is_none_or(|c| "\n;|&(".contains(c)) {
+        return true;
+    }
+    word.len() < before.len() && matches!(word.rsplit(|c: char| c.is_whitespace() || ";|&(".contains(c)).next(), Some("cd" | "-C"))
+}
+
 fn expand(p: &str) -> String {
+    let p = p.replace(KEPT_SPACE, " ");
     match p.strip_prefix('~') {
         Some(rest) => normalize(&format!("{}/{rest}", home_str())),
-        None => p.to_string(),
+        None => p,
     }
 }
 
 fn in_direct_repo(dir: &str) -> bool {
     let own = host().shown();
-    config().shared_trees.iter().chain([&own]).map(|t| expand(t)).any(|r| dir == r || dir.starts_with(&format!("{r}/")))
+    config().shared_trees.iter().chain([&own]).map(|t| unify(&expand(t))).any(|r| same_name(dir, &r) || strip_dir(dir, &r).is_some())
 }
 
 /// git 전역 옵션을 건너뛰고 (하위 명령, 나머지 토큰, -C 경로) 를 돌려준다.
@@ -296,7 +328,7 @@ fn git_parts<'a>(tokens: &[&'a str], mut i: usize) -> (Option<&'a str>, Vec<&'a 
 
 fn check_segment(seg: &str, cwd: &str, is_sub: bool) -> Option<String> {
     let tokens: Vec<&str> = seg.split_whitespace().collect();
-    if let Some(g) = tokens.iter().position(|t| *t == "git") {
+    if let Some(g) = tokens.iter().position(|t| program(t) == "git") {
         let (sub, rest, cdir) = git_parts(&tokens, g);
         if sub == Some("push") {
             if is_sub {
@@ -335,7 +367,7 @@ fn check_segment(seg: &str, cwd: &str, is_sub: bool) -> Option<String> {
             }
         }
     }
-    if let Some(gh) = tokens.iter().position(|t| *t == "gh") {
+    if let Some(gh) = tokens.iter().position(|t| program(t) == "gh") {
         if tokens.get(gh + 1) == Some(&"pr") {
             let sub = tokens.get(gh + 2).copied();
             if is_sub && matches!(sub, Some("create" | "merge")) {
@@ -346,12 +378,12 @@ fn check_segment(seg: &str, cwd: &str, is_sub: bool) -> Option<String> {
             }
         }
     }
-    if let Some(ag) = tokens.iter().position(|t| *t == "ast-grep" || *t == "sg") {
+    if let Some(ag) = tokens.iter().position(|t| matches!(program(t).as_str(), "ast-grep" | "sg")) {
         if tokens[ag + 1..].iter().any(|t| *t == "-U" || *t == "--update-all") {
             return Some("ast-grep -U 일괄 적용은 사용자가 허용할 때만 씁니다. --rewrite 미리보기로 대상을 보고 Edit 로 적용합니다.".into());
         }
     }
-    if let Some(pa) = tokens.iter().position(|t| *t == "paseo") {
+    if let Some(pa) = tokens.iter().position(|t| program(t) == "paseo") {
         if tokens.get(pa + 1) == Some(&"archive") {
             return Some(format!("paseo archive 는 플러그인이 되살립니다. 세션 보관은 {} 도구로 합니다.", (host().paseo_tool)("session_archive")));
         }
@@ -401,14 +433,14 @@ fn git_guard(event: &Event, call: &Call) -> Option<Verdict> {
 // 셸로 쓰는 것은 막지 않는다.
 fn main_checkout(file: &str) -> Option<String> {
     let repos = format!("{}/repos", home_str());
-    let after = file.strip_prefix(&format!("{repos}/"))?;
+    let after = strip_dir(file, &repos)?;
     let name = after.split('/').next().unwrap_or("");
-    if config().edit_in_place.iter().any(|r| r == name) {
+    if config().edit_in_place.iter().any(|r| same_name(r, name)) {
         return None;
     }
     let root = format!("{repos}/{name}");
     let rel = file.get(root.len() + 1..).unwrap_or("");
-    if rel.starts_with(&format!("{}/", host().dir)) {
+    if strip_dir(rel, host().dir).is_some() {
         return None; // 워크트리(worktrees/…)도 여기서 빠진다
     }
     if !std::fs::metadata(format!("{root}/.git")).ok()?.is_dir() {
@@ -440,8 +472,8 @@ fn worktree_guard(event: &Event, call: &Call) -> Option<Verdict> {
 // 이 도구는 이런 세션에도 deliveryStatus "queued" 로 성공을 돌려주고 실제 전달은 데몬에서 조용히 실패한다
 // 판정을 못 하면(paseo 실패·예외) 통과한다.
 fn paseo_json(args: &[&str]) -> Option<Value> {
-    let paseo = format!("{}/.local/bin/paseo", home_str());
-    serde_json::from_str(&exec(&paseo, args, Duration::from_secs(3)).ok()?).ok()
+    let paseo = home().join(if cfg!(windows) { ".local/bin/paseo.cmd" } else { ".local/bin/paseo" });
+    serde_json::from_str(&exec(&paseo.to_string_lossy(), args, Duration::from_secs(3)).ok()?).ok()
 }
 
 /// 폴더는 남았는데 워크스페이스만 보관된 세션인가(사이드바에서 워크스페이스째 보관). 목록이 빠졌을 때 잘못 막지 않게 쉬는(closed) 세션만 본다.
@@ -516,7 +548,7 @@ fn worktree_dir(event: &Event, call: &Call) -> Option<String> {
                     continue;
                 }
                 let tokens: Vec<&str> = seg.split_whitespace().collect();
-                let Some(g) = tokens.iter().position(|t| *t == "git") else { continue };
+                let Some(g) = tokens.iter().position(|t| program(t) == "git") else { continue };
                 let (sub, rest, cdir) = git_parts(&tokens, g);
                 if sub == Some("worktree") && rest.first() == Some(&"add") {
                     return Some(match cdir {
@@ -538,7 +570,7 @@ fn worktree_label(event: &Event, call: &Call) -> Option<Verdict> {
     }
     let me = paseo_agent()?;
     let repo = repo_name(&worktree_dir(event, call)?)?;
-    let rule = rules.iter().find(|r| Regex::new(&r.repos).is_ok_and(|re| re.is_match(&repo)))?;
+    let rule = rules.iter().find(|r| RegexBuilder::new(&r.repos).case_insensitive(cfg!(windows)).build().is_ok_and(|re| re.is_match(&repo)))?;
     let listed = paseo_json(&["ls", "-g", "--background", "--json"])?;
     let agent = listed.as_array()?.iter().find(|a| str_at(a, "id") == Some(me.as_str()))?;
     let labels = agent.get("labels");
@@ -631,12 +663,13 @@ fn look_question(_: &Event, call: &Call) -> Option<Verdict> {
 // 서비스의 권한 규칙으로 읽기를 통째로 막지 않는 까닭은 워크트리로 옮기는 cp 와 키 이름만 보는 grep -o 까지 막히기 때문이다.
 // 파일로 보내는 것(>), cp, --env-file, source 는 통과한다. 셸로 돌려 여는 것(sh -c, python)까지는 막지 못한다.
 static SECRET_FILE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(^|/)(\.env(\.[\w.-]+)?|[^/]*key[^/]*\.pem|id_(rsa|ed25519|ecdsa)|\.aws/credentials)$").unwrap());
-static SECRET_SAMPLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.(example|sample|template|dist)$").unwrap());
+    LazyLock::new(|| path_regex(r"(^|/)(\.env(\.[\w.-]+)?|[^/]*key[^/]*\.pem|id_(rsa|ed25519|ecdsa)|\.aws/credentials)$"));
+static SECRET_SAMPLE: LazyLock<Regex> = LazyLock::new(|| path_regex(r"\.(example|sample|template|dist)$"));
 static KEY_ONLY_FLAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(-[A-Za-z]*[oclqL][A-Za-z]*|--(only-matching|count|quiet|files-with-matches))$").unwrap());
 
 fn is_secret_file(path: &str) -> bool {
-    SECRET_FILE.is_match(path) && !SECRET_SAMPLE.is_match(path)
+    let path = secret_name(path);
+    SECRET_FILE.is_match(&path) && !SECRET_SAMPLE.is_match(&path)
 }
 
 /// 따옴표를 지키며 명령을 `;`·`&`·`|`·줄바꿈으로 나누고 낱말로 쪼갠다. 둘째 값은 표준 출력을 파일로 보내는지.
@@ -679,11 +712,12 @@ fn prints_secret(words: &[String]) -> Option<&String> {
     let (cmd, args) = words.split_first()?;
     let args: Vec<&String> = args.iter().collect();
     // grep·rg·sed·awk 의 첫 인자는 파일이 아니라 패턴이다.
-    let files = match cmd.rsplit('/').next()? {
+    let files = match program(unify(cmd).rsplit('/').next()?).as_str() {
         "cat" | "head" | "tail" | "less" | "more" | "bat" | "strings" | "xxd" | "od" | "nl" => &args[..],
         "grep" | "egrep" | "rg" if args.iter().any(|a| KEY_ONLY_FLAG.is_match(a)) => return None,
         "sed" | "awk" if args.iter().any(|a| a.contains("=.*") || a.starts_with("-F")) => return None,
         "grep" | "egrep" | "rg" | "sed" | "awk" => &args[args.iter().position(|a| !a.starts_with('-')).map_or(args.len(), |i| i + 1)..],
+        "findstr" if cfg!(windows) => &args[..],
         _ => return None,
     };
     files.iter().copied().find(|f| is_secret_file(f))
@@ -758,13 +792,13 @@ fn wait_guard(_: &Event, call: &Call) -> Option<Verdict> {
 const CHECK_WORDS: &[&str] = &["check-types", "typecheck", "lint", "test", "vitest", "jest", "tsc", "eslint"];
 
 fn check_command(tokens: &[&str]) -> bool {
-    let Some(r) = tokens.iter().position(|t| matches!(*t, "pnpm" | "npm" | "npx" | "yarn" | "bunx" | "bun")) else { return false };
+    let Some(r) = tokens.iter().position(|t| matches!(program(t).as_str(), "pnpm" | "npm" | "npx" | "yarn" | "bunx" | "bun")) else { return false };
     let rest = &tokens[r + 1..];
     if rest.iter().any(|t| matches!(*t, "--write" | "--fix" | "format" | "playwright" | "--watch" | "-w" | "--update" | "-u")) {
         return false;
     }
     // 파일·경로를 지정한 실행은 한 파일 반복이라 통과한다.
-    if rest.iter().any(|t| !t.starts_with('-') && (t.contains('/') || t.contains(".test.") || t.contains(".spec."))) {
+    if rest.iter().any(|t| !t.starts_with('-') && (unify(t).contains('/') || t.contains(".test.") || t.contains(".spec."))) {
         return false;
     }
     let biome_check = rest.windows(2).any(|w| w[0] == "biome" && matches!(w[1], "check" | "lint" | "ci"));

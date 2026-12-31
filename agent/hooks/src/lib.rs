@@ -11,6 +11,8 @@ mod prompt;
 mod session_start;
 mod turn_end;
 pub mod util;
+#[cfg(any(windows, test))]
+mod winpath;
 
 pub use event::{Call, Choice, Event, Host, Question, Tool, Turn, Verdict, What};
 
