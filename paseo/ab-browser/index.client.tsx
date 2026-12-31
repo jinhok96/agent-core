@@ -67,6 +67,7 @@ export default function contribute(client: PluginClientContext) {
   const removePill = WEB ? () => {} : registerPhonePill(client);
   const browserTabs = (workspaceId: string) => client.workspaceLayout(workspaceId).get().tabs.filter((tab) => tab.panelId === "ab-browser/browser");
   const agentTabs = new Map<string, string>(); // workspaceId -> 에이전트 때문에 띄운 탭
+  // biome-ignore lint/correctness/useHookAtTopLevel: 이름만 use 로 시작하고 React 훅이 아니다.
   useServer({
     attached: (report) => client.rpc(nativeAttached, report),
     setMedia: (workspaceId, scheme, page) => client.rpc(nativeMedia, { workspaceId, scheme, page }),

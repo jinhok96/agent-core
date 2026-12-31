@@ -13,7 +13,7 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import { ProjectIcon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import {
