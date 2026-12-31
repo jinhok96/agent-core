@@ -1,8 +1,10 @@
-import { execFile } from "node:child_process";
+import { execFile, type ExecFileOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { delimiter, join } from "node:path";
+import { childEnv, PATH, WINDOWS } from "./core/system";
 import { VIEWER_HTML } from "./viewer-html";
 
 /*
@@ -16,12 +18,29 @@ export type ViewerServer = { urlFor(session: string, url?: string): string; clos
 const BIN = ["/opt/homebrew/bin/agent-browser", "/usr/local/bin/agent-browser"].find((p) => existsSync(p)) ?? "agent-browser";
 const SESSION = /^[\p{L}\p{N}_-]{1,64}$/u;
 
+/** npm 이 PATH 의 폴더에 까는 것은 .cmd 라 줄바꿈이 든 인자를 넘길 수 없어, 그것이 부르는 실행 파일을 바로 부른다. 플러그인이 뜬 뒤에 깔아도 되게 부를 때 찾는다. */
+function windowsExe() {
+  const places = ["agent-browser.exe", "node_modules/agent-browser/bin/agent-browser-win32-x64.exe", "node_modules/agent-browser/node_modules/@agent-browser/cli-win32-x64-msvc/bin/agent-browser.exe"];
+  return PATH.split(delimiter).filter(Boolean).flatMap((dir) => places.map((place) => join(dir, place))).find((file) => existsSync(file));
+}
+
+function agentBrowser(args: string[], options: ExecFileOptions, env: Record<string, string> | undefined, done: (error: Error | null, stdout: string, stderr: string) => void) {
+  if (!WINDOWS) return void execFile(BIN, args, { ...options, encoding: "utf8", env: env && { ...process.env, ...env } }, done);
+  const exe = windowsExe();
+  if (!exe) return done(new Error("agent-browser 를 찾지 못했습니다. npm install -g agent-browser 로 설치하세요"), "", "");
+  // 명령줄은 32,767자까지라 화면 점검 같은 긴 코드는 표준 입력으로 넘긴다.
+  const [name, code, ...rest] = args.slice(args[2] === "--json" ? 3 : 2), long = name === "eval" && code !== undefined && !code.startsWith("-") && !rest.length;
+  const child = execFile(exe, long ? [...args.slice(0, -1), "--stdin"] : args, { ...options, encoding: "utf8", env: childEnv(env), windowsHide: true }, done);
+  child.stdin?.on("error", () => {});
+  child.stdin?.end(long ? code : undefined);
+}
+
 type CliResult = { success: boolean; data: unknown; error: string | null };
 
 /** agent-browser 를 --json 으로 돌려 결과 JSON 을 돌려준다. 셸을 거치지 않는다. */
 export function cli(session: string, args: string[], timeout = 30_000, env?: Record<string, string>): Promise<CliResult> {
   return new Promise((resolve) => {
-    execFile(BIN, ["--session", session, "--json", ...args], { timeout, maxBuffer: 8 * 1024 * 1024, env: env && { ...process.env, ...env } }, (error, stdout) => {
+    agentBrowser(["--session", session, "--json", ...args], { timeout, maxBuffer: 8 * 1024 * 1024 }, env, (error, stdout) => {
       try {
         resolve(JSON.parse(stdout) as CliResult);
       } catch {
@@ -34,7 +53,7 @@ export function cli(session: string, args: string[], timeout = 30_000, env?: Rec
 /** 에이전트 도구용: agent-browser 를 사람이 읽는 출력으로 돌린다. 출력이 길면 앞부분만 돌려준다. */
 export function runText(session: string, args: string[], signal: AbortSignal, env?: Record<string, string>): Promise<{ ok: boolean; text: string }> {
   return new Promise((resolve) => {
-    execFile(BIN, ["--session", session, ...args], { timeout: 5 * 60_000, maxBuffer: 32 * 1024 * 1024, signal, env: env && { ...process.env, ...env } }, (error, stdout, stderr) => {
+    agentBrowser(["--session", session, ...args], { timeout: 5 * 60_000, maxBuffer: 32 * 1024 * 1024, signal }, env, (error, stdout, stderr) => {
       const text = (String(stdout) + (error ? "\n" + String(stderr || error.message) : "")).trim();
       resolve({ ok: !error, text: text.length > 60_000 ? text.slice(0, 60_000) + "\n…(잘림)" : text });
     });

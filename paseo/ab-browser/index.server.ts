@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { BROWSER_PROMPT, browserTool } from "./server/agent-tool";
 import { SETTINGS } from "./server/core/config";
 import { dataPath, paseoHome } from "./server/core/data-path";
+import { HOME, WINDOWS } from "./server/core/system";
 import { nativeAvailable, startNative, UPSTREAM, type Native } from "./server/native";
 import { screenEdited } from "./server/edited";
 import { pageIcons } from "./server/icons";
@@ -114,7 +115,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(nativeInfo, async ({ workspaceId }) => {
-    if (!(await nativeAvailable())) return { available: false, page: pages.get(workspaceId) };
+    if (!(await nativeAvailable())) return { available: false, needsPort: WINDOWS || undefined, page: pages.get(workspaceId) };
     const n = await getNative();
     return { available: true, blankUrl: n.blankUrl, page: pages.get(workspaceId), tab: await n.pageOf(workspaceId) };
   });
@@ -138,9 +139,15 @@ export default function contribute(server: PluginServerContext) {
     return { edited: !!dir && (await screenEdited(dir, since, url)) };
   });
   // 휴대폰 앱의 브라우저 탭: 화면을 그림으로 보고, 누른 요소에 대한 요청을 세션에 보낸다.
-  const pageUrl = async (workspaceId: string) => `ws://${UPSTREAM}/devtools/page/${await (await getNative()).targetFor(workspaceId)}`;
-  server.handle(phoneShotRpc, async ({ workspaceId, width, reload }) => phoneShot(workspaceId, await pageUrl(workspaceId), width, reload));
-  server.handle(phonePickRpc, async ({ workspaceId, ...at }) => ({ picked: await phonePick(workspaceId, await pageUrl(workspaceId), at) }));
+  // 휴대폰 화면은 이 오류를 맥 이야기로 바꿔 보이므로 Windows 에서는 여기서 먼저 바꾼다.
+  const fromPhone = <T>(work: Promise<T>) =>
+    WINDOWS ? work.catch((e: unknown) => Promise.reject(e instanceof Error && e.message.startsWith("CDP 연결") ? new Error("컴퓨터의 브라우저 탭에 닿지 못했습니다. 컴퓨터에서 Paseo 앱이 켜져 있는지 봐 주세요.") : e)) : work;
+  const pageUrl = async (workspaceId: string) => {
+    if (WINDOWS && !(await nativeAvailable())) throw new Error("컴퓨터의 Paseo 앱이 디버깅 포트 없이 떠 있습니다. 컴퓨터에서 이 탭을 열면 포트를 여는 방법이 나옵니다.");
+    return `ws://${UPSTREAM}/devtools/page/${await (await getNative()).targetFor(workspaceId)}`;
+  };
+  server.handle(phoneShotRpc, async ({ workspaceId, width, reload }) => fromPhone(phoneShot(workspaceId, await pageUrl(workspaceId), width, reload)));
+  server.handle(phonePickRpc, async ({ workspaceId, ...at }) => ({ picked: await fromPhone(phonePick(workspaceId, await pageUrl(workspaceId), at)) }));
   server.handle(phoneSend, async ({ agentId, detail, note }, { paseo }) => {
     if (!detail) return await paseo.agents.ref(agentId).send(note, { activeTurnBehavior: "queue" }), { ok: true };
     const item = elementItemOf(detail, note, 1);
@@ -177,6 +184,12 @@ export default function contribute(server: PluginServerContext) {
   });
 
   writePageJs(join(dir, "page-js"));
+  // 사용자 탭과 따로 띄울 때 --config 로 주는 파일. 없으면 agent-browser 가 실패하는데, Windows 에는 이 파일을 만드는 곳이 없다.
+  const config = join(HOME, ".agent-browser", "config.json");
+  if (WINDOWS && !existsSync(config)) {
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(config, "{}\n");
+  }
   const tool = browserTool((workspaceId) => show({ workspaceId }), nativeEnv);
   const looks = createLooks(join(dir, "looks"), (workspaceId, now) => show({ workspaceId, look: { now } }), (workspaceId) => show({ workspaceId }), nativeEnv);
   server.handle(pickLook, async ({ workspaceId, id, index, note }, { paseo }) => {

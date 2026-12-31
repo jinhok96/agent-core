@@ -1,15 +1,13 @@
-import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import type { IconShape, PageIcon } from "../shared/contracts";
+import { run } from "./core/system";
 
 /*
  * 바로 조절의 아이콘 고르기에 쓸 목록. 이 레포가 쓰는 lucide-react 에서 읽어, 그 버전에 있는 이름만 나온다.
  * 이 레포의 코드에서 이미 쓰는 아이콘이 앞에 온다.
  */
 
-const run = promisify(execFile);
 const lists = new Map<string, Promise<PageIcon[]>>();
 
 /** lucide-react 가 깔린 자리: 레포 최상위나 그 앱·패키지. */
@@ -43,7 +41,7 @@ async function read(dir: string): Promise<PageIcon[]> {
   for (let i = 0; i < files.length; i += 64)
     found.push(...(await Promise.all(files.slice(i, i + 64).map(async (f) => ({ name: f.slice(0, -3), shapes: shapesOf(await readFile(join(icons, f), "utf8")) })))).flatMap((one) => (one.shapes ? [{ name: one.name, shapes: one.shapes }] : [])));
   // `import { Clock, ChevronDown as Down } from "lucide-react"` 에서 쓰는 이름을 센다.
-  const { stdout } = await run("git", ["-C", dir, "grep", "-lE", "from ['\"]lucide-react['\"]", "--", "*.tsx", "*.ts"]).catch(() => ({ stdout: "" }));
+  const stdout = await run("git", ["-C", dir, "grep", "-lE", "from ['\"]lucide-react['\"]", "--", "*.tsx", "*.ts"]).catch(() => "");
   const sources = await Promise.all(stdout.split("\n").filter(Boolean).slice(0, 1500).map((f) => readFile(join(dir, f), "utf8").catch(() => "")));
   const used = new Map<string, number>();
   for (const [, names] of sources.flatMap((text) => [...text.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from ['"]lucide-react['"]/g)])) for (const name of names.split(",")) {

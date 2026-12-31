@@ -10,7 +10,7 @@ import { REACT_HOOK_JS } from "../shared/react-hook";
 import { closeShots, lockedShot } from "./shot";
 
 /*
- * 네이티브 브라우저 탭. Paseo 앱을 --remote-debugging-port=9333 으로 띄우면 패널이 탭 안에 진짜 webview 를 붙이고,
+ * 네이티브 브라우저 탭. Paseo 앱을 --remote-debugging-port=9333 으로 띄우면(Windows 는 환경 변수 PASEO_ELECTRON_FLAGS) 패널이 탭 안에 진짜 webview 를 붙이고,
  * agent-browser 는 이 프록시를 거쳐 그 webview 에 CDP 로 붙는다.
  * 9333 은 Paseo 창 전체가 보이는 포트라, 프록시가 워크스페이스마다 그 패널 webview 대상만 보이게 거르고
  * 앱을 끄거나 새 창을 여는 명령(Browser.close·Target.createTarget 등)을 막는다.
