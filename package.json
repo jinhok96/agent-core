@@ -1,0 +1,11 @@
+{
+  "name": "agent-core",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "agent-core": "bin/agent-core.mjs" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "node bin/agent-core.mjs lint --public"
+  }
+}

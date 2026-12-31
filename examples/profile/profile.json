@@ -1,0 +1,7 @@
+{
+  "name": "example",
+  "core": "HEAD",
+  "provider": "claude",
+  "models": { "main": "opus", "small": "haiku", "review": "opus" },
+  "overrides": []
+}
