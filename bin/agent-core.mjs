@@ -84,8 +84,9 @@ async function main() {
     }
     if (command === "apply") {
       const [[main], [shared, files]] = targets;
-      buildChanged(shared, buildPlugins(files));
+      // 훅이 먼저다. 플러그인 빌드가 실패해도 막는 훅은 돌아야 한다.
       if (adapter.build) buildChanged(main, adapter.build);
+      buildChanged(shared, buildPlugins(files));
     }
   } finally {
     if (!values.dev) rmSync(coreDir, { recursive: true, force: true });

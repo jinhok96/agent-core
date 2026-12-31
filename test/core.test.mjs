@@ -110,6 +110,14 @@ test("settings.json 은 우리가 넣은 칸만 견주고, 서비스나 사용�
   write({ ...before, model: "other" });
   own({ model: "other" });
   assert.equal(run("apply").status, 0);
+  // 배열의 원소를 뺀 것은 $set 으로 통째로 적으면 풀린다.
+  const [dropped, ...rest] = read().permissions.allow.filter((rule) => rule !== "Bash(mine *)");
+  write({ ...read(), permissions: { ...read().permissions, allow: rest } });
+  assert.match(run("apply").stderr, /settings\.json \(permissions\.allow\)/);
+  own({ model: "other", permissions: { allow: { $set: rest } } });
+  assert.equal(run("apply").status, 0);
+  assert.equal(read().permissions.allow.includes(dropped), false);
+  assert.deepEqual(read().permissions.allow, rest);
   writeFileSync(path, "{깨짐");
   assert.match(run("apply").stderr, /settings\.json \(JSON 이 아닙니다\)/);
 });
@@ -155,6 +163,7 @@ test("훅은 소스가 바뀌었을 때만 빌드하고, 설정이 틀리면 설
 
 test("설정은 객체를 합치고 배열을 잇고 null 을 지운다", () => {
   assert.deepEqual(mergeSettings({ a: [1, 2], b: { c: 1, d: 2 } }, { a: [2, 3], b: { c: null, e: 3 } }), { a: [1, 2, 3], b: { d: 2, e: 3 } });
+  assert.deepEqual(mergeSettings({ a: [1, 2] }, { a: { $set: [2] }, b: { c: { $set: [1] } } }), { a: [2], b: { c: [1] } });
 });
 
 test("오염 검사는 커밋할 내용과, 뒤에서 지운 줄·작성자까지 든 이력을 잡는다", (t) => {

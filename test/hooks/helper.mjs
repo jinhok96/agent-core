@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const BIN = process.env.CLAUDE_HOOKS_BIN || fileURLToPath(new URL('../../target/release/claude-hooks', import.meta.url));
+export const BIN = process.env.CLAUDE_HOOKS_BIN || join(process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../target', import.meta.url)), 'release/claude-hooks');
 export const tempHome = () => mkdtempSync(join(tmpdir(), 'claude-hooks-home-'));
 export const HOME = tempHome();
 /** 예시 프로필의 훅 설정. 넣지 않은 HOME 은 설정이 빈 설치다. */
