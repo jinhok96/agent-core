@@ -63,6 +63,8 @@ const CSS = `
 [data-db-dock-path] { width: 100% !important; max-width: 100% !important; flex-wrap: wrap !important; overflow: visible !important; transform: none !important; }
 [data-db-dock-bar] [data-testid^="composer-track-scroll-shade"] { display: none !important; }
 [data-db-dock] { max-height: 62vh; }
+/* 시안은 되도록 스크롤 없이 다 보이게 더 높게 쓴다(design-pick.tsx PANE 과 같은 값). */
+[data-db-dock="design"] { max-height: 80dvh; }
 [data-db-quotes] { max-height: 34vh; }
 [data-db-quotes] textarea { field-sizing: content; max-height: 120px; }
 /* 인용은 판에 보이므로 작성창 안 알약에서는 뺀다. 인용뿐이면 알약 줄째 감춘다. */

@@ -184,11 +184,26 @@ function DesignTab({ path, index, named, selected, onPress, theme, compact }: { 
   );
 }
 
+/** 판 높이는 창의 80%(ask-place.ts 의 CSS). head 는 제목·덧붙일 말·여백, foot 은 축소판 아래 이름 줄, min 은 높이에 맞춰 줄일 때의 최소 폭이다. */
+const PANE = { ratio: 0.8, head: 136, foot: 44, min: 300 };
+
+/** 시안을 모두 같은 크기로 놓는 열 수와 카드 폭. 넷은 2×2, 그 밖에는 한 줄에 셋까지. 모든 줄이 판 높이에 들어오게 폭을 줄이고, min 보다 작아질 때만 스크롤한다. */
+function gridOf(count: number, width: number, height: number, compact: boolean) {
+  const fit = Math.max(1, Math.floor((width + SPACE[2]) / ((compact ? 140 : 200) + SPACE[2])));
+  const columns = Math.min(count === 4 ? 2 : 3, count, fit);
+  const rows = Math.ceil(count / columns);
+  const rowHeight = (height * PANE.ratio - PANE.head - SPACE[2] * (rows - 1)) / rows;
+  const card = Math.floor(Math.min((width - SPACE[2] * (columns - 1)) / columns, Math.max(PANE.min, ((rowHeight - PANE.foot) * THUMB.width) / THUMB.height)));
+  return { card, total: card * columns + SPACE[2] * (columns - 1) };
+}
+
 /** 답할 판의 시안 고르기. 나란히 보다가 「크게」를 누르면 그 안이 크게 열리고, 보고 있는 안이 곧 고른 안이다. */
 export function DesignPane({ id, agentId, theme, compact, tools, card }: PaneProps & { card: DesignPickCard }) {
   const submit = useRpc(submitDesignPick);
   const [state, patch] = useAskState(id);
   const { height } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const grid = gridOf(card.paths.length, width, height, compact);
   const chosen = state.picks[0]?.[0] ?? null;
   const note = state.texts[0] ?? "";
   const choose = (index: number, big = state.big) => patch({ picks: { 0: [index] }, big: big === null ? null : index, error: null });
@@ -204,13 +219,15 @@ export function DesignPane({ id, agentId, theme, compact, tools, card }: PanePro
       <PaneHead theme={theme} icon="Columns3" title={card.question} tools={tools} />
       {state.big === null ? (
         <ScrollView style={{ flexShrink: 1 }}>
-          <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE[2] }}>
-            {card.paths.map((path, i) => (
-              // 한 줄에 셋까지. 좁으면 둘씩 놓인다.
-              <View key={path} style={{ flexGrow: 1, flexBasis: compact ? "45%" : "30%", minWidth: compact ? 140 : 200, flexDirection: "row" }}>
-                <ThumbCard path={path} index={i} chosen={chosen === i} onChoose={() => choose(i)} onOpen={() => choose(i, i)} theme={theme} compact={compact} />
-              </View>
-            ))}
+          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+            <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE[2], alignSelf: "center", width: width ? grid.total : "100%" }}>
+              {card.paths.map((path, i) => (
+                // 마지막 줄에 남은 시안이 늘어나지 않게 폭을 모두 같게 정한다.
+                <View key={path} style={{ width: width ? grid.card : "30%", flexDirection: "row" }}>
+                  <ThumbCard path={path} index={i} chosen={chosen === i} onChoose={() => choose(i)} onOpen={() => choose(i, i)} theme={theme} compact={compact} />
+                </View>
+              ))}
+            </View>
           </View>
         </ScrollView>
       ) : (
@@ -219,7 +236,7 @@ export function DesignPane({ id, agentId, theme, compact, tools, card }: PanePro
             <Button theme={theme} compact={compact} size="sm" variant="ghost" icon="Columns3" label="나란히" onPress={() => patch({ big: null })} />
           </DesignTabs>
           <View style={{ flexShrink: 1, minHeight: 0, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: theme.colors.border, overflow: "hidden" }}>
-            <Preview key={card.paths[state.big]} path={card.paths[state.big]} theme={theme} fixed={Math.max(200, Math.round(height * 0.62) - 180)} />
+            <Preview key={card.paths[state.big]} path={card.paths[state.big]} theme={theme} fixed={Math.max(200, Math.round(height * PANE.ratio) - 180)} />
           </View>
         </>
       )}
