@@ -1,0 +1,924 @@
+/* 메모장 편집기 화면. 색은 Paseo 테마에서 받은 CSS 변수(main.ts)로 칠한다. */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--crepe-color-background);
+  color: var(--crepe-color-on-background);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  overflow-y: auto;
+}
+
+/* Paseo 글꼴·크기(theme.ts fontFamily.ui/mono, fontSize.content 15). */
+:root {
+  --notes-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --notes-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  /* Paseo 링크는 accentBright 인데 플러그인 테마에 없어 accent 를 글자색 쪽으로 밝힌다. */
+  --notes-link: color-mix(in srgb, var(--notes-accent) 70%, var(--notes-fg));
+}
+
+.milkdown {
+  --crepe-font-title: var(--notes-font);
+  --crepe-font-default: var(--notes-font);
+  --crepe-font-code: var(--notes-mono);
+  background: transparent;
+}
+
+#page {
+  max-width: var(--notes-content-width, 940px);
+  margin: 0 auto;
+  padding: 40px 0 160px;
+}
+
+#status {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--crepe-color-background);
+  font: 12px var(--notes-font);
+  color: var(--notes-muted);
+  pointer-events: none;
+  z-index: 10;
+}
+
+#status:empty {
+  display: none;
+}
+
+#status.error {
+  color: var(--notes-danger);
+}
+
+#title {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 60px;
+  margin: 0 0 8px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--crepe-color-on-background);
+  font: 700 34px/1.25 var(--notes-font);
+}
+
+#title::placeholder {
+  color: var(--notes-muted);
+  opacity: 0.6;
+}
+
+/*
+ * 본문 모양은 Paseo 채팅 마크다운과 같게 한다. 실제 값은 부모 화면이 채팅 렌더러로 그린 견본에서 읽어 보내는 CSS(client/chat-style.tsx)가 덮는다.
+ * 아래 값은 그 CSS 가 오기 전 기본값(Paseo 기본 설정의 채팅 값): 글자 15px·줄 높이 1.4, 블록 사이 16px, 제목 1.6·1.4·1.2·1.1·1·1배, 목록 항목 사이 4px.
+ * Crepe 기본 여백(60px 120px)은 좁은 분할 칸에서 너무 넓다. 제목과 같은 왼쪽 선에 맞춘다.
+ */
+.milkdown .ProseMirror {
+  padding: 8px 60px 40px !important;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--notes-fg);
+}
+
+.milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--notes-fg);
+  font-family: var(--notes-font);
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 0;
+  margin: 0;
+}
+
+.milkdown .ProseMirror h1 {
+  font-size: 24px;
+}
+
+.milkdown .ProseMirror h2 {
+  font-size: 21px;
+}
+
+.milkdown .ProseMirror h3 {
+  font-size: 18px;
+}
+
+.milkdown .ProseMirror h4 {
+  font-size: 17px;
+}
+
+.milkdown .ProseMirror :is(h5, h6) {
+  font-size: 15px;
+}
+
+.milkdown .ProseMirror h6 {
+  color: var(--notes-muted);
+}
+
+.milkdown .ProseMirror p {
+  line-height: 1.4;
+  padding: 0;
+}
+
+/* 블록 사이 16px. 목록 안 블록은 붙이고 항목 사이만 4px 띄운다. */
+.milkdown .ProseMirror :is(p, h1, h2, h3, h4, h5, h6, blockquote, ul, ol, hr, .milkdown-code-block, .milkdown-table-block, .milkdown-image-block) {
+  margin-top: 0 !important;
+  margin-bottom: var(--chat-block-gap, 16px) !important;
+}
+
+.milkdown .ProseMirror :is(p, h1, h2, h3, h4, h5, h6, blockquote, ul, ol, hr, .milkdown-code-block, .milkdown-table-block, .milkdown-image-block):last-child,
+.milkdown .ProseMirror .milkdown-list-item-block :is(p, ul, ol) {
+  margin-bottom: 0 !important;
+}
+
+.milkdown .ProseMirror .milkdown-list-item-block + .milkdown-list-item-block,
+.milkdown .ProseMirror .milkdown-list-item-block .children > :is(ul, ol) {
+  margin-top: var(--chat-item-gap, 4px) !important;
+}
+
+/* 링크: Paseo 처럼 밑줄 없이 강조색. */
+.milkdown .ProseMirror a {
+  color: var(--notes-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.milkdown .ProseMirror a:hover {
+  text-decoration: underline;
+}
+
+/* 인라인 코드: Paseo 처럼 본문 색 글자에 surface2 바탕, 코드 글자 12px. */
+.milkdown .ProseMirror code {
+  font-family: var(--notes-mono);
+  font-size: 12px;
+  color: var(--notes-fg);
+  background: var(--notes-surface2);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+/* 인용: surface1 바탕, surface2 왼쪽 줄 3px, 안쪽 여백 12, 본문보다 조금 옅은 글자. */
+.milkdown .ProseMirror blockquote {
+  padding: 12px 12px 12px 15px;
+  background: var(--notes-surface1);
+  border-radius: 0;
+  color: color-mix(in srgb, var(--notes-fg) 80%, transparent);
+}
+
+.milkdown .ProseMirror blockquote::before {
+  width: 3px;
+  top: 0;
+  bottom: 0;
+  border-radius: 0;
+  background: var(--notes-surface2);
+}
+
+/* 알림 블록(> [!NOTE] 등, callout.ts): Paseo 채팅처럼 surface2 바탕에 종류별 색. */
+.milkdown .ProseMirror blockquote.notes-callout {
+  background: var(--notes-surface2);
+  color: var(--notes-fg);
+}
+
+.milkdown .ProseMirror blockquote.notes-callout::before {
+  background: var(--notes-callout);
+}
+
+.milkdown .ProseMirror .notes-callout-marker {
+  color: var(--notes-callout);
+  font-weight: 700;
+}
+
+/* 채팅 제목 줄을 달았으면 커서가 없을 때 표시 글자를 감춘다(callout.ts). */
+.milkdown .ProseMirror .notes-callout-marker-hidden {
+  display: none;
+}
+
+.milkdown .ProseMirror .notes-callout-title {
+  user-select: none;
+}
+
+.milkdown .ProseMirror .notes-callout-note {
+  --notes-callout: var(--notes-link);
+}
+
+.milkdown .ProseMirror .notes-callout-tip {
+  --notes-callout: var(--notes-success);
+}
+
+/* Paseo statusMerged(보라). 플러그인 테마에 없어 GitHub 보라를 쓴다. */
+.milkdown .ProseMirror .notes-callout-important {
+  --notes-callout: #a371f7;
+}
+
+.milkdown .ProseMirror .notes-callout-warning {
+  --notes-callout: var(--notes-warning);
+}
+
+.milkdown .ProseMirror .notes-callout-caution {
+  --notes-callout: var(--notes-danger);
+}
+
+/* 구분선: Paseo 처럼 border 색 1px 선. */
+.milkdown .ProseMirror hr {
+  height: 1px !important;
+  padding: 0 !important;
+  background-clip: border-box !important;
+  background-color: var(--notes-border) !important;
+}
+
+/* 코드 블록: surface2 바탕, border 테두리, 반경 8, 안쪽 여백 12, 코드 글자 12px. */
+.milkdown .milkdown-code-block {
+  background: var(--notes-surface2) !important;
+  border: 1px solid var(--notes-border);
+  border-radius: 8px !important;
+  padding: 12px !important;
+}
+
+/* 언어 고르기·복사 도구는 자리를 차지하지 않고 마우스를 올렸을 때만 위에 띄운다. */
+.milkdown .milkdown-code-block .tools {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  right: 10px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.milkdown .milkdown-code-block:hover .tools,
+.milkdown .milkdown-code-block:focus-within .tools {
+  opacity: 1;
+}
+
+.milkdown .milkdown-code-block .tools .language-button {
+  margin-bottom: 0 !important;
+}
+
+/* 지금 줄 강조는 노션처럼 두지 않는다. */
+.milkdown .milkdown-code-block .cm-activeLine,
+.milkdown .milkdown-code-block .cm-activeLineGutter {
+  background: transparent !important;
+}
+
+.milkdown .milkdown-code-block .cm-editor {
+  font-family: var(--notes-mono);
+  font-size: 12px;
+}
+
+/* Mermaid 그림(main.ts renderMermaid): 칸 너비에 맞추고 가운데 둔다. */
+.milkdown .milkdown-code-block .preview {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.milkdown .milkdown-code-block .preview svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* html 블록 미리보기 틀(html-preview.ts): 칸 너비를 채우고 테두리 없이 높이는 내용에 맞춘다. */
+.milkdown .milkdown-code-block .notes-html {
+  width: 100%;
+}
+
+.milkdown .milkdown-code-block .notes-html iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.milkdown .milkdown-code-block .notes-mermaid-error {
+  font: 12px var(--notes-font);
+  color: var(--notes-danger);
+}
+
+/* 표: border 선, surface2 머리, 줄마다 surface0·surface1 번갈아. */
+.milkdown .milkdown-table-block th {
+  background: var(--notes-surface2) !important;
+  color: var(--notes-fg);
+}
+
+.milkdown .milkdown-table-block tr:nth-child(odd) td {
+  background: var(--notes-surface1);
+}
+
+.milkdown .milkdown-table-block td,
+.milkdown .milkdown-table-block th {
+  border-color: var(--notes-border) !important;
+}
+
+/* 그림: Paseo 처럼 반경 8. */
+.milkdown .milkdown-image-block img {
+  border-radius: 8px;
+}
+
+/* 목록: 글머리·번호는 muted, 표시와 글 사이 간격은 Crepe 기본의 절반. */
+.milkdown .milkdown-list-item-block li {
+  gap: 4px !important;
+}
+
+.milkdown .milkdown-list-item-block li .label-wrapper {
+  width: 16px !important;
+  height: 1.4em !important;
+  color: var(--notes-muted) !important;
+}
+
+.milkdown .milkdown-list-item-block li .label-wrapper .label {
+  width: 16px !important;
+  height: auto !important;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.milkdown .milkdown-list-item-block li .label-wrapper .label.ordered {
+  width: auto !important;
+  min-width: 16px;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.milkdown .milkdown-list-item-block li .label-wrapper:has(.ordered) {
+  width: auto !important;
+  min-width: 16px;
+}
+
+.milkdown .milkdown-list-item-block li .label-wrapper svg {
+  fill: none !important;
+  width: 16px;
+  height: 16px;
+}
+
+.milkdown .milkdown-list-item-block li .label-wrapper .checked {
+  color: var(--notes-accent);
+}
+
+/* 끝낸 할 일: Paseo taskList 처럼 muted 글자에 취소선. */
+.milkdown .milkdown-list-item-block li:has(> .label-wrapper .checked) > .children {
+  color: var(--notes-muted);
+  text-decoration: line-through;
+}
+
+/* 형광펜(==글==): 경고색을 옅게 깐다. 밑줄(<u>): 글자에서 조금 띄운다. */
+.milkdown .ProseMirror mark.notes-highlight {
+  background: color-mix(in srgb, var(--notes-warning) 32%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.milkdown .ProseMirror u.notes-underline {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.milkdown .ProseMirror ::selection {
+  background: color-mix(in srgb, var(--notes-accent) 30%, transparent);
+}
+
+#missing {
+  padding: 120px 24px;
+  text-align: center;
+  font: 14px var(--notes-font);
+  color: var(--notes-muted);
+}
+
+#missing button {
+  margin-top: 16px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--crepe-color-outline);
+  background: var(--crepe-color-surface);
+  color: var(--crepe-color-on-background);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  #title {
+    padding: 0 20px;
+    font-size: 26px;
+  }
+  .milkdown .ProseMirror {
+    padding: 8px 20px 40px !important;
+  }
+}
+
+/* 스크롤바: Paseo 웹 규칙(installWebScrollbarStyles)과 같게. 8px·thin, 투명 트랙, 둥근 반투명 손잡이. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--notes-muted) 30%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--notes-muted) 30%, transparent);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--notes-muted);
+  background-clip: content-box;
+}
+
+/* 팝업(블록 메뉴·툴바)은 Paseo 팝오버처럼 작게: 반경 8, border 테두리, 촘촘한 항목. */
+.milkdown .milkdown-slash-menu {
+  border-radius: 8px;
+  border: 1px solid var(--notes-border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.milkdown .milkdown-slash-menu .tab-group {
+  padding: 4px 4px 0;
+}
+
+.milkdown .milkdown-slash-menu .tab-group ul {
+  padding: 2px 2px 4px;
+  gap: 2px;
+}
+
+.milkdown .milkdown-slash-menu .tab-group ul li {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.milkdown .milkdown-slash-menu .menu-groups {
+  padding: 0 4px 4px;
+  max-height: 320px;
+}
+
+.milkdown .milkdown-slash-menu .menu-groups .menu-group h6 {
+  padding: 8px 8px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  text-transform: none;
+  color: var(--notes-muted);
+}
+
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li {
+  min-width: 200px;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li svg {
+  width: 18px;
+  height: 18px;
+}
+
+.milkdown .milkdown-slash-menu .menu-groups .menu-group li > span {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.milkdown .milkdown-slash-menu .menu-groups .menu-group + .menu-group::before {
+  margin: 4px 8px;
+}
+
+.milkdown .milkdown-toolbar {
+  border-radius: 8px;
+  border: 1px solid var(--notes-border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  padding: 2px;
+}
+
+.milkdown .milkdown-toolbar .toolbar-item {
+  width: 28px;
+  height: 28px;
+  margin: 1px;
+  padding: 5px;
+  border-radius: 6px;
+}
+
+.milkdown .milkdown-toolbar .toolbar-item svg {
+  width: 18px;
+  height: 18px;
+}
+
+.milkdown .milkdown-toolbar .divider {
+  height: 18px;
+  margin: 6px 4px;
+}
+
+/* 충돌 안내: 저장을 멈추고 어느 쪽을 남길지 고르게 한다. */
+#conflict {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 60px 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--notes-warning) 55%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--notes-warning) 14%, var(--crepe-color-background));
+  color: var(--notes-fg);
+  font: 13px/1.5 var(--notes-font);
+}
+
+#conflict[hidden] {
+  display: none;
+}
+
+#conflict .actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+#conflict button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--notes-border);
+  background: var(--notes-surface2);
+  color: var(--notes-fg);
+  font: 500 13px var(--notes-font);
+  cursor: pointer;
+}
+
+#conflict button:hover {
+  background: color-mix(in srgb, var(--notes-surface2) 70%, var(--notes-fg));
+}
+
+/* 편집기가 읽지 못한 문서의 원문(읽기 전용). */
+#raw {
+  margin: 0 60px;
+  white-space: pre-wrap;
+  font: 13px/1.6 var(--notes-mono);
+  color: var(--notes-fg);
+}
+
+@media (max-width: 560px) {
+  #conflict,
+  #raw {
+    margin-left: 20px;
+    margin-right: 20px;
+  }
+}
+
+/* 블록 선택(노션식): 고른 블록은 강조색을 옅게 깔고, 함께 걸린 글 선택 칠은 숨긴다. */
+/* 블록 위에 반투명 막과 테두리를 덮는다(뒤에 깔면 그림·코드 블록처럼 불투명한 블록에서 가려져 보이지 않는다). */
+.milkdown .ProseMirror .notes-block-selected {
+  position: relative;
+}
+
+.milkdown .ProseMirror .notes-block-selected::after {
+  content: "";
+  position: absolute;
+  inset: -2px -4px;
+  z-index: 5;
+  border-radius: 6px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--notes-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--notes-accent) 75%, transparent);
+}
+
+.milkdown .ProseMirror.notes-has-block-selection ::selection,
+.milkdown .ProseMirror.notes-has-block-selection::selection {
+  background: transparent;
+}
+
+.milkdown .ProseMirror.notes-has-block-selection {
+  caret-color: transparent;
+}
+
+/* 끄는 동안 보이는 사각형. */
+.notes-band {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--notes-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--notes-accent) 12%, transparent);
+  border-radius: 2px;
+}
+
+/* 고른 블록 묶음 옮기기: 놓일 자리 선과 끄는 개수 표시. */
+.notes-drop-line {
+  position: fixed;
+  z-index: 50;
+  height: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--notes-accent) 70%, var(--notes-fg));
+}
+
+.notes-drag-badge {
+  position: fixed;
+  z-index: 51;
+  padding: 2px 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  font: 500 12px var(--notes-font);
+  color: var(--notes-accent-fg);
+  background: var(--notes-accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+body.notes-dragging,
+body.notes-dragging * {
+  user-select: none;
+}
+
+body.notes-dragging .milkdown .milkdown-block-handle {
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* 묶음을 끄는 동안만 쥔 손 모양(블록 고르기 사각형을 끄는 동안은 기본 화살표). */
+body.notes-dragging.notes-moving,
+body.notes-dragging.notes-moving * {
+  cursor: grabbing !important;
+}
+
+.milkdown .ProseMirror .notes-block-selected {
+  cursor: grab;
+}
+
+/* 그림을 누르면 Crepe 가 그림 위에 어두운 막을 덮는다. 막 대신 얇은 강조색 테두리로 눌린 것만 보인다. */
+.milkdown .milkdown-image-block.selected > .image-wrapper::before {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--notes-accent) 70%, transparent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* 그림 크기 손잡이(좌우·모서리). 그림 위에 마우스를 올리거나 그림을 눌렀을 때만 보인다. */
+.milkdown .milkdown-image-block > .image-wrapper > .notes-img-handle {
+  position: absolute;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.12s;
+  background: var(--crepe-color-background);
+  border: 1.5px solid color-mix(in srgb, var(--notes-accent) 80%, var(--notes-fg));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.milkdown .milkdown-image-block > .image-wrapper:hover > .notes-img-handle,
+.milkdown .milkdown-image-block.selected > .image-wrapper > .notes-img-handle,
+body.notes-resizing .notes-img-handle {
+  opacity: 1;
+}
+
+.notes-img-handle-left,
+.notes-img-handle-right {
+  top: 50%;
+  width: 6px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 3px;
+  cursor: ew-resize;
+}
+
+.notes-img-handle-left {
+  left: -3px;
+}
+
+.notes-img-handle-right {
+  right: -3px;
+}
+
+.notes-img-handle-top-left,
+.notes-img-handle-top-right,
+.notes-img-handle-bottom-left,
+.notes-img-handle-bottom-right {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.notes-img-handle-top-left {
+  top: -5px;
+  left: -5px;
+  cursor: nwse-resize;
+}
+
+.notes-img-handle-bottom-right {
+  bottom: -5px;
+  right: -5px;
+  cursor: nwse-resize;
+}
+
+.notes-img-handle-top-right {
+  top: -5px;
+  right: -5px;
+  cursor: nesw-resize;
+}
+
+.notes-img-handle-bottom-left {
+  bottom: -5px;
+  left: -5px;
+  cursor: nesw-resize;
+}
+
+body.notes-resizing,
+body.notes-resizing * {
+  user-select: none;
+}
+
+/* 그림 정렬(주소 끝 #align=left|right). 그림을 감싼 칸을 한쪽으로 붙인다. */
+.milkdown .milkdown-image-block > .image-wrapper:has(img[src$="#align=left"]) {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.milkdown .milkdown-image-block > .image-wrapper:has(img[src$="#align=right"]) {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+/* 정렬 단추: 그림 왼쪽 위. 그림 위에 마우스를 올리거나 그림을 눌렀을 때만 보인다. */
+.milkdown .milkdown-image-block > .image-wrapper > .notes-img-align {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 7;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--notes-border);
+  background: var(--notes-surface2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.milkdown .milkdown-image-block > .image-wrapper:hover > .notes-img-align,
+.milkdown .milkdown-image-block.selected > .image-wrapper > .notes-img-align {
+  opacity: 1;
+}
+
+.notes-img-align button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--notes-muted);
+  cursor: pointer;
+}
+
+.notes-img-align button:hover {
+  color: var(--notes-fg);
+  background: color-mix(in srgb, var(--notes-fg) 10%, transparent);
+}
+
+/* 지금 정렬 단추는 강조색. */
+.milkdown .image-wrapper:has(img[src$="#align=left"]) .notes-img-align button[data-align="left"],
+.milkdown .image-wrapper:has(img[src$="#align=right"]) .notes-img-align button[data-align="right"],
+.milkdown .image-wrapper:not(:has(img[src$="#align=left"], img[src$="#align=right"])) .notes-img-align button[data-align="center"] {
+  color: var(--notes-accent-fg);
+  background: var(--notes-accent);
+}
+
+/* 블록 메뉴(손잡이 클릭). Paseo 팝오버 모양: surface2 바탕, border 테두리, 반경 8, 촘촘한 항목. */
+.notes-block-menu {
+  position: fixed;
+  z-index: 60;
+  width: 220px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--notes-border);
+  background: var(--notes-surface2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  font: 13px/1.4 var(--notes-font);
+  color: var(--notes-fg);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top left;
+  transition: opacity 0.12s ease-out, transform 0.12s ease-out;
+}
+
+.notes-block-menu.open {
+  opacity: 1;
+  transform: none;
+}
+
+.notes-block-menu .marks {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+
+.notes-block-menu .marks button {
+  flex: 1;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--notes-fg);
+  font: 13px var(--notes-font);
+  cursor: pointer;
+}
+
+.notes-block-menu .marks button:hover,
+.notes-block-menu .item:hover {
+  background: color-mix(in srgb, var(--notes-fg) 9%, transparent);
+}
+
+.notes-block-menu .marks .hl {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--notes-warning) 40%, transparent);
+}
+
+.notes-block-menu .marks code {
+  font: 11px var(--notes-mono);
+}
+
+.notes-block-menu .section {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  color: var(--notes-muted);
+}
+
+.notes-block-menu .sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--notes-border);
+}
+
+.notes-block-menu .item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--notes-fg);
+  font: 13px var(--notes-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-block-menu .item .badge {
+  width: 22px;
+  color: var(--notes-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.notes-block-menu .item .label {
+  flex: 1;
+}
+
+.notes-block-menu .item .hint {
+  color: var(--notes-muted);
+  font-size: 11px;
+}
+
+.notes-block-menu .item .check {
+  color: var(--notes-accent);
+  font-weight: 600;
+}
+
+.notes-block-menu .item.danger,
+.notes-block-menu .item.danger .badge {
+  color: var(--notes-danger);
+}
+
+/* 맨 아래 빈 곳(누르면 새 블록에 쓰는 곳)에서는 글 입력 커서(block-select.ts). */
+html.notes-text-cursor,
+html.notes-text-cursor body,
+html.notes-text-cursor #page,
+html.notes-text-cursor .milkdown,
+html.notes-text-cursor .ProseMirror {
+  cursor: text;
+}

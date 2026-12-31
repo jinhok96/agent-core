@@ -58,7 +58,7 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 
 ### 사용 기록 (usage-log)
 
-앱 조작(클릭·단축키·화면 이동·보임/포커스·활동·스크롤·오류. 휴대폰 앱은 화면 이동·창 크기·활동·기능 이름만)과 데몬 세션 이벤트, Claude 사용률(%) 변화를 `~/.paseo-usage/YYYY-MM-DD.jsonl` 에 쌓고, 사이드바 「사용 통계」 화면(읽기 전용, 도구 없음)의 「앱 사용」 탭에서 화면별 사용·오류·세션·Claude 토큰 추이를, 「세션 비용」 탭에서 세션별 API 환산 비용·컨텍스트 크기·compact·keeper 핑과 낭비가 큰 세션 목록을 차트로 봅니다. 세션 비용을 물으면 그 탭을 보라고 안내하거나 같은 transcript 를 직접 집계합니다. 사용 패턴을 물으면 먼저 `python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <시작일> <끝 다음날> <출력 폴더>` 로 집계해 봅니다. 주간 분석은 「Paseo 사용 리뷰」 루틴이 합니다. 남기는 항목과 남기지 않는 항목은 `usage-log/OVERVIEW.md` 에 있습니다. 파일을 고치거나 지우지 않습니다.
+앱 조작(클릭·단축키·화면 이동·보임/포커스·활동·스크롤·오류. 휴대폰 앱은 화면 이동·창 크기·활동·기능 이름만)과 데몬 세션 이벤트, Claude 사용률(%) 변화를 사용 기록 폴더(`usage-log/events`)의 `YYYY-MM-DD.jsonl` 에 쌓고, 사이드바 「사용 통계」 화면(읽기 전용, 도구 없음)의 「앱 사용」 탭에서 화면별 사용·오류·세션·Claude 토큰 추이를, 「세션 비용」 탭에서 세션별 API 환산 비용·컨텍스트 크기·compact·keeper 핑과 낭비가 큰 세션 목록을 차트로 봅니다. 세션 비용을 물으면 그 탭을 보라고 안내하거나 같은 transcript 를 직접 집계합니다. 사용 패턴을 물으면 먼저 `python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <시작일> <끝 다음날> <출력 폴더>` 로 집계해 봅니다. 주간 분석은 「Paseo 사용 리뷰」 루틴이 합니다. 남기는 항목과 남기지 않는 항목은 `usage-log/OVERVIEW.md` 에 있습니다. 파일을 고치거나 지우지 않습니다.
 
 ### 파일 미리보기 (file-preview)
 

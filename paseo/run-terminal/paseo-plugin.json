@@ -1,0 +1,20 @@
+{
+  "id": "run-terminal",
+  "name": "채팅에서 실행",
+  "description": "답변의 셸 코드 블록에 「실행」 단추를 달고, 누르면 그 블록 아래 터미널에서 바로 실행",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  },
+  "build": [
+    [
+      "npm",
+      "ci",
+      "--omit=dev"
+    ],
+    [
+      "node",
+      "terminal/build.mjs"
+    ]
+  ]
+}

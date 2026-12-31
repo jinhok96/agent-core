@@ -9,7 +9,7 @@
     "agent-core": "bin/agent-core.mjs"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs paseo/*/server/*.test.ts",
     "lint": "node bin/agent-core.mjs lint --public",
     "check:paseo": "npm exec --yes --ignore-scripts --package=@getpaseo/server@0.23.2 -- node test/paseo.mjs"
   },
