@@ -2,10 +2,25 @@
   "name": "agent-core",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "bin": { "agent-core": "bin/agent-core.mjs" },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "agent-core": "bin/agent-core.mjs"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "lint": "node bin/agent-core.mjs lint --public"
+    "lint": "node bin/agent-core.mjs lint --public",
+    "check:paseo": "npm exec --yes --ignore-scripts --package=@getpaseo/server@0.23.2 -- node test/paseo.mjs"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.23.2",
+    "@tanstack/react-query": "^5.109.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "~19.2.0",
+    "react": "^19.1.0",
+    "react-native": "^0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
   }
 }

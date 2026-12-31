@@ -7,3 +7,4 @@
 - 금지어 검사가 막으면 단어만 바꿔 통과시키지 않고 그 내용을 프로필로 옮깁니다. `--no-verify` 를 쓰지 않습니다.
 - `agent/` 에는 특정 LLM 서비스의 모델 이름·설정 형식을 쓰지 않습니다. 모델은 역할(`main`·`small`·`review`)로 적고, 서비스별 처리는 `adapters/` 에 둡니다.
 - 확인: `npm run lint && npm test`
+- `paseo/` 나 `examples/profile/paseo/` 를 고치면 `npm ci --ignore-scripts && npm run check:paseo` 도 돌립니다. 형식은 `paseo/README.md` 에 있습니다.

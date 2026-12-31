@@ -7,7 +7,7 @@
 |---|---|
 | `agent/` | 어느 LLM 서비스에나 쓰는 지침·스킬·서브에이전트·스크립트 |
 | `adapters/<서비스>/` | 공통 원본을 그 서비스의 파일로 바꾸는 변환기. 지금은 `claude` 만 있습니다 |
-| `paseo/` | Paseo 플러그인(옮기는 중) |
+| `paseo/` | Paseo 플러그인(옮기는 중). 형식은 [paseo/README.md](paseo/README.md) |
 | `examples/profile/` | 프로필 예시. CI 가 이것만으로 설치되는지 확인합니다 |
 
 ## 프로필
@@ -18,14 +18,43 @@
 | `forbidden.txt` | core 에 들어가면 안 되는 단어. 한 줄에 정규식 하나 |
 | `instructions/` `skills/` `agents/` `scripts/` | core 뒤에 붙거나 더해지는 것 |
 | `providers/claude/settings.json` | core 설정에 합칠 값 |
+| `paseo/` | 이 프로필에만 있는 플러그인과, core 플러그인에 붙일 확장 |
+
+`profile.json` 에는 다음도 둘 수 있습니다.
+
+- `accounts`: 레포 소유자별 GitHub 계정. `[{ "owners": ["acme"], "login": "acme-bot", "name": "Acme Bot", "email": "bot@example.com" }]`
+- `paseo`: 플러그인 데이터 위치(`data`)와 플러그인별 설정(`settings`)
+
+기기마다 다른 값은 `~/.config/agent-core/config.json` 에 둡니다. `profiles` 는 이 기기에 있는 프로필 폴더 목록이고, `paseo` 는 프로필의 `paseo` 위에 얹습니다.
+
+## 설치
 
 ```bash
 node bin/agent-core.mjs plan --profile ../my-profile
 ```
 
+| 설치 위치 | 내용 |
+|---|---|
+| `~/.claude` | 지침·스킬·서브에이전트·스크립트·설정 |
+| `~/.local/share/agent-core/paseo/<id>` | 조립한 플러그인. `paseo plugin install <폴더>` 로 등록합니다 |
+| `~/.local/share/agent-core/bin/gh` | 계정을 골라 주는 `gh` 래퍼. 이 `bin` 폴더를 `PATH` 맨 앞에 넣으면 켜집니다 |
+
+시험할 때는 `--home <임시 폴더>` 를 줍니다. 홈 대신 그 폴더에 설치하고 기기 설정도 거기서 읽습니다.
+
 `apply` 는 자신이 만든 파일만 바꾸고 지웁니다. 직접 고친 파일이나 원래 있던 파일이 있으면 아무것도 쓰지 않고 멈춥니다.
+
+## GitHub 계정
+
+회사와 개인처럼 계정이 여럿인 기기에서 레포마다 맞는 계정만 쓰게 합니다. 기준은 `profiles` 에 적은 모든 프로필의 `accounts` 입니다.
+
+- **`gh` 래퍼**: `-R`, 명령에 적은 레포·주소, 지금 폴더의 remote 순서로 소유자를 찾아 그 계정의 토큰을 `GH_TOKEN` 으로 넣습니다. 활성 계정은 바꾸지 않고 토큰을 저장하거나 출력하지 않습니다. 모르는 소유자, `gh auth`, 이미 `GH_TOKEN` 이 있는 호출은 그대로 넘깁니다. 그 계정으로 로그인돼 있지 않으면 다른 계정으로 부르지 않고 멈춥니다.
+- **git 훅**: 커밋과 푸시 때 작성자·커미터가 그 계정과 다르면 막습니다. core 는 아래 `.githooks` 에 들어 있고, 프로필 레포는 한 번 켭니다.
+
+```bash
+git -C ../my-profile config core.hooksPath "$PWD/.githooks/profile"
+```
 
 ## core 를 고칠 때
 
-처음 한 번 `git config core.hooksPath .githooks` 로 훅을 켜고, `~/.config/agent-core/config.json` 에 `{"profiles": ["<프로필 폴더>"]}` 를 적습니다.
+처음 한 번 `git config core.hooksPath .githooks` 로 훅을 켜고, `~/.config/agent-core/config.json` 에 `{"profiles": ["<프로필 폴더>"]}` 를 적습니다. core 레포 소유자의 계정이 그 프로필들의 `accounts` 에 있어야 커밋할 수 있습니다.
 커밋과 푸시 때 그 프로필들의 금지어와 공통 규칙(절대 경로·이메일·토큰)을 검사하고, 푸시할 때는 지나간 커밋까지 봅니다.

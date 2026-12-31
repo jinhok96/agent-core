@@ -17,8 +17,10 @@ function sandbox(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const profile = join(dir, "profile");
   cpSync(join(REPO, "examples/profile"), profile, { recursive: true });
-  const target = join(dir, "out");
-  const run = (command) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--target", target, "--dev"], { encoding: "utf8" });
+  const target = join(dir, ".claude");
+  // 이 기기의 설정이 섞이지 않게 임시 홈의 것만 읽는다.
+  const { AGENT_CORE_CONFIG, ...env } = process.env;
+  const run = (command) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
   return { dir, profile, target, run };
 }
 
@@ -29,7 +31,7 @@ test("core 와 프로필을 합치고 모델 역할을 실제 모델로 바꾼�
   assert.match(readFileSync(join(target, "CLAUDE.md"), "utf8"), /Acme/);
   assert.match(readFileSync(join(target, "agents/code-locator.md"), "utf8"), /^model: haiku$/m);
   assert.equal(JSON.parse(readFileSync(join(target, "settings.json"), "utf8")).model, "opus");
-  assert.match(run("plan").stdout, /쓰기 0, 지우기 0/);
+  assert.equal(run("plan").stdout.match(/쓰기 0, 지우기 0/g).length, 2);
 });
 
 test("설치한 뒤 직접 고친 파일과 원래 있던 파일은 덮지 않는다", (t) => {
@@ -39,6 +41,7 @@ test("설치한 뒤 직접 고친 파일과 원래 있던 파일은 덮지 않�
   assert.equal(run("apply").status, 1);
   assert.equal(readFileSync(join(target, "CLAUDE.md"), "utf8"), "원래 있던 글");
   assert.equal(existsSync(join(target, "settings.json")), false);
+  assert.equal(existsSync(join(target, "../.local")), false, "한 곳이 막히면 다른 곳에도 쓰지 않는다");
   rmSync(join(target, "CLAUDE.md"));
   assert.equal(run("apply").status, 0);
   writeFileSync(join(target, "skills/hello/SKILL.md"), "손으로 고침");

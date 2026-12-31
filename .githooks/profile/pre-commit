@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node "${0%/*}/../../bin/agent-core.mjs" account-commit
