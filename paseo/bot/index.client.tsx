@@ -1,0 +1,23 @@
+import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
+import { SidebarFooterIcon } from "@getpaseo/plugin/client/ui";
+import { useEffect } from "react";
+import { getGhost, setLink } from "./client/link";
+import { BotScreen } from "./client/screen";
+import { startGhost } from "./client/web";
+
+/** 유령이 있으면 부르고(재워 뒀으면 깨우고), 없는 앱에서는 봇 화면을 연다. */
+function BotItem({ theme, navigation, currentScreen, openScreen }: PluginSidebarItemProps) {
+  useEffect(() => setLink({ theme, navigation }), [theme, navigation]);
+  const press = () => {
+    const ghost = getGhost();
+    if (ghost) ghost.toggle();
+    else openScreen({ screenId: "bot" });
+  };
+  return <SidebarFooterIcon icon="Ghost" label="몽실이" active={currentScreen?.screenId === "bot"} onPress={press} />;
+}
+
+export default function contribute(client: PluginClientContext) {
+  client.addScreen({ id: "bot", title: "몽실이", Component: BotScreen });
+  client.addSidebarFooterIcon({ id: "bot", title: "몽실이", Component: BotItem });
+  return startGhost(client);
+}

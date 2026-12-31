@@ -13,6 +13,7 @@
 | `server/core/data-path.ts` | `dataPath(server, "<플러그인 id>/<이름>")` |
 | `server/core/system.ts` | 홈 폴더, PATH, 명령 실행처럼 운영체제마다 다른 것(「운영체제 차이」) |
 | `server/core/small-model.ts` | `askSmallModel(지시, JSON 스키마, 글)`. `adapters/<서비스>/paseo/` 에서 옵니다 |
+| `server/core/assistant.ts` | `wantsTools(request)`. 세션에 도구를 붙일지 정합니다. 사용자가 보는 세션과 파세오 봇 「몽실이」면 참이고, 그 밖의 숨은 세션이면 거짓입니다 |
 | `tsconfig.json` | 플러그인에 없으면 `paseo/tsconfig.json` |
 
 ## 확장

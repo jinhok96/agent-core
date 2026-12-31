@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { EDITOR_ASSETS, EDITOR_ENTRY } from "./server/editor-assets";
 import { startEditorServer, type EditorServer } from "./server/editor-server";
+import { wantsTools } from "./server/core/assistant";
 import { dataPath } from "./server/core/data-path";
 import {
   backupPage,
@@ -299,7 +300,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.addHook("agent.open.before", async ({ request }) => {
-    if (request.background || request.purpose !== "interactive") return undefined;
+    if (!wantsTools(request)) return undefined;
     return {
       ...request,
       tools: [...request.tools, listTool, searchTool, readTool, writeTool, moveTool, deleteTool],
