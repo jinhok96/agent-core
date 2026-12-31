@@ -38,6 +38,5 @@ jobs:
       - run: node bin/agent-core.mjs apply --profile examples/profile --home "$RUNNER_TEMP/home"
       - run: npm run test:hooks
       - run: npm run test:scripts
-        continue-on-error: true
       - run: npm ci --ignore-scripts
       - run: npm run check:paseo

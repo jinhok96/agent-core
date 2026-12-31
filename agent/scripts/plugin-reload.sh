@@ -8,7 +8,7 @@ set -u
 LOG=~/.paseo/daemon.log
 EVENTS=$(python3 "$(dirname "$0")/paseo_data.py" usage-log/events)
 app_errors() { # <ms 시각>
-  python3 - "$1" "$EVENTS" <<'PY'
+  python3 -X utf8 - "$1" "$EVENTS" <<'PY'
 import collections, datetime, glob, json, os, re, sys
 since = int(sys.argv[1]); seen = collections.OrderedDict()
 # 다시 적용하는 순간 옛 화면이 끊기며 나는 소음

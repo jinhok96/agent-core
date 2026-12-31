@@ -13,7 +13,7 @@ import { useAgentRefById, useRunningChildCount } from "./agent-index";
 export type Navigation = PluginScreenProps["navigation"];
 
 let layoutClient: PluginClientContext | null = null;
-/** ab-browser 탭을 열 때 쓸 클라이언트(워크스페이스 배치)를 받아 둔다. */
+/** ab-browser·서브에이전트 탭을 열 때 쓸 클라이언트(워크스페이스 배치)를 받아 둔다. */
 export function bindBrowserClient(client: PluginClientContext) {
   layoutClient = client;
   return () => {
@@ -33,6 +33,18 @@ export function openInAbBrowser(input: { url: string; workspaceId: string; app?:
   } catch (error) {
     console.warn("[dispatch-board] ab-browser 탭 열기 실패", error instanceof Error ? error.message : error);
     return false;
+  }
+}
+
+export const SUBAGENT_PANEL = "paseo/subagent";
+
+/** Paseo 의 서브에이전트 대화 탭을 연다. 대화는 Paseo 가 실시간으로 그린다. */
+export function openSubagentTab(input: { workspaceId: string; parentAgentId: string; subagentId: string }) {
+  const { workspaceId, parentAgentId, subagentId } = input;
+  try {
+    layoutClient?.workspaceLayout(workspaceId).open({ panelId: SUBAGENT_PANEL, params: { parentAgentId, subagentId } });
+  } catch (error) {
+    console.warn("[dispatch-board] 서브에이전트 탭 열기 실패", error instanceof Error ? error.message : error);
   }
 }
 

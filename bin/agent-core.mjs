@@ -16,7 +16,7 @@ import { WINDOWS, copyQuote } from "../lib/platform.mjs";
 import { checkoutCore, readProfile } from "../lib/profile.mjs";
 import { commitApproved, review } from "../lib/promote.mjs";
 import { buildTargets, loadAdapter } from "../lib/targets.mjs";
-import { SHIMS, buildShims } from "../lib/windows.mjs";
+import { TOOLS, buildTools } from "../lib/windows.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** 사용자가 복사해 쓰는 명령. */
@@ -101,7 +101,7 @@ async function main() {
     const { adapter, targets } = await buildTargets({ repo: REPO, coreDir, profile, home });
     const [[main], [shared, files]] = targets;
     const kept = values.backup && { id: randomUUID(), dir: resolve(values.backup) };
-    const save = kept && (() => backup(targets, kept, [...adapter.built, ...(WINDOWS ? SHIMS : [])]));
+    const save = kept && (() => backup(targets, kept, [...adapter.built, ...(WINDOWS ? TOOLS : [])]));
     const plans =
       command === "plan"
         ? targets.map(([target, list]) => plan(target, list))
@@ -115,7 +115,7 @@ async function main() {
     if (command === "apply") {
       // 훅이 먼저다. 플러그인 빌드가 실패해도 막는 훅은 돌아야 한다.
       if (adapter.build) buildChanged(main, adapter.build);
-      if (WINDOWS) buildShims(shared, readManifest(shared).unbuilt ?? []);
+      if (WINDOWS) buildTools(shared, readManifest(shared).unbuilt ?? []);
       buildChanged(shared, buildPlugins(files));
       if (save) console.log(`되돌리기: ${SELF} restore ${copyQuote(kept.dir)}`);
     }

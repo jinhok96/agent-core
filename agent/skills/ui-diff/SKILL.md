@@ -36,6 +36,7 @@ description: 이 세션이 바꾼 화면을 origin/<base> 와 ui-diff 로 비교
 
 - 후: 이 세션의 작업 트리에서 dev 서버를 띄운다.
 - 전: `origin/<base>` 를 따로 체크아웃한 워크트리(`git worktree add --detach /tmp/ui-diff-<이름>/before origin/<base>`)에서 띄운다.
+- Windows 의 Git Bash 가 `/tmp` 로 보는 폴더를 Read·Write·node 는 다른 곳으로 읽는다. 이 문서의 `/tmp` 를 모두 `cygpath -m /tmp` 가 내는 경로(`C:/…/Temp`)로 바꿔 쓴다. config 안의 경로도 같다.
 - 서버 실행 방법·포트는 레포 지침(`CLAUDE.md`·`CLAUDE.local.md`·`.claude/launch.json`)을 따르고, 두 서버 포트가 겹치지 않게 한다.
 - 서버가 뜰 때까지는 `~/.claude/scripts/wait-ready.sh url http://localhost:<포트>/` 한 번으로 기다린다. 서버를 끈 뒤 포트가 비기를 기다릴 때는 `wait-ready.sh free <포트>`. sleep·curl·lsof 를 따로 여러 번 부르지 않는다.
 - 쓰기 흐름(저장·삭제 버튼)을 비교하면 두 서버를 `record-writes.mjs` 로 띄운다(머리 주석 참고). 기본은 백엔드로 보내지 않는다.

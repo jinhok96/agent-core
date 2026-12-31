@@ -8,7 +8,7 @@ from extract import SKIP_PREFIX, result_text, text_of, clip  # noqa: E402
 
 path, cut = sys.argv[1], int(sys.argv[2])
 past, future, nuser_after = [], [], 0
-for i, line in enumerate(open(path, errors="ignore")):
+for i, line in enumerate(open(path, errors="ignore", encoding="utf-8")):
     try:
         d = json.loads(line)
     except Exception:

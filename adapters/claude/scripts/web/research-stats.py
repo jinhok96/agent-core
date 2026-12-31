@@ -7,6 +7,8 @@
 Usage: research-stats.py <기준일 YYYY-MM-DD> [--agent web-researcher]
 """
 import glob, json, os, statistics, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import host  # noqa: E402,F401
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)
@@ -17,7 +19,7 @@ KEYS = ['calls', 'ctx', 'last', 'WebSearch', 'extended', 'WebFetch', 'Bash', 'sr
 groups = {'before': [], 'after': []}
 for meta in glob.glob(os.path.expanduser('~/.claude/projects/**/subagents/*.meta.json'), recursive=True):
     try:
-        if json.load(open(meta)).get('agentType') != agent:
+        if json.load(open(meta, encoding='utf-8')).get('agentType') != agent:
             continue
     except Exception:
         continue
@@ -26,7 +28,7 @@ for meta in glob.glob(os.path.expanduser('~/.claude/projects/**/subagents/*.meta
         continue
     run = dict.fromkeys(KEYS, 0)
     seen, start = set(), None
-    for line in open(path, errors='ignore'):
+    for line in open(path, errors='ignore', encoding='utf-8'):
         try:
             d = json.loads(line)
         except Exception:

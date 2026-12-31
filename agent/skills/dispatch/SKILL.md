@@ -225,7 +225,7 @@ PR base: <PR base>(레포 지침대로 분배 세션이 정해 넣는다. 기본
   2. 사용자가 계획을 승인하면 「결정」에 `<날짜> 계획 승인` 을 적고, 모델을 바꾸기 전에 `precise-compact` 스킬로 먼저 compact 한다(사용자 결정).
      모델을 바꾸면 그때 컨텍스트 전체를 캐시에 다시 쓰는데, 계획이 파일에 남아 있어 compact 해도 잃을 것이 적고 다시 쓸 양만 준다.
      스킬 3단계의 재개할 일은 "dispatch 10절 2번: 모델을 mid 로 바꾸고 <계획 이름> 을 이어 함" 으로 준다.
-     compact 뒤 `[compact 뒤 재개]` 턴에서는 먼저 `paseo send "$PASEO_AGENT_ID" --no-wait --prompt "/dispatch <계획 이름>"` 으로 이어 할 일을 예약하고,
+     compact 뒤 `[compact 뒤 재개]` 턴에서는 먼저 `paseo send "$PASEO_AGENT_ID" --no-wait --prompt "/dispatch <계획 이름>"`(Windows 의 Git Bash 에서는 앞에 `MSYS_NO_PATHCONV=1` 을 붙임)으로 이어 할 일을 예약하고,
      그 턴의 마지막 도구 호출로 `mcp__paseo__update_agent` 에 `agentId: $PASEO_AGENT_ID`,
      `settings: { model: "<`profile.md` 「모델」 표의 mid 값, provider 접두어 없이>", thinkingOptionId: "high" }` 를 보내 mid high 로 한 번만 바꾼다. 띄우기(5절)는 예약한 다음 턴(mid)에서 한다.
      승인된 계획(「결정」에 `계획 승인` 이 있거나, 그 전에 쓴 계획이라 「PR」 표에 `대기` 밖의 상태가 있는 계획)을 새 세션에서 이어 갈 때는

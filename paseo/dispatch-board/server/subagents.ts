@@ -37,6 +37,7 @@ function parseJson<T>(raw: string): T | null {
 export interface RunningSubagent {
   id: string;
   title: string;
+  toolUseId: string | null;
   background: boolean;
   /** 대화 기록 파일. */
   path: string;
@@ -51,7 +52,7 @@ export async function runningIn(dir: string, now: number): Promise<RunningSubage
   const found: RunningSubagent[] = [];
   for (const name of names) {
     if (!name.endsWith(".meta.json")) continue;
-    const meta = parseJson<{ requestShape?: string; finished?: boolean; description?: string; agentType?: string }>(await readFile(join(dir, name), "utf8").catch(() => "{}"));
+    const meta = parseJson<{ requestShape?: string; finished?: boolean; description?: string; agentType?: string; toolUseId?: string }>(await readFile(join(dir, name), "utf8").catch(() => "{}"));
     if (!meta?.requestShape || meta.finished) continue;
     const path = join(dir, name.replace(/\.meta\.json$/, ".jsonl"));
     // 막 띄운 서브에이전트는 기록 파일이 아직 없을 수 있어 meta 파일 시각과 견준다.
@@ -60,7 +61,7 @@ export async function runningIn(dir: string, now: number): Promise<RunningSubage
     if (staleAt <= now) continue;
     // 설명 앞의 「[code-reviewer] 」 는 종류 표시라 뗀다.
     const title = meta.description?.replace(/^\[[^\]]*\]\s*/, "").trim() || meta.agentType || "서브에이전트";
-    found.push({ id: name.slice(0, -".meta.json".length), title, background: meta.requestShape === "background", path, staleAt });
+    found.push({ id: name.slice(0, -".meta.json".length), title, toolUseId: meta.toolUseId ?? null, background: meta.requestShape === "background", path, staleAt });
   }
   return found;
 }

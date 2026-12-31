@@ -13,7 +13,7 @@ C·P 는 `~/.claude/scripts/config.json` 의 `core`·`profile` 값(공용 원본
 
 1. 준비
    - `git -C P status --short`(`~/.claude` 가 git 저장소이면 거기도) — 미커밋 변경은 커밋하지 않고 그대로 둔다(다른 세션 변경은 커밋하지 않는다). 남아 있다는 것 자체가 그 변경을 만든 세션이 커밋을 빠뜨린 문제 신호다. 파일마다 수정 시각과 그 경로를 쓴 세션(`grep -rl --include='*.jsonl' -e '"file_path":"<절대경로>"' ~/.claude/projects`)을 찾아 보고서 「관찰」에 적고, 2주 이상 반복되면 변경 후보로 삼는다. `~/.claude` 의 회고 커밋은 경로를 지정하고, 미커밋 변경이 섞인 파일을 고치면 HEAD 에 내 hunk 만 얹은 blob 을 `git update-index --cacheinfo` 로 올려 커밋한다.
-   - 구간과 주차: `END=$(date -v-mon -v-1d +%F); START=$(date -v-mon -v-8d +%F); WEEK=$(date -v-mon -v-2d +%G-W%V)`(이번 주 월요일 기준이라 며칠 늦게 돌아도 같은 주차가 된다). 출력 폴더 `R=~/.claude/retro/runs/$WEEK`.
+   - 구간과 주차: `END=$(date -v-mon -v-1d +%F); START=$(date -v-mon -v-8d +%F); WEEK=$(date -v-mon -v-2d +%G-W%V)`(이번 주 월요일 기준이라 며칠 늦게 돌아도 같은 주차가 된다). Windows 의 `date` 에는 `-v` 가 없어 `MON=$(date -d "-$(($(date +%u) - 1)) days" +%F); END=$(date -d "$MON -1 day" +%F); START=$(date -d "$MON -8 days" +%F); WEEK=$(date -d "$MON -2 days" +%G-W%V)` 로 구한다. 출력 폴더 `R=~/.claude/retro/runs/$WEEK`.
    - 같은 주차 보고서 `retro/weeks/$WEEK.md` 가 이미 있으면 이번 주 회고는 끝난 것이다. 그 사실만 보고하고 멈춘다.
 2. 추출(기계)
    - `node ~/.claude/scripts/weekly-retro/signals.mjs $START $END $R`

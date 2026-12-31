@@ -34,7 +34,7 @@ interface AgentLike {
 const rows = new Map<string, Row[]>();
 
 export function getSubagents(): Record<string, Subagent[]> {
-  return Object.fromEntries([...rows].map(([parent, list]) => [parent, list.map(({ id, title, text, since }) => ({ id, title, text, since }))]));
+  return Object.fromEntries([...rows].map(([parent, list]) => [parent, list.map(({ id, title, toolUseId, text, since }) => ({ id, title, toolUseId, text, since }))]));
 }
 
 /** 서브에이전트 기록을 지켜본다. 끝내는 함수를 돌려준다. */
@@ -83,11 +83,11 @@ export function watchSubagentRows(paseo: PaseoApi): () => void {
     const before = rows.get(parent) ?? [];
     let changed = live.length !== before.length;
     const next: Row[] = [];
-    for (const { id, title, path } of live) {
+    for (const { id, title, toolUseId, path } of live) {
       let row = before.find((r) => r.id === id);
       if (!row) {
         const born = await stat(path).then((s) => s.birthtime, () => new Date());
-        row = { id, title, path, text: null, since: born.toISOString(), offset: null };
+        row = { id, title, toolUseId, path, text: null, since: born.toISOString(), offset: null };
         changed = true;
       }
       if (await readTail(row, true).catch(() => false)) changed = true;

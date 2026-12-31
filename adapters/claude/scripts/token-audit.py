@@ -21,6 +21,10 @@ import glob
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from host import TMP, TMP_PROJECT, WINDOWS  # noqa: E402
 
 # 모델 id 접두어 → (입력, 출력, 캐시 읽기) USD/MTok. 긴 접두어를 먼저 둔다.
 # claude-api 스킬 모델 표(2026-11-03 캐시) 기준. 캐시 읽기 값이 표에 없는 모델은 입력의 0.1배로 둔다.
@@ -43,7 +47,7 @@ FAST = 2.0  # speed "fast" 는 표준 단가의 2배(Opus 5.5)
 GENERIC_AGENTS = {"Explore", "general-purpose", "claude", "Plan"}
 WRITER_AGENTS = {"code-implementer", "refactor-mechanic", "docs-writer"}  # 작업 세션 정책이 맡기지 않는 위임
 ROUTINE = re.compile(r"scheduled-tasks/([\w-]+)/SKILL\.md")  # signals.mjs 와 같은 기준
-DISPATCH_OK = re.compile(r"/\.claude/(dispatch/|projects/[^/]+/memory/)|^(/private)?/tmp/claude-")
+DISPATCH_OK = re.compile(r"/\.claude/(dispatch/|projects/[^/]+/memory/)|^(/private)?/tmp/claude-" + (f"|^{re.escape(TMP)}/claude/" if WINDOWS else ""))
 
 
 def cost(model, usage):
@@ -69,7 +73,7 @@ def cost(model, usage):
 
 def read_jsonl(path):
     try:
-        for line in open(path, errors="replace"):
+        for line in open(path, errors="replace", encoding="utf-8"):
             try:
                 yield json.loads(line)
             except ValueError:
@@ -138,6 +142,7 @@ def audit_session(path):
                     s["merges"] += 1
             elif name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
                 target = inp.get("file_path") or inp.get("notebook_path") or ""
+                target = target.replace(os.sep, "/")
                 if not DISPATCH_OK.search(target):
                     s["code_edits"] += 1
             elif name.endswith("start_session"):
@@ -146,7 +151,7 @@ def audit_session(path):
     subs = collections.defaultdict(collections.Counter)
     for agent_file in glob.glob(path[:-6] + "/subagents/*.jsonl"):
         try:
-            atype = json.load(open(agent_file[:-6] + ".meta.json")).get("agentType", "?")
+            atype = json.load(open(agent_file[:-6] + ".meta.json", encoding="utf-8")).get("agentType", "?")
         except (OSError, ValueError):
             atype = "?"
         subs[atype]["runs"] += 1
@@ -171,7 +176,7 @@ def report(start, end, branch):
         if not (start <= first <= end):
             continue
         # /private/tmp 시험 공간(compact 평가용 세션 복사본·플러그인 시험)은 남의 기록을 복사해 비용이 겹친다
-        if os.path.basename(os.path.dirname(path)).startswith("-private-tmp-"):
+        if os.path.basename(os.path.dirname(path)).startswith(tuple(f"{name}-" for name in TMP_PROJECT)):
             skipped_tmp += 1
             continue
         s, subs = audit_session(path)

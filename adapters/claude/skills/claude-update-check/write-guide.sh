@@ -12,5 +12,9 @@ claude -p --safe-mode --model opus --effort high --tools "Read,Write,Grep" --per
   --no-session-persistence --output-format json < "$here/guide-prompt.md" > run.json
 [ -s guide.md ] || { echo "guide.md 가 만들어지지 않음: $docs/run.json"; exit 1; }
 cp guide.md "$dest"
-jq -r '(if type=="array" then .[-1] else . end) | "턴 \(.num_turns), $\(.total_cost_usd), 모델 \(.modelUsage|keys|join(","))"' run.json
+PYTHONUTF8=1 python3 -c '
+import json
+run = json.load(open("run.json", encoding="utf-8"))
+run = run[-1] if isinstance(run, list) else run
+print("턴 {}, ${}, 모델 {}".format(run["num_turns"], run["total_cost_usd"], ",".join(sorted(run["modelUsage"]))))'
 wc -c "$dest"
