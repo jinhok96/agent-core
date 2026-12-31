@@ -1,0 +1,6 @@
+#!/bin/sh
+# 설치 테스트가 실제로 빌드하지 않게 하는 가짜 cargo. 부른 것을 세고, 늘 통과하는 바이너리를 놓는다.
+mkdir -p "$CARGO_TARGET_DIR/release"
+echo build >> "$CARGO_TARGET_DIR/builds"
+printf '#!/bin/sh\nexit "${FAKE_HOOKS_EXIT:-0}"\n' > "$CARGO_TARGET_DIR/release/claude-hooks"
+chmod +x "$CARGO_TARGET_DIR/release/claude-hooks"

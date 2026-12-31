@@ -29,12 +29,17 @@ function report(name, found) {
   process.exitCode = 1;
 }
 
-/** 바뀐 플러그인의 build 를 돌린다. 설치나 build 가 도중에 멈추면 기록에 남아 다음 apply 가 다시 돌린다. */
-function buildChanged(target, files) {
-  const ids = new Set((readManifest(target).unbuilt ?? []).map((path) => /^paseo\/([^/]+)\//.exec(path)?.[1]));
-  for (const id of ids) if (files.has(`paseo/${id}/paseo-plugin.json`)) buildPlugin(join(target, "paseo", id));
+/** 바뀐 것을 빌드한다. 설치나 빌드가 도중에 멈추면 기록에 남아 다음 apply 가 다시 돌린다. */
+function buildChanged(target, build) {
+  build(target, readManifest(target).unbuilt ?? []);
   markBuilt(target);
 }
+
+/** 바뀐 플러그인의 build 를 돌린다. */
+const buildPlugins = (files) => (target, changed) => {
+  const ids = new Set(changed.map((path) => /^paseo\/([^/]+)\//.exec(path)?.[1]));
+  for (const id of ids) if (files.has(`paseo/${id}/paseo-plugin.json`)) buildPlugin(join(target, "paseo", id));
+};
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -77,7 +82,11 @@ async function main() {
         for (const path of paths) console.log(`${label}  ${join(target, path)}`);
       console.log(`${target}: 쓰기 ${changes.write.length}, 지우기 ${changes.remove.length}, 그대로 ${changes.same.length}, 막힘 ${changes.blocked.length}`);
     }
-    if (command === "apply") for (const [target, files] of targets) buildChanged(target, files);
+    if (command === "apply") {
+      const [[main], [shared, files]] = targets;
+      buildChanged(shared, buildPlugins(files));
+      if (adapter.build) buildChanged(main, adapter.build);
+    }
   } finally {
     if (!values.dev) rmSync(coreDir, { recursive: true, force: true });
   }

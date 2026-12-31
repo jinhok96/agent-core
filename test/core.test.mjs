@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { lintCommits, lintTree, rules } from "../lib/lint.mjs";
+import { mergeShared } from "../lib/install.mjs";
 import { mergeSettings } from "../lib/profile.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,8 +20,9 @@ function sandbox(t) {
   cpSync(join(REPO, "examples/profile"), profile, { recursive: true });
   const target = join(dir, ".claude");
   // 이 기기의 설정이 섞이지 않게 임시 홈의 것만 읽는다.
-  const { AGENT_CORE_CONFIG, ...env } = process.env;
-  const run = (command) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
+  const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
+  const env = { ...rest, PATH: `${join(REPO, "test/fake-cargo")}:${rest.PATH}` };
+  const run = (command, extra = {}) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env: { ...env, ...extra } });
   return { dir, profile, target, run };
 }
 
@@ -66,6 +68,73 @@ test("프로필에서 없앤 파일은 지우고 다른 파일은 두며, 겹치
   writeFileSync(join(profile, "profile.json"), JSON.stringify({ ...config, overrides: ["agents/code-locator.md"] }));
   assert.equal(run("apply").status, 0);
   assert.match(readFileSync(join(target, "agents/code-locator.md"), "utf8"), /model: opus/);
+});
+
+test("settings.json 은 우리가 넣은 칸만 견주고, 서비스나 사용자가 넣은 것은 남긴다", (t) => {
+  const { profile, target, run } = sandbox(t);
+  const path = join(target, "settings.json");
+  const read = () => JSON.parse(readFileSync(path, "utf8"));
+  const write = (value) => writeFileSync(path, JSON.stringify(value));
+  const own = (settings) => writeFileSync(join(profile, "providers/claude/settings.json"), JSON.stringify(settings));
+  mkdirSync(join(profile, "providers/claude"), { recursive: true });
+  mkdirSync(target);
+  write({ mine: 1, permissions: { allow: ["Bash(mine *)"] } });
+  own({ added: "a", permissions: { allow: ["Bash(acme *)"] } });
+  assert.equal(run("apply").status, 0);
+  assert.equal(read().mine, 1);
+  assert.ok(["Bash(mine *)", "Bash(acme *)"].every((rule) => read().permissions.allow.includes(rule)));
+  assert.ok(read().hooks.PreToolUse.length);
+
+  // 서비스가 칸을 더하고 순서와 들여쓰기를 바꿔도 다시 쓰지 않는다.
+  write({ later: true, ...read() });
+  assert.match(run("plan").stdout, /쓰기 0, 지우기 0, 그대로 \d+, 막힘 0[\s\S]*쓰기 0/);
+
+  // 프로필에서 뺀 것만 지운다.
+  own({});
+  assert.equal(run("apply").status, 0);
+  assert.equal(read().added, undefined);
+  assert.equal(read().later, true);
+  assert.equal(read().permissions.allow.includes("Bash(acme *)"), false);
+  assert.ok(read().permissions.allow.includes("Bash(mine *)"));
+
+  // 우리가 넣은 값을 고쳤거나 원소를 지웠으면 그 자리를 알리고 아무것도 쓰지 않는다.
+  const before = read();
+  write({ ...before, model: "other", hooks: { ...before.hooks, PreToolUse: [] } });
+  own({ added: "b" });
+  const blocked = run("apply");
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /settings\.json \(model\)/);
+  assert.match(blocked.stderr, /settings\.json \(hooks\.PreToolUse\)/);
+  assert.equal(read().added, undefined);
+  // 고친 값을 프로필에 적으면 풀린다.
+  write({ ...before, model: "other" });
+  own({ model: "other" });
+  assert.equal(run("apply").status, 0);
+  writeFileSync(path, "{깨짐");
+  assert.match(run("apply").stderr, /settings\.json \(JSON 이 아닙니다\)/);
+});
+
+test("더는 넣지 않는 칸을 사용자가 고쳤으면 그 값을 남긴다", () => {
+  const blocked = [];
+  assert.deepEqual(mergeShared({ a: 1, b: { c: 1 }, d: [1] }, {}, { a: 2, b: { c: 1 }, d: [1, 2] }, blocked), { a: 2, d: [2] });
+  assert.deepEqual(blocked, []);
+});
+
+test("훅은 소스가 바뀌었을 때만 빌드하고, 설정이 틀리면 설치가 실패한다", (t) => {
+  const { profile, target, run } = sandbox(t);
+  const builds = () => readFileSync(join(target, "hooks/target/builds"), "utf8").trim().split("\n").length;
+  assert.equal(run("apply").status, 0);
+  assert.ok(existsSync(join(target, "hooks/bin/claude-hooks")));
+  assert.equal(JSON.parse(readFileSync(join(target, "hooks/config.json"), "utf8")).editInPlace[0], "notes");
+  writeFileSync(join(profile, "skills/hello/SKILL.md"), "바뀜");
+  assert.equal(run("apply").status, 0);
+  assert.equal(builds(), 1);
+  rmSync(join(target, "hooks/bin/claude-hooks"));
+  assert.equal(run("apply").status, 0);
+  assert.equal(builds(), 2);
+  const wrong = run("apply", { FAKE_HOOKS_EXIT: "1" });
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /hooks/);
 });
 
 test("설정은 객체를 합치고 배열을 잇고 null 을 지운다", () => {

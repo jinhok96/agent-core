@@ -19,7 +19,8 @@ function setup(t) {
     writeFileSync(join(dir, path), text);
   };
   const compose = (options = {}) => composePlugins(REPO, readProfile(profile), options);
-  const { AGENT_CORE_CONFIG, ...env } = process.env;
+  const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
+  const env = { ...rest, PATH: `${join(REPO, "test/fake-cargo")}:${rest.PATH}` };
   const apply = () => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), "apply", "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env });
   return { dir, profile, put, compose, apply, share: join(dir, ".local/share/agent-core") };
 }
