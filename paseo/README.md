@@ -55,7 +55,7 @@ macOS·Linux·Windows 의 차이는 `server/core/system.ts`(원본 `_shared/serv
 
 | 이름 | 쓰는 때 |
 |---|---|
-| `run(명령, 인자, { cwd, env, input, timeout })` | 명령을 돌려 표준 출력을 받습니다. Windows 의 `.cmd`(npm·paseo 등)도 이름만으로 부릅니다. `gh` 는 레포 소유자에 맞는 계정으로 부르는 래퍼가 먼저 걸립니다 |
+| `run(명령, 인자, { cwd, env, input, timeout, maxBuffer })` | 명령을 돌려 표준 출력을 받습니다. Windows 의 `.cmd`(npm·paseo 등)도 이름만으로 부릅니다. `gh` 는 레포 소유자에 맞는 계정으로 부르는 래퍼가 먼저 걸립니다 |
 | `childEnv(더할 값)`, `PATH` | 오래 도는 명령을 `@getpaseo/plugin/server` 의 `spawnProcess` 로 직접 띄울 때의 `env`. `{ ...process.env, PATH }` 는 Windows 에서 `Path` 와 `PATH` 가 함께 남으므로 쓰지 않습니다 |
 | `PASEO` | `paseo` CLI 의 경로. `run(PASEO, ["ls"])` |
 | `loginShell(명령)` | 사용자의 로그인 셸로 돌릴 `[실행 파일, 인자]`. Windows 는 Git Bash 입니다. `run(...(await loginShell("npm test")), { cwd })` |
@@ -64,6 +64,7 @@ macOS·Linux·Windows 의 차이는 `server/core/system.ts`(원본 `_shared/serv
 | `rename(원래, 새)` | 다 쓴 임시 파일을 제자리에 바꿔 끼울 때. Windows 에서 다른 프로그램이 잠깐 잡은 파일을 기다립니다 |
 | `WINDOWS` | 위의 것으로 되지 않는 분기 |
 
+- macOS·Linux 의 `run` 은 `execFile` 그대로입니다. `PATH` 에 `/usr/sbin`·`/sbin` 은 없으므로 `lsof` 처럼 거기 있는 명령을 부르면 `env` 의 `PATH` 로 더합니다.
 - `timeout` 이 지나면 macOS·Linux 는 띄운 프로세스만, Windows 는 그 아래 프로세스까지 끕니다. 셸로 돌린 명령의 하위 프로세스까지 꺼야 하면 `spawnProcess` 로 직접 띄워 그룹을 끕니다.
 - Windows 에서 `.cmd` 에 줄바꿈이 든 인자를 넘기면 `run` 이 던집니다. 긴 글은 `input` 이나 파일로 넘깁니다.
 - 경로를 `/` 로 자르거나 이어 붙이지 않고 `node:path` 로 다룹니다. 화면 코드는 서버가 준 경로에 `\` 가 있을 수 있다고 봅니다.

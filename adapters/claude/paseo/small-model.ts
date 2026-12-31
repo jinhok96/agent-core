@@ -22,6 +22,6 @@ export async function askSmallModel<T>(system: string, schema: object, input: st
     // Windows 의 claude 가 claude.cmd 이면 cmd.exe 가 줄바꿈에서 명령을 끊는다.
     "--system-prompt", WINDOWS ? prompt.replace(/\s*\n\s*/g, " ") : prompt,
   ];
-  const stdout = await run("claude", args, { cwd: tmpdir(), env: { PATH }, input: `<자료>\n${input}\n</자료>` });
+  const stdout = await run("claude", args, { cwd: tmpdir(), env: { PATH }, input: `<자료>\n${input}\n</자료>`, maxBuffer: 8 * 1024 * 1024 });
   return (JSON.parse(stdout) as { structured_output?: T }).structured_output;
 }

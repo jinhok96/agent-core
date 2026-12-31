@@ -1,7 +1,10 @@
 import { spawnProcess, terminateProcess } from "@getpaseo/plugin/server";
+import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import type { Writable } from "node:stream";
+import { promisify } from "node:util";
 
 /* 운영체제마다 다른 것을 모은 곳. 쓰는 법은 paseo/README.md 「운영체제 차이」 에 있다. */
 
@@ -18,6 +21,7 @@ export function expandHome(path: string): string {
 
 /** path 가 dir 이거나 그 안인지. Windows 에서는 구분자와 대소문자가 달라도 같은 경로로 본다. */
 export function isInside(path: string, dir: string): boolean {
+  if (!WINDOWS) return path === dir || path.startsWith(`${dir}/`);
   const rel = relative(dir, path);
   return !isAbsolute(rel) && rel.split(sep)[0] !== "..";
 }
@@ -28,7 +32,7 @@ export function isInside(path: string, dir: string): boolean {
  */
 export const PATH = [
   join(HOME, ".local/share/agent-core/bin"),
-  ...(WINDOWS ? [] : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin", join(HOME, ".local/bin")]),
+  ...(WINDOWS ? [] : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", join(HOME, ".local/bin")]),
   process.env.PATH ?? "",
   ...(WINDOWS ? [join(HOME, ".local/bin")] : []),
 ].join(delimiter);
@@ -52,13 +56,20 @@ export interface RunOptions {
   input?: string;
   /** 이 시간(ms)이 지나면 끄고 던진다. 기본 60초. Windows 에서만 하위 프로세스까지 끈다. */
   timeout?: number;
+  /** macOS·Linux 에서 받을 출력의 한도(바이트). 기본은 execFile 과 같은 1MB 이고, Windows 에는 한도가 없다. */
+  maxBuffer?: number;
 }
 
 /**
  * 명령을 돌려 표준 출력을 준다. Windows 에서도 npm·paseo 같은 .cmd 까지 이름만으로 부른다.
  * 실패하면 execFile 처럼 code·stdout·stderr·killed 가 든 오류를 던진다.
  */
-export function run(command: string, args: string[], { cwd, env, input, timeout = 60_000 }: RunOptions = {}): Promise<string> {
+export async function run(command: string, args: string[], { cwd, env, input, timeout = 60_000, maxBuffer = 1024 * 1024 }: RunOptions = {}): Promise<string> {
+  if (!WINDOWS) {
+    const running = promisify(execFile)(command, args, { cwd, env: childEnv(env), timeout, maxBuffer });
+    feed(running.child.stdin, input);
+    return (await running).stdout;
+  }
   return new Promise((done, reject) => {
     const child = spawnProcess(command, args, { cwd, env: childEnv(env), stdio: "pipe" });
     const out: Buffer[] = [];
@@ -83,10 +94,14 @@ export function run(command: string, args: string[], { cwd, env, input, timeout 
       if (code === 0) done(Buffer.concat(out).toString());
       else fail(code, false);
     });
-    // 다 읽기 전에 끝나면 EPIPE 가 난다. 실패는 위에서 알리므로 여기서 프로세스가 죽지 않게만 한다.
-    child.stdin.on("error", () => {});
-    if (input !== undefined) child.stdin.end(input);
+    feed(child.stdin, input);
   });
+}
+
+function feed(stdin: Writable | null, input: string | undefined) {
+  // 다 읽기 전에 끝나면 EPIPE 가 난다. 실패는 run 이 알리므로 여기서 프로세스가 죽지 않게만 한다.
+  stdin?.on("error", () => {});
+  if (input !== undefined) stdin?.end(input);
 }
 
 let bash: Promise<string> | undefined;

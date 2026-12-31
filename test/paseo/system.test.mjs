@@ -62,6 +62,16 @@ test("시간이 지나면 .cmd 뒤의 프로세스까지 끈다", async () => {
   assert.equal(readFileSync(beat, "utf8"), last, "아직 돌고 있다");
 });
 
+test("macOS·Linux 의 PATH 와 시간 초과는 전과 같다", { skip: WINDOWS && "Windows 에는 앞선 동작이 없다" }, async () => {
+  const dirs = [join(HOME, ".local/share/agent-core/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", join(HOME, ".local/bin")];
+  assert.equal(system.PATH, [...dirs, process.env.PATH].join(":"));
+  const ended = join(HOME, "ended");
+  const slow = `trap 'sleep 0.5; echo 끝 > "${ended}"; exit 1' TERM; while :; do sleep 0.05; done`;
+  await assert.rejects(system.run("/bin/sh", ["-c", slow], { timeout: 300 }), { killed: true });
+  assert.equal(readFileSync(ended, "utf8"), "끝\n", "끝나기 전에 알렸다");
+  await assert.rejects(system.run(process.execPath, ["-e", "console.log('a'.repeat(2e6))"]), { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" });
+});
+
 test("로그인 셸로 돌린다", async () => {
   if (!WINDOWS) process.env.SHELL = "/bin/sh";
   const cwd = join(HOME, "셸 폴더");

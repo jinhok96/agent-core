@@ -81,7 +81,7 @@ addEventListener("resize",()=>{if(innerHeight===0)hidden=true;else if(hidden){hi
 }catch{}})()</script>`;
 
 function gitRoot(dir: string) {
-  return run("git", ["-C", dir, "rev-parse", "--show-toplevel"], { timeout: 5000 }).then((out) => out.trim() || null, () => null);
+  return run("git", ["-C", dir, "rev-parse", "--show-toplevel"], { timeout: 5000, env: { PATH: process.env.PATH } }).then((out) => out.trim() || null, () => null);
 }
 
 /**
