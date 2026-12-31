@@ -4,7 +4,7 @@ import { type Plan, type PlanRow } from "../shared/contracts";
 import { cli, fileStamp } from "./exec";
 import { dataFile } from "./paths";
 
-export const planDir = () => dataFile("plans");
+export const planDir = () => dataFile("plans", "~/.claude/dispatch");
 
 /** 표 머리 이름 → PlanRow 키. 열 순서가 달라도 이름으로 찾는다. */
 const COLUMNS: Record<string, keyof Omit<PlanRow, "prUrl">> = {

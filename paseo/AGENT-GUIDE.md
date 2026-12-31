@@ -22,7 +22,7 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 - 작업 보드 칸 이동 이력: 서버가 카드 칸이 바뀔 때마다 `dispatch-board/board-moves.jsonl` 에 한 줄(`at`·`cardId`·`from`·`to`·`by`)을 덧붙입니다. 화면은 없고, 칸별 체류 시간·처리량을 물으면 이 파일과 `dispatch-board/board.json` 으로 집계합니다. 이력 파일은 고치지 않습니다. `estimated` 줄은 이력을 남기기 전 카드를 `createdAt`·`updatedAt` 으로 소급한 추정입니다.
 - 사용 리뷰: 데이터는 `usage-log/review/`(git 아님), 루틴 절차는 `~/.claude/scheduled-tasks/paseo-usage-review/SKILL.md` 입니다.
 - 루틴: 예약 작업 실행·멈춤·재개·수정·삭제는 `mcp__paseo__run_schedule_once`·`pause_schedule`·`resume_schedule`·`update_schedule`·`delete_schedule`(파일 `~/.paseo/schedules/*.json`)로 합니다. 루틴 세션은 보드 카드가 되지 않고 14일 뒤 보관됩니다. 사용자가 직접 메시지를 보낸 루틴 세션은 라벨 `routine-adopted` 가 붙어 일반 작업 세션(카드 있음, 자동 보관 없음)이 됩니다. 프롬프트·스크립트는 `~/.claude/scheduled-tasks/<루틴>/` 에 있습니다.
-- 새 Claude 모델: 매시간 도는 launchd 의 Paseo 자동 업데이트 작업이 부르는 `~/.claude/scripts/claude-models/sync.sh` 가 최신 모델 ID 를 `~/.claude/state/claude-models.json`(dispatch-board 의 `dispatch-board/claude-models.json` 자리와 같아야 함)에 적고, dispatch-board 가 새 세션을 모두 그 ID 로 엽니다(이어 하는 세션은 그대로). 모델이 바뀌면 `claude-update-check` 스킬 세션이 한 번 떠서 전역 환경을 맞춥니다. 기준은 `~/.claude/model-guide/` 입니다.
+- 새 Claude 모델: 매시간 도는 launchd 의 Paseo 자동 업데이트 작업이 부르는 `~/.claude/scripts/claude-models/sync.sh` 가 최신 모델 ID 를 `~/.claude/state/claude-models.json`에 적고, dispatch-board 가 새 세션을 모두 그 ID 로 엽니다(이어 하는 세션은 그대로). 모델이 바뀌면 `claude-update-check` 스킬 세션이 한 번 떠서 전역 환경을 맞춥니다. 기준은 `~/.claude/model-guide/` 입니다.
 - 자동 작업: launchd 작업을 켜고 끄는 것은 사용자에게 확인받고 `launchctl` 로 합니다.
 
 ## 다른 수단으로 다루는 화면
@@ -45,7 +45,7 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 
 ### 분배 계획 (dispatch-board)
 
-`dispatch-board/plans/<계획 이름>.md` 계획 파일입니다. 따로 화면은 없고, 사이드바 워크스페이스 줄에 그 세션의 계획 PR 상태 배지가 붙습니다.
+`~/.claude/dispatch/<계획 이름>.md` 계획 파일입니다. 따로 화면은 없고, 사이드바 워크스페이스 줄에 그 세션의 계획 PR 상태 배지가 붙습니다.
 계획 만들기·상태 바꾸기는 `dispatch` 스킬 절차를 따릅니다. 분배 세션이 아닌 세션은 계획 파일을 고치지 않습니다.
 
 ### 프로젝트
@@ -61,7 +61,7 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 
 ### 사용 기록 (usage-log)
 
-앱 조작(클릭·단축키·화면 이동·보임/포커스·활동·스크롤·오류. 휴대폰 앱은 화면 이동·창 크기·활동·기능 이름만)과 데몬 세션 이벤트, Claude 사용률(%) 변화를 `~/.paseo-usage/YYYY-MM-DD.jsonl` 에 쌓고, 사이드바 「사용 통계」 화면(읽기 전용, 도구 없음)의 「앱 사용」 탭에서 화면별 사용·오류·세션·Claude 토큰 추이를, 「세션 비용」 탭에서 세션별 API 환산 비용·컨텍스트 크기·compact·keeper 핑과 낭비가 큰 세션 목록을 차트로 봅니다. 세션 비용을 물으면 그 탭을 보라고 안내하거나 같은 transcript 를 직접 집계합니다. 사용 패턴을 물으면 먼저 `python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <시작일> <끝 다음날> <출력 폴더>` 로 집계해 봅니다. 주간 분석은 「Paseo 사용 리뷰」 루틴이 합니다. 남기는 항목과 남기지 않는 항목은 `usage-log/OVERVIEW.md` 에 있습니다. 파일을 고치거나 지우지 않습니다.
+앱 조작(클릭·단축키·화면 이동·보임/포커스·활동·스크롤·오류. 휴대폰 앱은 화면 이동·창 크기·활동·기능 이름만)과 데몬 세션 이벤트, Claude 사용률(%) 변화를 사용 기록 폴더(`usage-log/events`)의 `YYYY-MM-DD.jsonl` 에 쌓고, 사이드바 「사용 통계」 화면(읽기 전용, 도구 없음)의 「앱 사용」 탭에서 화면별 사용·오류·세션·Claude 토큰 추이를, 「세션 비용」 탭에서 세션별 API 환산 비용·컨텍스트 크기·compact·keeper 핑과 낭비가 큰 세션 목록을 차트로 봅니다. 세션 비용을 물으면 그 탭을 보라고 안내하거나 같은 transcript 를 직접 집계합니다. 사용 패턴을 물으면 먼저 `python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <시작일> <끝 다음날> <출력 폴더>` 로 집계해 봅니다. 주간 분석은 「Paseo 사용 리뷰」 루틴이 합니다. 남기는 항목과 남기지 않는 항목은 `usage-log/OVERVIEW.md` 에 있습니다. 파일을 고치거나 지우지 않습니다.
 
 ### 파일 미리보기 (file-preview)
 

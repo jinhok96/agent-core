@@ -95,7 +95,7 @@ export type Planned = {
 };
 
 /** 평일 주간 한도 훅이 멈춘 세션을 남기는 폴더(<agentId>.json: error·stoppedAt·until). */
-export const budgetStopDir = () => dataFile("budget-stops");
+export const budgetStopDir = () => dataFile("budget-stops", "~/.claude/state/budget-stops");
 
 /**
  * 한도 에러로 멈춘 세션의 에러 글. 아니면 "".

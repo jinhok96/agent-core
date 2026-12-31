@@ -1,0 +1,9 @@
+{
+  "id": "composer-send",
+  "name": "어디서나 전송",
+  "description": "입력칸에 포커스가 없어도 ⌘+Enter(Windows·Linux 는 Ctrl+Enter)로 지금 세션의 입력칸 내용을 전송",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.18.1"
+  }
+}

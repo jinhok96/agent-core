@@ -27,6 +27,7 @@ Paseo 컴파일러가 `client/`·`server/`·`shared/` 밖의 코드를 거절해
 ## 데이터와 설정
 
 - 데이터 경로를 직접 적지 않고 `dataPath` 로 받습니다. 기본은 Paseo 가 주는 `<PASEO_HOME>/plugin-data/<id>/<이름>` 이고, `paseo.data` 가 이름마다 다른 자리를 정합니다. 폴더는 쓰는 쪽이 만듭니다.
+- 훅이나 다른 플러그인이 정해진 자리에서 읽는 파일만 `dataPath` 의 세 번째 인자로 그 자리를 기본값으로 줍니다. 데몬 폴더의 파일(`config.json`, `paseo.db`)은 `paseoHome(server)` 아래에서 찾습니다.
 - 레포 이름·주소·기기 값처럼 쓰는 곳마다 다른 것은 `SETTINGS` 를 zod 로 읽습니다. 화면에 필요하면 RPC 로 넘깁니다.
 - 작은 모델은 `askSmallModel` 로만 부릅니다.
 
@@ -42,6 +43,7 @@ Paseo 컴파일러가 `client/`·`server/`·`shared/` 밖의 코드를 거절해
 ## 의존성과 빌드
 
 - 타입 검사에만 쓰는 패키지는 레포 루트 `package.json` 의 `devDependencies` 에 둡니다. `zod`·`react`·`@getpaseo/plugin` 은 Paseo 가 주므로 설치본에는 `node_modules` 가 없습니다.
+  Paseo 가 주지 않는 패키지(`@getpaseo/client` 등)는 `import type` 만 해도 설치본에서 빌드가 실패합니다. 타입은 `PluginServerContext` 에서 꺼내거나 직접 적습니다.
 - 실행에 패키지나 만든 파일이 필요하면 플러그인에 `package.json` 과 `package-lock.json` 을 두고 `paseo-plugin.json` 의 `build` 에 명령을 적습니다. 예: `[["npm", "ci", "--omit=dev"], ["node", "editor/build.mjs"]]`.
   Paseo 는 폴더로 등록한 플러그인의 `build` 를 돌리지 않으므로 `apply` 가 그 플러그인이 바뀌었을 때 돌립니다.
 
@@ -53,4 +55,4 @@ npm run check:paseo                    # core 만, core + 예시 프로필
 npm run check:paseo -- ../my-profile   # core 작업 트리 + 그 프로필
 ```
 
-조립한 결과마다 타입 검사와 실제 Paseo 컴파일을 하고, 진입점을 한 번 불러 등록한 것을 보여 줍니다.
+조립한 결과마다 타입 검사(`editor/`·`terminal/` 처럼 따로 `tsconfig.json` 이 있는 폴더 포함)와 레포 밖에 복사한 실제 Paseo 컴파일을 하고, 진입점을 한 번 불러 등록한 것을 보여 줍니다.

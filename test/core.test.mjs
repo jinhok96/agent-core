@@ -21,7 +21,7 @@ function sandbox(t) {
   const target = join(dir, ".claude");
   // 이 기기의 설정이 섞이지 않게 임시 홈의 것만 읽는다.
   const { AGENT_CORE_CONFIG, CARGO_TARGET_DIR, ...rest } = process.env;
-  const env = { ...rest, PATH: [join(REPO, "test/fake-cargo"), join(REPO, "test/fake-npm"), rest.PATH].join(":") };
+  const env = { ...rest, PATH: [join(REPO, "test/fake-cargo"), join(REPO, "test/fake-build"), rest.PATH].join(":") };
   const run = (command, extra = {}) => spawnSync("node", [join(REPO, "bin/agent-core.mjs"), command, "--profile", profile, "--home", dir, "--dev"], { encoding: "utf8", env: { ...env, ...extra } });
   return { dir, profile, target, run };
 }

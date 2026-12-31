@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dataFile } from "./paths";
 
 /** CLI 별칭(opus·sonnet·haiku·fable)이 가리키는 실제 ID 를 적어 둔 파일(`{"models": {"opus": "…"}}`). 플러그인 밖의 스크립트가 쓰고, 없으면 모델을 바꾸지 않는다. */
-const statePath = () => dataFile("claude-models.json");
+const statePath = () => dataFile("claude-models.json", "~/.claude/state/claude-models.json");
 
 /**
  * 새 세션이 쓸 모델 ID. 버전이 적힌 Claude ID 와 별칭을 같은 계열의 최신 ID 로 바꾼다.

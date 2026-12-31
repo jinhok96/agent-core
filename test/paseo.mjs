@@ -94,10 +94,13 @@ async function check({ name, dir }) {
     buildPlugin(dir);
     // 설치 위치에는 이 레포의 node_modules 가 없다. 거기서 풀리지 않는 import 를 잡으려고 레포 밖에서 컴파일한다.
     const installed = join(OUTSIDE, name);
-    cpSync(dir, installed, { recursive: true });
+    cpSync(dir, installed, { recursive: true, verbatimSymlinks: true });
     const [compiled] = await Promise.all([
       compileDirectoryPlugin(installed, PLUGIN_SDK),
-      promisify(execFile)(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", dir]),
+      // 화면 밖에서 도는 묶음(editor/·terminal/)은 설정이 따로라 함께 검사한다.
+      ...[dir, ...readdirSync(dir).map((sub) => join(dir, sub)).filter((sub) => !sub.endsWith("node_modules") && existsSync(join(sub, "tsconfig.json")))].map(
+        (project) => promisify(execFile)(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", project]),
+      ),
     ]);
     const parts = [["서버", compiled.serverBundle, load], ["웹", compiled.clientBundle, forScreen("web"), BROWSER], ["휴대폰", compiled.clientBundle, forScreen("ios")]];
     const started = [];

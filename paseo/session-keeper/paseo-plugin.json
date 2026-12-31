@@ -1,0 +1,9 @@
+{
+  "id": "session-keeper",
+  "name": "Session keeper",
+  "description": "50분 무활동 세션에 캐시 갱신 핑(평일 08~18시만, 연속 20회까지), PR 머지된 세션은 핑 제외",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.0"
+  }
+}

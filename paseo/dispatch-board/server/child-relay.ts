@@ -19,7 +19,7 @@ import { dataFile } from "./paths";
  * 짝 찾기: 상위 세션 최근 턴의 permission-required 알림에 아직 대기 중인 하위 요청이 있고, 상위 질문의 선택지 라벨이나
  * 질문 앞부분이 그 하위 질문과 겹치면 같은 질문으로 본다.
  */
-export const inboxDir = () => dataFile("child-inbox");
+export const inboxDir = () => dataFile("child-inbox", "~/.claude/state/child-inbox");
 /** 그 훅의 머리말과 같게 둔다. */
 const INBOX_HEADER =
   "[하위 세션 직접 입력] 사용자가 하위 세션에 직접 보낸 지시·답입니다(플러그인 자동 전달). 계획·결정에 영향이 있으면 반영하고, 같은 것을 사용자에게 다시 묻지 않습니다.";

@@ -87,28 +87,17 @@
 
 ## 데이터
 
-글에 적은 파일 이름(`board.json`·`asks/` 등)의 기본 자리는 `<PASEO_HOME>/plugin-data/dispatch-board/<이름>` 이고, 프로필이나 기기 설정의 `paseo.data` 가 `dispatch-board/<이름>` 으로 다른 자리를 정합니다. 「Paseo 사용 리뷰」는 `usage-log/review` 를 봅니다.
+글에 적은 파일 이름(`board.json`·`asks/` 등)의 기본 자리는 표에 따로 적지 않으면 `<PASEO_HOME>/plugin-data/dispatch-board/<이름>` 이고, 프로필이나 기기 설정의 `paseo.data` 가 `dispatch-board/<이름>` 으로 다른 자리를 정합니다. 「Paseo 사용 리뷰」는 `usage-log/review` 를 봅니다.
 
 | 이름 | 내용 |
 |---|---|
 | `board.json`, `board-attachments/`, `board-moves.jsonl`, `board-projects.json`, `board-security-prs.json` | 작업 보드와 프로젝트 |
-| `plans/` | 분배 계획. dispatch 스킬이 쓰는 폴더와 같아야 합니다 |
-| `child-inbox/`, `budget-stops/` | core 훅(`agent/hooks`)과 주고받는 것. 훅은 서비스 설정 폴더의 `state/` 를 씁니다 |
-| `claude-models.json`, `notify-inbox/` | 스크립트가 적는 최신 모델 ID 와 알림. 스크립트가 쓰는 자리와 같아야 합니다 |
+| `plans/` | 분배 계획. 기본은 dispatch 스킬이 쓰는 `~/.claude/dispatch` |
+| `child-inbox/`, `budget-stops/`, `claude-models.json` | 훅·스크립트와 주고받는 것. 기본은 그쪽이 쓰는 `~/.claude/state/<이름>` |
+| `notify-inbox/` | 스크립트와 다른 플러그인이 넣는 알림 |
 | `asks/`, `ask-card/`, `playground/`, `sidebar-layout.json`, `prs.json`, `webhooks.json`, `deploy-runs.json`, `deploy-status.json`, `sync-shadow.jsonl` | 플러그인만 쓰는 상태와 캐시 |
 
-훅·스크립트는 `paseo.data` 를 읽지 않으므로, 함께 쓰려면 프로필이 플러그인의 자리를 그쪽에 맞춥니다. Claude Code 라면 다음과 같습니다.
-
-```json
-"paseo": {
-  "data": {
-    "dispatch-board/child-inbox": "~/.claude/state/child-inbox",
-    "dispatch-board/budget-stops": "~/.claude/state/budget-stops",
-    "dispatch-board/claude-models.json": "~/.claude/state/claude-models.json",
-    "dispatch-board/plans": "~/.claude/dispatch"
-  }
-}
-```
+훅·스크립트·스킬은 `paseo.data` 를 읽지 않으므로 `plans`·`child-inbox`·`budget-stops`·`claude-models.json` 의 자리는 바꾸지 않습니다.
 
 ## 설정
 
