@@ -36,7 +36,10 @@ const jobs = sets.flatMap((profile) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), file.content, { mode: file.mode });
   }
-  return readdirSync(root).map((id) => ({ name: `${profile.name}/${id}`, dir: join(root, id) }));
+  const ids = readdirSync(root);
+  // 데몬이 PASEO_HOME 에 두는 파일. 가짜 context 의 dataDir 로는 이 폴더가 PASEO_HOME 이다.
+  writeFileSync(join(root, "server-id"), "test\n");
+  return ids.map((id) => ({ name: `${profile.name}/${id}`, dir: join(root, id) }));
 });
 
 /** 진입점이 홈 폴더를 읽고 써도 쓰는 사람의 것에 닿지 않게 한다. */

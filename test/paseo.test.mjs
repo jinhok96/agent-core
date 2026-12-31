@@ -64,6 +64,19 @@ test("확장 자리 밖의 파일, 진입점이 없는 확장, 매니페스트�
   assert.throws(compose, /paseo\/typo 가 core 에 없는 플러그인/);
 });
 
+test("shared 확장은 값을 받는 플러그인만 목록으로 만들고, 나머지에서는 같이 쓰는 코드로 둔다", (t) => {
+  const { profile, put, compose } = setup(t);
+  const files = compose();
+  assert.match(text(files, "ab-browser/shared/extensions.ts"), /import ext0 from "\.\/ext\/acme\/index";[\s\S]*= \[ext0\];/);
+  assert.ok(files.has("file-preview/shared/ext/acme/contracts.ts"));
+  assert.ok(!files.has("file-preview/shared/extensions.ts"));
+
+  put("profile/paseo/ab-browser/shared/ext/beta/other.ts", "");
+  assert.throws(compose, /shared\/ext\/beta 에 index\.ts/);
+  rmSync(join(profile, "paseo/ab-browser"), { recursive: true });
+  assert.match(text(compose(), "ab-browser/shared/extensions.ts"), /= \[\];/);
+});
+
 test("데이터 위치와 플러그인 설정은 프로필 위에 기기 설정을 얹어 넣는다", async (t) => {
   const { dir, profile, put, apply, share } = setup(t);
   const config = JSON.parse(readFileSync(join(profile, "profile.json"), "utf8"));

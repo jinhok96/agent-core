@@ -8,7 +8,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `server/extensions.ts`, `client/extensions.ts` | 확장 목록 `extensions`. 확장이 없으면 빈 목록 |
+| `server/extensions.ts`, `client/extensions.ts`, `shared/extensions.ts` | 확장 목록 `extensions`. 확장이 없으면 빈 목록 |
 | `server/core/config.ts` | 작은 모델 이름, 옮긴 데이터 위치, 이 플러그인의 설정(`SETTINGS`) |
 | `server/core/data-path.ts` | `dataPath(server, "<플러그인 id>/<이름>")` |
 | `server/core/small-model.ts` | `askSmallModel(지시, JSON 스키마, 글)`. `adapters/<서비스>/paseo/` 에서 옵니다 |
@@ -21,8 +21,9 @@ Paseo 컴파일러가 `client/`·`server/`·`shared/` 밖의 코드를 거절해
 
 - 확장을 받는 플러그인은 `server/extension.ts`·`client/extension.ts` 에 확장의 타입을 `Extension` 으로 내보내고, 진입점에서 `extensions` 를 부릅니다. 둘 중 있는 쪽만 확장을 받습니다.
 - 확장은 `server/ext/<이름>/index.ts`, `client/ext/<이름>/index.tsx` 에서 그 타입의 값을 default 로 내보냅니다.
+- 화면과 서버가 같이 쓰는 값만 받는 플러그인은 `shared/extension.ts` 에 타입을 두고, `shared/extensions.ts` 의 `extensions` 를 읽습니다. 확장은 `shared/ext/<이름>/index.ts` 입니다. `ab-browser` 의 디자인 시스템이 그 예입니다.
 - 이름 순서로 부릅니다. 확장이 던지면 플러그인 전체가 뜨지 않습니다.
-- 예시는 `examples/profile/paseo/file-preview` 입니다.
+- 예시는 `examples/profile/paseo/file-preview` 와 `ab-browser` 입니다.
 
 ## 데이터와 설정
 
