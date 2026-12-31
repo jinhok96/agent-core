@@ -37,6 +37,6 @@ flowchart LR
    node bin/agent-core.mjs pin --profile ../my-profile
    ```
 
-6. 프로필을 커밋하고 `plan` 으로 달라질 것을 본 뒤 `apply` 합니다.
+6. 프로필을 커밋하고 `plan` 으로 달라질 것을 본 뒤 `apply` 합니다. 프로필을 PR 로 고치면 5번을 워크트리에서 하고, 머지한 뒤 원본 체크아웃을 `git pull --ff-only` 로 맞추고 `apply` 합니다.
 
 머지하기 전에 프로필에서 먼저 지우지 않습니다. 프로필은 고정한 버전의 core 를 쓰므로 그사이 규칙이 사라집니다.
