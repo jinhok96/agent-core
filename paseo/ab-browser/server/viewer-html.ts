@@ -104,6 +104,11 @@ const VIEWER_TEMPLATE = String.raw`<!doctype html>
   var statusEl = $("status"), urlEl = $("url"), sessionEl = $("session"), toastEl = $("toast"), pickBtn = $("pick");
   var ws = null, meta = null, layout = { x: 0, y: 0, scale: 1 }, picking = false, composing = false, retry = 0, generation = 0;
 
+  // Windows 는 ⌘ 자리에 Ctrl 을 쓴다. 전체 선택·되돌리기 같은 편집 단축키는 Mac 과 달리 키만 보내도 페이지에서 된다.
+  var MAC = /Mac/.test(navigator.userAgent);
+  function mod(e) { return MAC ? e.metaKey : e.ctrlKey && !e.altKey; }
+  if (!MAC) [["back", "뒤로 (Alt+←)"], ["forward", "앞으로 (Alt+→)"], ["reload", "새로고침 (Ctrl+R)"], ["devtools", "개발자도구 (Ctrl+Shift+I)"]].forEach(function (b) { $(b[0]).title = b[1]; });
+
   function api(body) {
     body.session = session;
     return fetch(location.pathname + "api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -397,13 +402,15 @@ const VIEWER_TEMPLATE = String.raw`<!doctype html>
 
   // 키보드. 화면을 누르면 숨긴 textarea 에 포커스가 가고, 거기서 키를 받는다.
   function shortcut(e) {
-    if (!e.metaKey) return false;
     var k = e.key.toLowerCase();
+    if (!MAC && e.altKey && !e.ctrlKey && (k === "arrowleft" || k === "arrowright")) { $(k === "arrowleft" ? "back" : "forward").onclick(); return true; }
+    if (!MAC && mod(e) && e.shiftKey && k === "i") { toggleDevtools(); return true; }
+    if (!mod(e) || (!MAC && e.shiftKey && k !== "r")) return false;
     if (k === "r") { $("reload").onclick(); return true; }
     if (k === "l") { urlEl.focus(); urlEl.select(); return true; }
-    if (k === "[") { $("back").onclick(); return true; }
-    if (k === "]") { $("forward").onclick(); return true; }
-    if (k === "i" && e.altKey) { toggleDevtools(); return true; }
+    if (MAC && k === "[") { $("back").onclick(); return true; }
+    if (MAC && k === "]") { $("forward").onclick(); return true; }
+    if (MAC && k === "i" && e.altKey) { toggleDevtools(); return true; }
     if (k === "c" || k === "x") {
       if (!activeTarget) return true;
       api({ op: "selection", targetId: activeTarget }).then(function (t) {
@@ -419,6 +426,7 @@ const VIEWER_TEMPLATE = String.raw`<!doctype html>
   }
   // macOS 편집 단축키 → Chrome 편집 명령. 키 이벤트만으로는 페이지에서 동작하지 않아 서버가 CDP 로 명령과 함께 보낸다.
   function editCommandFor(e) {
+    if (!MAC) return null;
     var k = e.key, sel = e.shiftKey ? "AndModifySelection" : "";
     if (e.metaKey && !e.altKey) {
       var l = k.toLowerCase();
@@ -452,7 +460,7 @@ const VIEWER_TEMPLATE = String.raw`<!doctype html>
     if (e.isComposing || e.keyCode === 229) return; // IME 조합 중인 키는 compositionend 에서 한 번에 보낸다.
     if (e.key === "Escape" && picking) { setPicking(false); e.preventDefault(); return; }
     if (shortcut(e)) { e.preventDefault(); return; }
-    if (e.metaKey && e.key.toLowerCase() === "v") {
+    if (mod(e) && e.key.toLowerCase() === "v") {
       pasteSeen = false;
       setTimeout(function () {
         if (pasteSeen) return;
