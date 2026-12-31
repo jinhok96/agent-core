@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { checkCommit, checkPush, pushed, readConfig } from "../lib/accounts.mjs";
 import { install, markBuilt, plan, readManifest } from "../lib/install.mjs";
 import { lintCommits, lintTags, lintTree, rules } from "../lib/lint.mjs";
-import { buildPlugin, composePlugins } from "../lib/paseo.mjs";
+import { agentGuide, buildPlugin, composePlugins } from "../lib/paseo.mjs";
 import { checkoutCore, compose, mergeSettings, readFiles, readProfile } from "../lib/profile.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -66,6 +66,8 @@ async function main() {
   try {
     const adapter = await import(pathToFileURL(join(coreDir, "adapters", profile.provider, "index.mjs")));
     const share = new Map([...composePlugins(coreDir, profile, mergeSettings(profile.paseo ?? {}, readConfig(home).paseo ?? {}))].map(([path, file]) => [`paseo/${path}`, file]));
+    const guide = agentGuide(coreDir, profile);
+    if (guide) share.set("paseo/AGENT-GUIDE.md", guide);
     for (const [dir, names] of [["bin", ["gh"]], ["lib", ["gh.mjs", "accounts.mjs"]]])
       for (const [name, file] of readFiles(join(coreDir, dir), "core")) if (names.includes(name)) share.set(`${dir}/${name}`, file);
     const targets = [

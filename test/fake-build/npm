@@ -1,0 +1,2 @@
+#!/bin/sh
+# 플러그인의 build 가 부르는 npm ci 를 설치 테스트에서 돌리지 않게 하는 가짜 npm. 실제 빌드는 check:paseo 가 본다.
