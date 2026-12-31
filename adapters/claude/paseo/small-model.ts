@@ -34,6 +34,8 @@ export function askSmallModel<T>(system: string, schema: object, input: string):
         }
       },
     );
+    // 다 읽기 전에 끝나면 EPIPE 가 난다. 실패는 위 콜백이 알리므로 여기서 프로세스가 죽지 않게만 한다.
+    child.stdin?.on("error", () => {});
     child.stdin?.end(`<자료>\n${input}\n</자료>`);
   });
 }

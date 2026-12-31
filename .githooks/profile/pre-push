@@ -1,2 +1,2 @@
 #!/bin/sh
-exec node "${0%/*}/../../bin/agent-core.mjs" account-push "$1" "$2"
+exec node "${0%/*}/../../bin/agent-core.mjs" account-push "$2"

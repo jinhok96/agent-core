@@ -47,8 +47,8 @@ test("gh 명령이 다루는 레포의 소유자를 고른다", (t) => {
   process.chdir(path);
   t.after(() => process.chdir(before));
   const cases = {
-    octo: ["pr list", "pr create -f", "api graphql -f query=x", "api repos/{owner}/{repo}/pulls", "pr create --body https://github.com/acme/r", "pr create --title x --body -Release", "repo create new", "project list --owner @me"],
-    acme: ["pr list -R acme/r", "pr create -f -R acme/r", "pr list -Racme/r", "issue list --repo=github.com/acme/r", "pr view https://github.com/acme/r/pull/1", "api repos/acme/r/pulls", "api -X POST /repos/acme/r/issues -f title=x", "repo view acme/r", "repo clone acme/r -- --depth 1", "repo list acme", "project list --owner acme"],
+    octo: ["pr list", "pr create -f", "api graphql -f query=x", "api repos/{owner}/{repo}/pulls", "pr create --body https://github.com/acme/r", "pr create --title x --body -Release", "repo create new", "project list --owner @me", "pr close 5 -c https://github.com/acme/r/pull/1", "repo create new -p acme/tmpl", "repo fork acme/r --org octo", "repo create new --private --source ./a/b", "repo create new --private -s pkg/app", "repo list --limit 100", "repo deploy-key add keys/id.pub", "repo sync --source acme/r octo/r"],
+    acme: ["pr list -R acme/r", "pr create -f -R acme/r", "pr list -Racme/r", "issue list --repo=github.com/acme/r", "pr view https://github.com/acme/r/pull/1", "api repos/acme/r/pulls", "api -X POST /repos/acme/r/issues -f title=x", "repo view acme/r", "repo clone acme/r -- --depth 1", "repo list acme", "project list --owner acme", "api https://api.github.com/repos/acme/r/issues -f title=x", "api --paginate orgs/acme/repos", "secret set X -o acme", "pr create -fR acme/r", "pr merge -s https://github.com/acme/r/pull/1", "pr view -c https://github.com/acme/r/pull/1", "pr view --web https://github.com/acme/r/pull/1", "repo fork acme/r --clone"],
     none: ["", "auth status", "auth switch", "--version", "pr list -R git.example.com/acme/r"],
   };
   for (const [owner, commands] of Object.entries(cases))
@@ -98,7 +98,7 @@ echo "\${GH_TOKEN:-active} $*"; exit 7
 });
 
 test("작성자나 커미터가 레포 소유자의 계정과 다르면 커밋과 푸시를 막는다", (t) => {
-  const { dir, repo } = setup(t);
+  const { dir, env, repo } = setup(t);
   const { git } = repo("r", "https://github.com/octo/r.git", ME);
   const commit = (...args) => git(...args.slice(0, -1), "commit", "-q", "--allow-empty", "-m", args.at(-1));
   assert.equal(commit("맞음").status, 0);
@@ -107,16 +107,24 @@ test("작성자나 커미터가 레포 소유자의 계정과 다르면 커밋�
   assert.match(wrongAuthor.stderr, /작성자가 Acme Bot/);
   assert.match(commit("-c", `user.email=${ACME.email}`, "x").stderr, /커미터가/);
 
-  // pre-push 는 --no-verify 나 rebase 로 지나온 커밋도 본다. 이미 remote 에 있는 커밋은 다시 보지 않는다.
-  const push = (branch) => {
-    const sha = git("rev-parse", branch).stdout.trim();
-    return spawnSync(join(REPO, ".githooks/profile/pre-push"), ["origin", "https://github.com/octo/r.git"], { cwd: join(dir, "r"), encoding: "utf8", env: { ...process.env, AGENT_CORE_CONFIG: join(dir, "config.json") }, input: `refs/heads/${branch} ${sha} refs/heads/${branch} ${"0".repeat(40)}\n` });
+  // pre-push 는 --no-verify 나 rebase 로 지나온 커밋도 보고, 올릴 주소에 이미 있는 커밋만 뺀다.
+  const url = "https://github.com/octo/r.git";
+  const bare = join(dir, "bare.git");
+  git("init", "-q", "--bare", bare);
+  git("config", `url.${bare}.insteadOf`, url);
+  const push = (ref) => {
+    const sha = git("rev-parse", ref).stdout.trim();
+    return spawnSync(join(REPO, ".githooks/profile/pre-push"), ["origin", url], { cwd: join(dir, "r"), encoding: "utf8", env, input: `refs/x ${sha} refs/x ${"0".repeat(40)}\n` });
   };
+  const wrong = ["-c", `user.name=${ACME.name}`, "-c", `user.email=${ACME.email}`];
   assert.equal(push("main").status, 0);
-  git("-c", `user.name=${ACME.name}`, "-c", `user.email=${ACME.email}`, "commit", "-q", "--allow-empty", "--no-verify", "-m", "틀림");
-  assert.equal(push("main").status, 1);
+  git(...wrong, "tag", "-a", "v1", "-m", "태그");
+  assert.match(push("v1").stderr, /1건[\s\S]*태그를 만든 사람/);
+  git(...wrong, "commit", "-q", "--allow-empty", "--no-verify", "-m", "틀림");
   assert.match(push("main").stderr, /2건/);
   git("update-ref", "refs/remotes/origin/main", "main");
+  assert.match(push("main").stderr, /2건/, "remote 주소를 바꾸기 전의 추적 ref 를 믿지 않는다");
+  assert.equal(git("push", "-q", "--no-verify", bare, "main").status, 0);
   assert.equal(push("main").status, 0);
 
   const unknown = repo("unknown", "https://github.com/someone/r.git", ME);

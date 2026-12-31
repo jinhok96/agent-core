@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -86,4 +86,27 @@ test("build 는 바뀐 플러그인만 돌리고, 실패하면 다음 apply 가 
   assert.equal(readFileSync(built, "utf8"), "11");
   assert.equal(apply().status, 0);
   assert.equal(readFileSync(built, "utf8"), "11", "바뀐 것이 없으면 돌리지 않는다");
+});
+
+test("설치가 도중에 멈춰도 다음 apply 가 이미 쓴 플러그인을 빌드한다", (t) => {
+  const { put, apply, share } = setup(t);
+  put("profile/paseo/acme-hello/paseo-plugin.json", JSON.stringify({ id: "acme-hello", build: [["node", "-e", `require("fs").writeFileSync("built.txt", "")`]] }));
+  mkdirSync(join(share, "paseo"), { recursive: true });
+  writeFileSync(join(share, "paseo/file-preview"), "폴더 자리를 막은 파일");
+  assert.equal(apply().status, 1);
+  assert.ok(existsSync(join(share, "paseo/acme-hello/index.server.ts")));
+  rmSync(join(share, "paseo/file-preview"));
+  assert.equal(apply().status, 0);
+  assert.ok(existsSync(join(share, "paseo/acme-hello/built.txt")));
+});
+
+test("작은 모델이 입력을 읽지 않고 끝나도 프로세스가 죽지 않고 거절된다", (t) => {
+  const { dir, put } = setup(t);
+  put("bin/claude", "#!/bin/sh\nexit 1\n");
+  chmodSync(join(dir, "bin/claude"), 0o755);
+  put("m/config.ts", 'export const SMALL_MODEL = "small";');
+  put("m/small-model.ts", readFileSync(join(REPO, "adapters/claude/paseo/small-model.ts"), "utf8").replace('"./config"', '"./config.ts"'));
+  const script = `import("./small-model.ts").then((m) => m.askSmallModel("", {}, "가".repeat(300000))).catch(() => console.log("거절"))`;
+  const result = spawnSync("node", ["-e", script], { cwd: join(dir, "m"), encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` } });
+  assert.deepEqual([result.stdout.trim(), result.status], ["거절", 0], result.stderr);
 });
