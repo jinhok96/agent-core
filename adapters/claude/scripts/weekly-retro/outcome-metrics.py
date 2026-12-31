@@ -29,9 +29,12 @@ import sys
 from datetime import datetime, timezone
 
 HOME = os.path.expanduser("~")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 _spec = importlib.util.spec_from_file_location("token_audit", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../token-audit.py"))
 token_audit = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(token_audit)
+
+from paseo_data import data_path  # noqa: E402
 
 BIG_RESULT = 30_000
 CTX_LIMIT = 350_000
@@ -157,7 +160,10 @@ def hook_failures(start, end, path=f"{HOME}/.claude/state/hook-failures.jsonl"):
     return out
 
 
-def github_repos(projects=f"{HOME}/.claude/board-projects.json"):
+def github_repos(projects=None):
+    projects = projects or data_path("dispatch-board/board-projects.json")
+    if not os.path.exists(projects):
+        return []
     paths = []
     for p in json.load(open(projects))["projects"]:
         paths += [p["main"], *p.get("subs", [])]

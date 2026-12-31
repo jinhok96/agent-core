@@ -65,13 +65,14 @@ async function main() {
   const coreDir = values.dev ? REPO : checkoutCore(REPO, profile.core);
   try {
     const adapter = await import(pathToFileURL(join(coreDir, "adapters", profile.provider, "index.mjs")));
-    const share = new Map([...composePlugins(coreDir, profile, mergeSettings(profile.paseo ?? {}, readConfig(home).paseo ?? {}))].map(([path, file]) => [`paseo/${path}`, file]));
+    const paseo = mergeSettings(profile.paseo ?? {}, readConfig(home).paseo ?? {});
+    const share = new Map([...composePlugins(coreDir, profile, paseo)].map(([path, file]) => [`paseo/${path}`, file]));
     for (const [dir, names] of [["bin", ["gh"]], ["lib", ["gh.mjs", "accounts.mjs"]]])
       for (const [name, file] of readFiles(join(coreDir, dir), "core")) if (names.includes(name)) share.set(`${dir}/${name}`, file);
     const main = join(home, adapter.defaultTarget);
     for (const [name, file] of launchAgents(coreDir, profile, { home, target: main })) share.set(`launchd/${name}`, file);
     const targets = [
-      [main, adapter.render(compose(coreDir, profile), { coreDir, profileDir: profile.dir, repo: REPO })],
+      [main, adapter.render(compose(coreDir, profile), { coreDir, profileDir: profile.dir, repo: REPO, paseoData: paseo.data ?? {} })],
       [join(home, SHARE), share],
     ];
     const plans =

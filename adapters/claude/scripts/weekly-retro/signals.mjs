@@ -46,10 +46,10 @@ const VERIFY = /(verify\.sh|check-types|\blint\b|\btest\b|vitest|\bbuild\b|tsc\b
 const ROUTINE = /scheduled-tasks\/([\w-]+)\/SKILL\.md/; // token-audit.py 와 같은 기준
 // Paseo 는 다른 에이전트가 보낸 것(종료·권한 알림, 분배 세션 브리프, 하위 세션 보고)과 시험 프롬프트도 사람 입력과 같은 user 메시지로 남긴다.
 const NOT_HUMAN = /^\s*(Base directory for this skill|Another Claude session sent a message|This session is being continued from a previous conversation|Caveat: |(Task|Background) \(from the session that started this one\)|Agent [0-9a-f-]{36} \(|당신은 \/dispatch 계획|이 세션은 분배 에이전트|P\d+[a-z]? (push |막힘|중간 알림)|S\d+-\d+\b|시험용 세션입니다|Paseo change request update for|\d+ \((사용자 피드백|분배 지시)|F\d+ (추가 피드백|확인 답)|새 피드백 \d+|사용자 (결정|추가 코멘트|피드백 \d+)|재개 지시|ui-diff 보고 확인했습니다|도구 이름만 쉼표로)/;
-// 이 프로필에서만 오가는 자동 메시지(릴리스 알림 등)의 정규식. profile.json 의 scripts.notHuman
+// 이 프로필에서만 오가는 자동 메시지(릴리스 알림 등)의 정규식 목록. profile.json 의 scripts.notHuman
 const configPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../config.json');
-const extra = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')).notHuman : undefined;
-const notHuman = (txt) => NOT_HUMAN.test(txt) || (extra ? new RegExp(extra).test(txt) : false);
+const extra = ((fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')).notHuman : undefined) ?? []).map((source) => new RegExp(source));
+const notHuman = (txt) => NOT_HUMAN.test(txt) || extra.some((re) => re.test(txt));
 
 // 에이전트가 다른 세션에 보낸 문장도 받는 쪽에는 사람 입력처럼 남고 메타데이터로 가를 수 없다. 보낸 쪽 기록의 도구 입력과 대조한다.
 // 키는 공백을 접은 앞 80자(20자 미만은 사람 말과 겹칠 수 있어 대조하지 않는다). `paseo send` CLI 로 보낸 것은 대조하지 않는다.

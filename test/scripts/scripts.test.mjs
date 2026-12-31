@@ -81,8 +81,6 @@ test("compact 앞뒤로 요청 원문·메모를 복원하고 남긴 일로 세�
 
 test("ask-guard 판정 스크립트는 작은 모델의 답을 true·false 로 낸다", () => {
   const ask = (answers, args = []) => py("decide/ask_check.py", args, { input: "머지할까요?", env: { FAKE_ANSWERS: answers } });
-  const schema = JSON.parse(readFileSync(join(HOME, "claude.args"), "utf8").match(/^--json-schema\n(.+)$/m)[1]);
-  assert.ok(schema.properties);
   assert.equal(ask("null").status, 1, "답이 없으면 훅이 정규식으로 판정하게 실패로 끝난다");
   const [key] = Object.keys(JSON.parse(readFileSync(join(HOME, "claude.args"), "utf8").match(/^--json-schema\n(.+)$/m)[1]).properties);
   assert.equal(ask(JSON.stringify({ [key]: true })).stdout, "true\n");
@@ -129,12 +127,15 @@ test("preview-sync 훅은 작업 세션의 변경을 분배 세션 워크트리�
 });
 
 test("보드 카드는 프로필의 repo 표시로 한 번만 넣는다", () => {
-  writeFileSync(join(CLAUDE, "board.json"), JSON.stringify({ cards: [] }));
+  const board = py("paseo_data.py", ["dispatch-board/board.json"]).stdout.trim();
+  assert.equal(board, join(HOME, ".paseo/plugin-data/dispatch-board/board.json"));
+  mkdirSync(join(board, ".."), { recursive: true });
+  writeFileSync(board, JSON.stringify({ cards: [] }));
   writeFileSync(join(HOME, "body.md"), "본문");
   const add = () => py("add_board_card.py", ["--title", "제목", "--body-file", join(HOME, "body.md"), "--project", "acme"]);
   const id = add().stdout.trim();
   assert.equal(add().stdout.trim(), id);
-  const { cards } = JSON.parse(readFileSync(join(CLAUDE, "board.json"), "utf8"));
+  const { cards } = JSON.parse(readFileSync(board, "utf8"));
   assert.deepEqual(cards.map((card) => [card.id, card.repo, card.body]), [[id, "Acme App", "본문"]]);
 });
 
@@ -158,11 +159,29 @@ test("집계 스크립트는 기록이 없는 홈에서도 끝까지 돈다", ()
   if (yaml) assert.match(readFileSync(join(out, "config-health.md"), "utf8"), /상시 로드 추정/);
 });
 
+test("프로필의 정규식 목록에 맞는 메시지는 사람 메시지로 세지 않는다", () => {
+  const folder = join(CLAUDE, "projects/-repo");
+  mkdirSync(folder, { recursive: true });
+  const say = (text) => JSON.stringify({ type: "user", timestamp: "2026-02-03T00:00:00Z", cwd: "/repo", message: { role: "user", content: text } });
+  writeFileSync(join(folder, "00000000-0000-4000-8000-000000000001.jsonl"), ["버튼 색을 바꿔 주세요", "acme v1.2.3 릴리스", "[배포] acme 완료"].map(say).join("\n"));
+  const out = join(HOME, "signals");
+  assert.equal(run("node", [join(SCRIPTS, "weekly-retro/signals.mjs"), "2026-02-02", "2026-02-09", out]).status, 0);
+  const { sessions } = JSON.parse(readFileSync(join(out, "signals.json"), "utf8"));
+  assert.deepEqual(sessions.map((session) => session.c.user_msg), [1]);
+});
+
+test("옮긴 Python 테스트가 설치한 자리에서 통과한다", () => {
+  for (const path of ["routine-gate/test_catchup.py", "weekly-retro/test_outcome_metrics.py"]) {
+    const result = py(path, []);
+    assert.equal(result.status, 0, result.stderr);
+  }
+});
+
 test("모든 스크립트가 문법에 맞는다", () => {
-  const files = readdirSync(SCRIPTS, { recursive: true }).map((path) => join(SCRIPTS, path));
+  const files = ["scripts", "scheduled-tasks", "skills"].flatMap((dir) => readdirSync(join(CLAUDE, dir), { recursive: true }).map((path) => join(CLAUDE, dir, path)));
   const only = (...ends) => files.filter((path) => ends.some((end) => path.endsWith(end)));
   const checks = [["python3", "-c", "import ast,sys\nfor p in sys.argv[1:]: ast.parse(open(p,encoding='utf-8').read(),p)", ...only(".py")]];
-  for (const path of only(".mjs")) checks.push(["node", "--check", path]);
+  for (const path of only(".mjs", ".cjs", ".js")) checks.push(["node", "--check", path]);
   for (const path of only(".sh")) {
     const shell = readFileSync(path, "utf8").split("\n", 1)[0].includes("zsh") ? "zsh" : "bash";
     if (shell === "bash" || run("zsh", ["--version"]).status === 0) checks.push([shell, "-n", path]);

@@ -228,6 +228,8 @@ test("루틴·모델 가이드·스크립트 설정을 core 와 프로필에서 
   assert.deepEqual(JSON.parse(readFileSync(join(target, "scripts/config.json"), "utf8")), {
     cleanupSkipOwners: ["acme-client"],
     boardRepos: { acme: "Acme App" },
+    notHuman: ["^acme v[0-9.]+ 릴리스", "^\\[배포\\]"],
+    paseoData: {},
     models: { main: "opus", mid: "sonnet", small: "haiku", review: "opus" },
     core: REPO,
     profile,

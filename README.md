@@ -26,7 +26,7 @@
 `profile.json` 에는 다음도 둘 수 있습니다.
 
 - `hooks`: 레포 이름·이슈 규칙처럼 훅이 쓰는 값. 칸은 [agent/hooks/README.md](agent/hooks/README.md) 에 있습니다
-- `scripts`: 스크립트가 읽는 값. 설치하면 `~/.claude/scripts/config.json` 이 되고 모델 역할과 core·프로필 폴더 위치가 함께 들어갑니다. 모두 빼도 됩니다
+- `scripts`: 스크립트가 읽는 값. 설치하면 `~/.claude/scripts/config.json` 이 되고 모델 역할, core·프로필 폴더 위치, `paseo.data`(플러그인 데이터 위치)가 함께 들어갑니다. 모두 빼도 됩니다
   - `cleanupSkipOwners`: `disk-cleanup.sh` 가 건드리지 않을 레포 소유자 목록
   - `boardRepos`: 작업 보드 프로젝트 이름마다 카드에 적을 레포 표시
   - `notHuman`: `weekly-retro` 가 사람이 쓴 것으로 세지 않을 메시지의 정규식 목록

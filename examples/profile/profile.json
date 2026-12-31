@@ -7,7 +7,8 @@
   "launchdPrefix": "com.example",
   "scripts": {
     "cleanupSkipOwners": ["acme-client"],
-    "boardRepos": { "acme": "Acme App" }
+    "boardRepos": { "acme": "Acme App" },
+    "notHuman": ["^acme v[0-9.]+ 릴리스", "^\\[배포\\]"]
   },
   "hooks": {
     "sharedTrees": [

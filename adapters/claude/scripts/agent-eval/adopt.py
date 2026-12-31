@@ -1,4 +1,4 @@
-"""코드 리뷰 표본 90건의 지적이 고쳐졌는지 판정하고 집계한다(동시 6개, 한 번에 약 $5). follow.py 를 먼저 돌린다."""
+"""코드 리뷰 표본 90건의 지적이 고쳐졌는지 판정하고 집계한다(동시 6개). follow.py 를 먼저 돌린다."""
 import json,random,subprocess,sys,re,os,concurrent.futures as F
 os.chdir(os.path.expanduser('~/.claude/state/agent-eval'))
 R=[json.loads(l) for l in open('follow.jsonl')]

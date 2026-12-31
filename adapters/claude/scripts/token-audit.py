@@ -41,7 +41,7 @@ PRICES = [
 CACHE_WRITE = {"5m": 1.25, "1h": 2.0}  # 입력 단가 배수
 FAST = 2.0  # speed "fast" 는 표준 단가의 2배(Opus 5.5)
 GENERIC_AGENTS = {"Explore", "general-purpose", "claude", "Plan"}
-WRITER_AGENTS = {"code-implementer", "refactor-mechanic", "docs-writer"}  # 2026-11-13 작업 세션 정책에서 뺀 위임
+WRITER_AGENTS = {"code-implementer", "refactor-mechanic", "docs-writer"}  # 작업 세션 정책이 맡기지 않는 위임
 ROUTINE = re.compile(r"scheduled-tasks/([\w-]+)/SKILL\.md")  # signals.mjs 와 같은 기준
 DISPATCH_OK = re.compile(r"/\.claude/(dispatch/|projects/[^/]+/memory/)|^(/private)?/tmp/claude-")
 

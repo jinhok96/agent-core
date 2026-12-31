@@ -88,7 +88,7 @@ node ~/.claude/scheduled-tasks/community-briefing/fetch.cjs view $W/nos.txt $W/v
 
 ## 7. 알림
 
-`{"title":"커뮤니티 브리핑","body":"<가장 쓸 만한 항목 제목 1~2개, 60자 안팎>","agentId":"<$PASEO_AGENT_ID>"}` 을 `~/.claude/notify-inbox/community-briefing-<오늘 YYYYMMDD>.json.tmp` 에 쓰고 같은 이름의 `.json` 으로 `mv` 한다(반쯤 쓴 파일을 읽지 않게). 알림 처리기가 파일을 바로 가져가 inbox 에서 사라지므로 `ls` 로 확인하지 않는다. 그 뒤 `rm -rf $W`.
+`{"title":"커뮤니티 브리핑","body":"<가장 쓸 만한 항목 제목 1~2개, 60자 안팎>","agentId":"<$PASEO_AGENT_ID>"}` 을 알림 폴더(`python3 ~/.claude/scripts/paseo_data.py dispatch-board/notify-inbox` 가 내는 경로, 없으면 만든다)의 `community-briefing-<오늘 YYYYMMDD>.json.tmp` 에 쓰고 같은 이름의 `.json` 으로 `mv` 한다(반쯤 쓴 파일을 읽지 않게). 알림 처리기가 파일을 바로 가져가 inbox 에서 사라지므로 `ls` 로 확인하지 않는다. 그 뒤 `rm -rf $W`.
 
 누락된 날을 채웠으면 알림 body 끝에 `(+MM-DD 누락분)` 을 붙인다(알림은 한 번만).
 

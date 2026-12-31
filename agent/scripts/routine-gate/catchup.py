@@ -16,11 +16,14 @@
 import json, os, re, subprocess, sys, time
 from datetime import datetime, timezone
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from paseo_data import data_path  # noqa: E402
+
 HOME = os.path.expanduser("~")
 PASEO = f"{HOME}/.local/bin/paseo"
 PENDING_DIR = f"{HOME}/.claude/routine-pending"
 NOTIFIED_DIR = f"{HOME}/.claude/state/routine-catchup-notified"
-INBOX = f"{HOME}/.claude/notify-inbox"
+INBOX = data_path("dispatch-board/notify-inbox")
 SCHEDULES_DIR = f"{HOME}/.paseo/schedules"
 SLOTS = f"{HOME}/.claude/state/routine-catchup-slots.json"
 RETRY_DIR = f"{HOME}/.claude/state/routine-retry"

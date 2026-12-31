@@ -6,13 +6,14 @@
 #       plugin-reload.sh --since <분>       다시 적용하지 않고 최근 몇 분의 앱 화면 오류만
 set -u
 LOG=~/.paseo/daemon.log
+EVENTS=$(python3 "$(dirname "$0")/paseo_data.py" usage-log/events)
 app_errors() { # <ms 시각>
-  python3 - "$1" <<'PY'
+  python3 - "$1" "$EVENTS" <<'PY'
 import collections, datetime, glob, json, os, re, sys
 since = int(sys.argv[1]); seen = collections.OrderedDict()
 # 다시 적용하는 순간 옛 화면이 끊기며 나는 소음
 NOISE = re.compile(r"Plugin is not available|Subscription released|does not contribute|ResizeObserver loop|WebSocket")
-for f in sorted(glob.glob(os.path.expanduser("~/.paseo-usage/20*.jsonl")))[-2:]:
+for f in sorted(glob.glob(sys.argv[2] + "/20*.jsonl"))[-2:]:
     for line in open(f, encoding="utf-8", errors="ignore"):
         if '"type":"error' not in line: continue
         try: o = json.loads(line)

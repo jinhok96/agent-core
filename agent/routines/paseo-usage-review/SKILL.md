@@ -1,6 +1,6 @@
 ---
 name: paseo-usage-review
-description: 지난주 Paseo 사용 기록(usage-log 플러그인)을 집계해 Paseo 플러그인 개선 항목으로 나누고 사용자 결정을 받아, 코멘트를 ~/.paseo-usage/review/comments.jsonl 에 덧붙여 기록하며, 진행 항목은 구현 계획을 붙여 작업 보드 「할 일」 카드(paseo 프로젝트)로 넣고, 진행한 항목의 지표를 주차마다 추적한다
+description: 지난주 Paseo 사용 기록(usage-log 플러그인)을 집계해 Paseo 플러그인 개선 항목으로 나누고 사용자 결정을 받아, 코멘트를 comments.jsonl 에 덧붙여 기록하며, 진행 항목은 구현 계획을 붙여 작업 보드 「할 일」 카드로 넣고, 진행한 항목의 지표를 주차마다 추적한다
 ---
 
 usage-log 플러그인이 쌓은 지난주 Paseo 사용 기록을 집계해, Paseo 플러그인에서 고칠 만한 것을 항목으로 나누고 사용자에게 묻는다.
@@ -11,17 +11,17 @@ usage-log 플러그인이 쌓은 지난주 Paseo 사용 기록을 집계해, Pas
 
 ## 파일
 
-- U = `~/.paseo-usage`
+- E = 원본 사용 기록 폴더, U = 리뷰 기록 폴더. `python3 ~/.claude/scripts/paseo_data.py usage-log/events` 와 `… usage-log/review` 가 내는 경로다.
 - C = 플러그인 공용 원본 레포(agent-core), P = 프로필 폴더. `~/.claude/scripts/config.json` 의 `core`·`profile` 값이다. 플러그인 코드는 `C/paseo/` 와 `P/paseo/` 에 있고, `~/.local/share/agent-core/paseo/` 의 설치본은 고칠 대상이 아니다.
 - B = 작업 보드에서 C 를 가리키는 프로젝트 이름(`board_list` 로 확인)
 
 | 경로 | 내용 |
 | --- | --- |
-| `U/<YYYY-MM-DD>.jsonl` | 원본 사용 기록(이 기기 날짜). 입력이다. 고치거나 지우지 않는다. 항목 정의는 usage-log 플러그인의 `OVERVIEW.md` |
+| `E/<YYYY-MM-DD>.jsonl` | 원본 사용 기록(이 기기 날짜). 입력이다. 고치거나 지우지 않는다. 항목 정의는 usage-log 플러그인의 `OVERVIEW.md` |
 | `~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py` | 주간 집계 스크립트(결정론). 원본을 직접 훑지 말고 이 출력부터 본다 |
-| `U/review/weeks/<YYYY-Www>.md` | 주간 보고서. 집계 출력 + 해설. 이 루틴이 쓴다 |
-| `U/review/comments.jsonl` | 코멘트·결정 기록. 덧붙이기만 한다 |
-| `U/review/ledger.json` | 주차를 넘는 항목별 현재 상태 |
+| `U/weeks/<YYYY-Www>.md` | 주간 보고서. 집계 출력 + 해설. 이 루틴이 쓴다 |
+| `U/comments.jsonl` | 코멘트·결정 기록. 덧붙이기만 한다 |
+| `U/ledger.json` | 주차를 넘는 항목별 현재 상태 |
 | `~/.claude/scripts/add_board_card.py` | 보드에 카드를 넣는 스크립트(`--project B`) |
 
 git 저장소가 아니다. 커밋하지 않는다.
@@ -78,7 +78,7 @@ git 저장소가 아니다. 커밋하지 않는다.
 - `area`: `플러그인`(우리 플러그인을 고치면 됨) · `Paseo 본체`(업스트림 동작이라 우리가 못 고침) · `습관·설정`(코드 아닌 사용 방법·설정) · `관찰`(원인을 모르고 한 주 더 볼 것).
 - `app`: 고칠 플러그인 폴더 이름(`dispatch-board`·`notes` 등). 없으면 `null`.
 - `metric`: 주간 집계(`paseo-usage.md`)에서 그 항목을 가장 잘 나타내는 칸 하나. `section` 은 집계의 절 제목(예: `클릭 상위`), `row` 는 그 줄을 다시 찾을 열쇠(요소·화면·오류 메시지 앞부분), `column` 은 값 이름(`수`·`활동(분)` 등). 값은 집계 글자 그대로 옮기고 계산하지 않는다. `better` 는 커질수록 좋으면 `up`. `since` 는 카드 커밋이 main 에 들어간 날.
-- 파일이 없으면 `{"weeks": {}, "items": []}` 로 만든다(`U/review/` 폴더도 만든다).
+- 파일이 없으면 `{"weeks": {}, "items": []}` 로 만든다(`U/` 폴더도 만든다).
 - 물은 항목은 결정과 관계없이 `plan` 을 채운다. 화면에서 나중에 `진행` 으로 바꾸면 `plan` 으로 카드를 만든다.
 
 ## 1. 처리할 주차
@@ -89,7 +89,7 @@ git 저장소가 아니다. 커밋하지 않는다.
 - 그 밖에는 `ledger.weeks` 에 없는 끝난 주를 모두 처리한다. 가장 최근 주를 기준으로 항목을 만들고 앞 주는 `weeks` 누적과 효과 추적에만 쓴다.
 - 그 주 원본 파일이 하나도 없으면 "기록 없음(usage-log 꺼짐 또는 설치 전)" 을 보고하고 `weeks` 에 넣지 않고 끝낸다.
 
-집계: 주마다 `python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <월요일> <다음 월요일> <임시 폴더>` 를 돌려 `paseo-usage.md` 를 얻는다. 효과 추적과 「2주 연속」 판단을 위해 직전 주 보고서(`U/review/weeks/`)도 읽는다. 없으면 직전 주도 같은 스크립트로 집계한다.
+집계: 주마다 `python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <월요일> <다음 월요일> <임시 폴더>` 를 돌려 `paseo-usage.md` 를 얻는다. 효과 추적과 「2주 연속」 판단을 위해 직전 주 보고서(`U/weeks/`)도 읽는다. 없으면 직전 주도 같은 스크립트로 집계한다.
 
 ## 2. 항목 뽑기와 이력 대조
 
@@ -118,7 +118,7 @@ git 저장소가 아니다. 커밋하지 않는다.
 | 해결됨 | 다시 나빠졌으면 새 항목처럼 분류해 묻는다. 질문에 해결됨으로 닫았던 주차와 그때 코멘트를 적는다 |
 | 보류·미결정 | 다시 묻는다. 처음 나온 주차, 나온 주 수, 지표 추이, 지난 코멘트를 질문에 적는다 |
 
-코멘트가 조건을 달았으면(「2주 더 보고」 등) 그 조건이 채워졌는지 판단해 권장안에 반영하고 질문에 밝힌다. 카드 상태는 `board_list`(id 로) 또는 `~/.claude/board.json` 에서 `cardId` 로 본다.
+코멘트가 조건을 달았으면(「2주 더 보고」 등) 그 조건이 채워졌는지 판단해 권장안에 반영하고 질문에 밝힌다. 카드 상태는 `board_list` 에서 `cardId` 로 본다.
 
 ## 3. 효과 추적 (진행·해결됨 항목)
 
@@ -178,7 +178,7 @@ Paseo 사용 기록 <주차> 리뷰(<항목 id>)에서 나온 개선 작업입�
 
 ## 근거
 - <집계 숫자 1~3줄, 지난주 대비 포함>
-- 주간 보고서: `~/.paseo-usage/review/weeks/<주차>.md` 「<절 이름>」. 원본 기록은 `~/.paseo-usage/<날짜>.jsonl`(항목 정의는 usage-log 플러그인의 `OVERVIEW.md`)
+- 주간 보고서: `<U 의 실제 경로>/weeks/<주차>.md` 「<절 이름>」. 원본 기록은 `<E 의 실제 경로>/<날짜>.jsonl`(항목 정의는 usage-log 플러그인의 `OVERVIEW.md`)
 
 ## 사용자 코멘트
 - <이 항목의 코멘트 이력, `MM-DD 원문`. 없으면 이 절을 뺀다>
@@ -198,7 +198,7 @@ Paseo 사용 기록 <주차> 리뷰(<항목 id>)에서 나온 개선 작업입�
 
 ## 7. 기록
 
-- `U/review/weeks/<주차>.md` 에 집계 출력 전체와 그 위에 해설(지난주 대비 바뀐 것 3~5줄, 뽑은 항목과 권장)을 쓴다.
+- `U/weeks/<주차>.md` 에 집계 출력 전체와 그 위에 해설(지난주 대비 바뀐 것 3~5줄, 뽑은 항목과 권장)을 쓴다.
 - 물은 항목마다 `decision`·`decidedAt`·`plan`·`metric` 을 적고, 새 항목은 ledger 에 추가한다. 처리한 주차를 `weeks` 에 `triagedAt`(오늘)과 함께 넣는다. 질문을 끝내지 못했으면 넣지 않되, 받은 답의 comments.jsonl 줄은 남긴다.
 - ledger 는 임시 파일에 쓰고 rename 한다(화면이 같은 파일을 쓴다). 쓴 뒤 JSON 으로 다시 읽히는지, comments.jsonl 모든 줄이 JSON 인지 확인한다.
 

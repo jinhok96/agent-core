@@ -40,7 +40,7 @@ Claude Code 내장 auto-dream 은 SDK 진입점(`CLAUDE_CODE_ENTRYPOINT=sdk-cli`
    f. 커밋: `git -C $M add -A && git -C $M -c core.hooksPath=/dev/null commit -qm "dream $D" -- .`(바뀐 것이 없으면 건너뛴다). sha 를 적어 둔다.
 3. 기록: `$R/report.md` 에 프로젝트마다 합침·지움·고침·추가 건수, 바뀐 파일 이름과 이유 한 줄씩, `MEMORY.md` 줄 수 전·후, 「확인 필요」, 되돌리기 명령(`git -C <M> revert <sha>`)을 쓴다.
 4. `echo $START > ~/.claude/memory-dream/last-run` — 실패로 멈췄으면 쓰지 않는다(다음 실행이 같은 구간을 다시 본다).
-5. 알림: `~/.claude/notify-inbox/` 에 다른 이름으로 JSON `{"title":"메모리 정리 $D","body":"<프로젝트 수>개 프로젝트: 합침 a·지움 b·고침 c·추가 d. 보고서 $R/report.md"}` 을 쓰고 `.json` 으로 `mv` 한다.
+5. 알림: `python3 ~/.claude/scripts/paseo_data.py dispatch-board/notify-inbox` 가 내는 폴더(없으면 만든다)에 다른 이름으로 JSON `{"title":"메모리 정리 $D","body":"<프로젝트 수>개 프로젝트: 합침 a·지움 b·고침 c·추가 d. 보고서 $R/report.md"}` 을 쓰고 `.json` 으로 `mv` 한다.
 
 ## 최종 보고(이 작업의 결과 메시지)
 
@@ -51,6 +51,6 @@ Claude Code 내장 auto-dream 은 SDK 진입점(`CLAUDE_CODE_ENTRYPOINT=sdk-cli`
 
 ## 하지 말 것
 
-- `~/.claude/projects/*/memory` 밖의 파일 수정(준비 스크립트 출력·`~/.claude/memory-dream/`·5번의 `~/.claude/notify-inbox/` 알림 파일 제외, `refs.json` 은 준비 스크립트만 쓴다), 세션 기록(.jsonl) 수정·삭제, 레포 커밋·푸시, 외부 전송.
+- `~/.claude/projects/*/memory` 밖의 파일 수정(준비 스크립트 출력·`~/.claude/memory-dream/`·5번의 알림 파일 제외, `refs.json` 은 준비 스크립트만 쓴다), 세션 기록(.jsonl) 수정·삭제, 레포 커밋·푸시, 외부 전송.
 - 메모리 git 기록 고쳐 쓰기(reset·rebase·amend). 되돌리기는 revert 로만 한다.
 - prompts.md 원문(고객 발화·시크릿 포함 가능)을 보고서·메모리에 그대로 옮기기. 필요한 사실만 요약한다.

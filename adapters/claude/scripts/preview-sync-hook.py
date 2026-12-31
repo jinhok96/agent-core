@@ -22,10 +22,13 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paseo_data import data_path  # noqa: E402
+
 HOME = os.path.expanduser("~")
 STATE = f"{HOME}/.claude/state/preview-sync"
 SCRIPT = f"{HOME}/.claude/scripts/preview-sync.sh"
-INBOX = f"{HOME}/.claude/notify-inbox"
+INBOX = data_path("dispatch-board/notify-inbox")
 PUSH_RE = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?push\b")
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 FIRST_PORT = 3100

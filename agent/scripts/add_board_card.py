@@ -1,4 +1,4 @@
-"""작업 보드(dispatch-board 플러그인, ~/.claude/board.json)에 카드 한 장을 넣는다.
+"""작업 보드(dispatch-board 플러그인의 board.json)에 카드 한 장을 넣는다.
 
 python3 -I add_board_card.py --title "<제목>" --body-file <메모 파일> --project <프로젝트> [--column todo]
 
@@ -13,14 +13,13 @@ import sys
 import uuid
 from datetime import datetime, timezone
 
-BOARD = os.path.expanduser("~/.claude/board.json")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I 로 불러도 옆 파일을 찾게
+from paseo_data import config, data_path  # noqa: E402
+
+BOARD = data_path("dispatch-board/board.json")
 COLUMNS = {"backlog", "todo", "doing", "review", "done"}
 # 프로젝트마다 카드에 적는 repo 표시. 프로필의 scripts.boardRepos 가 정하고, 없으면 프로젝트 이름이다.
-try:
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json"), encoding="utf-8") as f:
-        REPOS = json.load(f).get("boardRepos", {})
-except OSError:
-    REPOS = {}
+REPOS = config().get("boardRepos", {})
 
 p = argparse.ArgumentParser()
 p.add_argument("--title", required=True)

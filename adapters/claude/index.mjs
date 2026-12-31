@@ -8,7 +8,7 @@ export const defaultTarget = ".claude";
 const ROLE = new RegExp(`^model: *(${ROLES.join("|")}) *$`, "m");
 
 /** 공통 한 벌을 Claude Code 가 읽는 파일로 바꾼다. */
-export function render({ files, instructions, models, hooks, scripts }, { coreDir, profileDir, repo }) {
+export function render({ files, instructions, models, hooks, scripts }, { coreDir, profileDir, repo, paseoData = {} }) {
   const out = new Map();
   if (instructions.length) out.set("CLAUDE.md", { content: Buffer.from(`${instructions.join("\n\n")}\n`), mode: 0o644 });
   for (const [path, file] of files) {
@@ -20,7 +20,7 @@ export function render({ files, instructions, models, hooks, scripts }, { coreDi
     out.set(path.replace(/^routines\//, "scheduled-tasks/"), { content, mode: file.mode });
   }
   // 스크립트가 읽는 값. core 는 고칠 원본이 있는 레포다(coreDir 은 고정한 버전을 푼 임시 폴더일 수 있다).
-  out.set("scripts/config.json", { content: Buffer.from(`${JSON.stringify({ ...scripts, models, core: repo, profile: profileDir }, null, 2)}\n`), mode: 0o644 });
+  out.set("scripts/config.json", { content: Buffer.from(`${JSON.stringify({ ...scripts, paseoData, models, core: repo, profile: profileDir }, null, 2)}\n`), mode: 0o644 });
   // 모델 가이드. 이 프로필에서 잰 것은 프로필이 더한다.
   for (const dir of [join(coreDir, "adapters/claude/model-guide"), join(profileDir, "providers/claude/model-guide")])
     for (const [path, file] of readFiles(dir)) {

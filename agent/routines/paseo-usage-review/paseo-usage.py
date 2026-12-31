@@ -3,7 +3,7 @@
 
 사용법:
   python3 ~/.claude/scheduled-tasks/paseo-usage-review/paseo-usage.py <START> <END> <출력 폴더>
-  (START·END 는 YYYY-MM-DD. ~/.paseo-usage/<날짜>.jsonl 중 START <= 날짜 < END 를 읽는다)
+  (START·END 는 YYYY-MM-DD. usage-log/events 의 <날짜>.jsonl 중 START <= 날짜 < END 를 읽는다)
 
 입력: usage-log 플러그인이 쌓는 이벤트. 항목 정의는 그 OVERVIEW.md.
 출력: <출력 폴더>/paseo-usage.md
@@ -52,12 +52,10 @@ def local_day(ts):
 if len(sys.argv) != 4:
     sys.exit('사용법: paseo-usage.py <START> <END> <출력 폴더>')
 START, END, OUT = sys.argv[1:]
-DIR = os.path.expanduser('~/.paseo-usage')
-try:
-    with open(os.path.expanduser('~/.claude/scripts/config.json'), encoding='utf-8') as fh:
-        CONFIG = json.load(fh)
-except OSError:
-    CONFIG = {}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../scripts'))
+from paseo_data import config, data_path  # noqa: E402
+CONFIG = config()
+DIR = data_path('usage-log/events')
 
 ID_SEG = re.compile(r'^((srv|wks|prj|agt)_[A-Za-z0-9]+|[0-9a-f]{8}-[0-9a-f-]{27,}|[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{11,})$')
 
