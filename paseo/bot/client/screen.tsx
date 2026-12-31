@@ -8,17 +8,17 @@ import { ghostSvg, type Mood } from "../shared/look";
 
 const MEMORIES = ["bot", "memories"];
 
-const moodOf = (state: BotState | null): Mood =>
+export const moodOf = (state: BotState | null): Mood =>
   !state ? "idle" : state.talk?.pending || state.waiting.length ? "turn" : state.talk?.running ? "op" : (state.usage?.pct ?? 0) >= 90 ? "tired" : state.running ? "busy" : "idle";
 
-function statusOf(state: BotState | null) {
+export function statusOf(state: BotState | null) {
   if (!state) return "눈을 비비고 있어요…";
   if (state.waiting.length) return `「${state.waiting[0].title}」${state.waiting.length > 1 ? ` 말고도 ${state.waiting.length - 1}개` : ""} 세션이 답을 기다리고 있어요.`;
   if (state.running) return `세션 ${state.running}개가 열심히 일하고 있어요.`;
   return "지금은 조용해요. 무엇이든 부탁해 주세요.";
 }
 
-/** 봇과의 대화 전체와 봇이 적어 둔 기억. 유령이 떠다니지 못하는 휴대폰 앱에서는 이 화면이 봇이다. */
+/** 봇과의 대화 전체와 봇이 적어 둔 기억. 휴대폰 앱에서는 작성창 위 알약의 시트에서도 연다. */
 export function BotScreen({ theme, layout, params, navigation }: PluginScreenProps) {
   const [state, setState] = useState<BotState | null>(null);
   const [tab, setTab] = useState<"talk" | "memory">("talk");
@@ -56,7 +56,7 @@ export function BotScreen({ theme, layout, params, navigation }: PluginScreenPro
 
 type Look = Pick<PluginScreenProps, "theme"> & { compact: boolean };
 
-function Chip({ theme, compact, label, selected = false, onPress }: Look & { label: string; selected?: boolean; onPress(): void }) {
+export function Chip({ theme, compact, label, selected = false, onPress }: Look & { label: string; selected?: boolean; onPress(): void }) {
   const { colors, fontSize } = theme;
   return (
     <Pressable
