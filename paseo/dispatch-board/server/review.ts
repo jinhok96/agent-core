@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { PaseoApi } from "./paseo-api";
 import type { Board, FileChangeKind } from "../shared/contracts";
 import { commentLine, ledgerItem, type Review, type ReviewComment, type ReviewDecision, type ReviewItem } from "../shared/review";
 import { addCard, getBoard, setCardProject } from "./board";
+import { rename } from "./core/system";
 import { cli } from "./exec";
 import { watchPath } from "./file-changes";
 import { usageLogFile } from "./paths";

@@ -63,7 +63,7 @@ export function PlanBlock({ theme, plan }: { theme: PluginTheme; plan: string })
   const { width } = useWindowDimensions();
   if (!plan) return null;
   // 좁은 화면에서 긴 파일 경로는 줄이 바뀌지 않아 오른쪽이 잘린다. 빗금 뒤에서 꺾이게 한다.
-  const shown = width < 600 ? plan.replace(/`[^`\n]{30,}`/g, (code) => code.replace(/\//g, "/\u200b")) : plan;
+  const shown = width < 600 ? plan.replace(/`[^`\n]{30,}`/g, (code) => code.replace(/[A-Za-z]:\\/.test(code) ? /[\\/]/g : /\//g, "$&\u200b")) : plan;
   // 계획 안 제목(#)은 내용 칸 제목보다 크게 보이지 않게 굵은 줄로 바꾼다.
   return (
     <DetailBlock theme={theme} title="계획(진행하면 이 내용으로 카드를 만듭니다)">

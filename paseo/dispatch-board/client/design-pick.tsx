@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { z } from "zod";
 import { DESIGN_HASH, DESIGN_PICK_KIND, designPickCard, optionLabel, readDesign, submitDesignPick, type DesignPickCard } from "../shared/design-pick";
+import { fileName } from "../shared/paths";
 import { IconButton, labelOf, PaneBar, PaneButton, PaneHead, useAskCardRow, type PaneProps } from "./ask-dock";
 import { useAskState } from "./ask-state";
 import { decodeUtf8 } from "./bytes";
@@ -22,10 +23,6 @@ import { reportUse } from "./web";
  */
 
 const FRAME = { min: 240, max: 640 };
-
-function fileName(path: string) {
-  return path.split("/").pop() ?? path;
-}
 
 /** 프레임 안 클릭은 바깥 Pressable 에 닿지 않아, 페이지가 클릭을 알리게 한다. */
 const CLICK_RELAY = `<script>document.addEventListener("click", function () { window.parent.postMessage({ designPick: "click" }, "*"); }, true);</script>`;

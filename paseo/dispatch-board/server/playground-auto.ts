@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import type { PlaygroundControl } from "../shared/playground";
+import { isInside } from "./core/system";
 import { cli } from "./exec";
 import { settings } from "./settings";
 
@@ -67,7 +68,11 @@ export async function autoControls(typescript: string, entry: string, exportName
 const gitFiles = async (root: string, pattern: string, globs: string[]) =>
   (await cli("git", ["-C", root, "grep", "--untracked", "-lE", pattern, "--", ...globs]).catch(() => "")).split("\n").filter(Boolean).map((f) => join(root, f));
 
-const rootOf = async (file: string) => (await cli("git", ["-C", dirname(file), "rev-parse", "--show-toplevel"]).catch(() => "")).trim();
+/** 파일이 든 레포. git 은 Windows 에서도 `C:/…` 로 준다. */
+const rootOf = async (file: string) => {
+  const root = (await cli("git", ["-C", dirname(file), "rev-parse", "--show-toplevel"]).catch(() => "")).trim();
+  return root && resolve(root);
+};
 
 export const isStory = (file: string) => /\.stories\.[jt]sx?$/.test(file);
 
@@ -144,8 +149,8 @@ async function changedFiles(root: string) {
 
 /** 앞에서부터 같은 폴더 수. 클수록 entry 와 가까운 앱이다. */
 function shared(a: string, b: string) {
-  const x = dirname(a).split("/");
-  const y = dirname(b).split("/");
+  const x = dirname(a).split(sep);
+  const y = dirname(b).split(sep);
   let i = 0;
   while (i < x.length && x[i] === y[i]) i++;
   return i;
@@ -159,7 +164,7 @@ export async function autoCss(entry: string): Promise<{ css: string | null; othe
   const near = files.filter((f) => shared(f, entry) === shared(files[0]!, entry));
   if (near.length < 2) return { css: near[0] ?? null, others: [] };
   const changed = await changedFiles(root);
-  const edits = (css: string) => changed.filter((f) => f.startsWith(`${appOf(css)}/`)).length;
+  const edits = (css: string) => changed.filter((f) => isInside(f, appOf(css))).length;
   const css = near.reduce((best, f) => (edits(f) > edits(best) ? f : best));
   return { css, others: near.filter((f) => f !== css).map((f) => relative(root, f)), working: edits(css) > 0 };
 }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Platform, Text, View } from "react-native";
 import { z } from "zod";
 import { readHtmlFile } from "../shared/html-file";
+import { fileName } from "../shared/paths";
 import { IconButton } from "./ask-dock";
 import { Button, font, SPACE } from "./ui";
 import { reportUse } from "./web";
@@ -138,7 +139,7 @@ const panelParams = z.object({ path: z.string() });
 
 function HtmlPagePanel({ params, revision, theme, tab }: PluginWorkspacePanelProps<z.infer<typeof panelParams>>) {
   const { setTitle } = tab;
-  useEffect(() => setTitle(params.path.split("/").pop() ?? null), [setTitle, params.path]);
+  useEffect(() => setTitle(fileName(params.path)), [setTitle, params.path]);
   return <HtmlPage key={params.path} path={params.path} theme={theme} revision={revision} />;
 }
 

@@ -1,6 +1,7 @@
 import type { PluginAttachmentItem } from "@getpaseo/plugin";
 import type { PaseoApi } from "./paseo-api";
 import { isRoutineLabels } from "../shared/contracts";
+import { fileName } from "../shared/paths";
 import { listAllAgents, listAllWorkspaces } from "./list-all";
 
 /** 고르는 목록에 보일 개수. 그보다 오래된 것은 찾아서 고른다. */
@@ -37,7 +38,7 @@ export async function searchSessions(paseo: PaseoApi, input: { query: string; id
       const child = Boolean(agent.labels?.["paseo.parent-agent-id"]);
       // 사이드바에 보이는 이름과 같게 한다. 하위 세션은 상위와 워크스페이스를 같이 쓰기도 해 제 제목을 쓴다.
       const title = (child ? agent.title : place?.title || agent.title) || place?.name || "제목 없음";
-      return { agent, child, title, repo: place?.projectDisplayName || agent.cwd.split("/").pop() || "" };
+      return { agent, child, title, repo: place?.projectDisplayName || fileName(agent.cwd) };
     })
     .filter(({ agent, title, repo }) => {
       if (input.id) return agent.id === input.id;

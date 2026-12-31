@@ -1,5 +1,6 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { fileName } from "./paths";
 
 /*
  * 도는 세션이 지금 하는 일 한 줄. 서버(server/activity.ts)가 세션의 대화 기록 끝에서 읽고, 세션 목록이 보인다.
@@ -32,12 +33,11 @@ export const listActivity = defineRpc({
 
 const MAX_TEXT = 120;
 
-const fileName = (path: unknown) => (typeof path === "string" ? (path.split("/").pop() ?? "") : "");
-
 /** 도구 호출을 한 줄로. 설명 없는 명령처럼 알려 줄 것이 없으면 null(앞에 보이던 줄을 둔다). 명령 원문은 쓰지 않는다. */
 function toolLine(name: string, input: Record<string, unknown>): string | null {
   if (typeof input.description === "string" && input.description.trim()) return input.description.trim();
-  const file = fileName(input.file_path ?? input.notebook_path);
+  const path = input.file_path ?? input.notebook_path;
+  const file = typeof path === "string" ? fileName(path) : "";
   if (name === "Read" && file) return `${file} 읽는 중`;
   if ((name === "Edit" || name === "Write" || name === "NotebookEdit") && file) return `${file} 고치는 중`;
   if (name === "WebSearch" || name === "WebFetch") return "웹에서 찾아보는 중";

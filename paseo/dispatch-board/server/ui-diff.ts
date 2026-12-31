@@ -1,15 +1,12 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import type { PaseoApi } from "./paseo-api";
 import { uiDiffResult } from "../shared/ui-diff";
 import { allAgentRecords } from "./agent-store";
-
-const run = promisify(execFile);
+import { cli } from "./exec";
 
 /** results.json 이 있는 폴더만 ui-diff 결과로 본다. */
 function resultDir(dir: string) {
@@ -112,8 +109,8 @@ function sessionInfo() {
 
 /** 폴더의 원본 레포 경로(워크트리면 원래 레포). 레포가 아니거나 지워졌으면 null. */
 async function repoRoot(cwd: string) {
-  const out = await run("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"]).catch(() => null);
-  return out ? dirname(out.stdout.trim()) : null;
+  const out = await cli("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"]).catch(() => null);
+  return out ? resolve(dirname(out.trim())) : null;
 }
 
 /** 상위 세션 id 들(가까운 것부터). 고리가 있어도 멈춘다. */
@@ -150,7 +147,7 @@ export async function listUiDiffRuns() {
     if (seen.has(run.dir) || !existsSync(join(run.dir, "results.json"))) continue;
     seen.add(run.dir);
     const ancestors = ancestorsOf(run.agent ?? null, parents);
-    const project = run.project ?? (run.agent ? await projectOf([run.agent, ...ancestors]) : null);
+    const project = run.project ? resolve(run.project) : (run.agent ? await projectOf([run.agent, ...ancestors]) : null);
     runs.push({ ...run, meta: run.meta ?? "", new: run.new ?? 0, agent: run.agent ?? null, title: (run.agent && titles.get(run.agent)) || null, ancestors, project, branch: run.branch ?? null });
   }
   return { runs };

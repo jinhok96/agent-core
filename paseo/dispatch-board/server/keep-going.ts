@@ -7,7 +7,9 @@ import { KEEP_GOING_KEY, KEEP_GOING_MAX_MS, keepGoingOf, type KeepGoing } from "
 import { isAutoTurn, leaveQuestion, lineUp } from "./ask-dock";
 import { limitStopped, type ListedAgent, type ListedEntries } from "./auto-resume";
 import { recentEntries } from "./child-relay";
+import { WINDOWS } from "./core/system";
 import { cli, HOME } from "./exec";
+import { fullPath } from "./paths";
 import { listAllAgents } from "./list-all";
 import { notifyAgent } from "./notify";
 import type { TurnVerdict } from "./progress";
@@ -111,6 +113,10 @@ const LOOKING = /^(?:git (?:-C \S+ )?(?:status|diff|log|show|fetch|branch|rev-pa
 const looksOnly = (command: string) =>
   command.split(/&&|\|\||[;|\n]/).map((c) => c.trim().replace(/^(?:\w+=\S+\s+)+/, "")).filter((c) => c && !c.startsWith("#")).every((c) => LOOKING.test(c));
 
+/** 명령에 적힌 홈 폴더 안의 경로와, 명령이 옮겨 간 폴더. Windows 의 세션은 드라이브를 `C:/…`·`/c/…` 로 적는다. */
+const IN_HOME = WINDOWS ? /(?:~|\$HOME|(?:[A-Za-z]:|\/[A-Za-z])[\\/]+Users)[\\/][^\s"';&|<>()]+/g : /(?:~|\$HOME|\/Users)\/[^\s"';&|<>()]+/g;
+const WENT = WINDOWS ? /(?:\bcd|\bgit -C)\s+["']?((?:~|\$HOME|[A-Za-z]:)?[\\/][^\s"';&|]+)/g : /(?:\bcd|\bgit -C)\s+["']?((?:~|\$HOME)?\/[^\s"';&|]+)/g;
+
 /** 그 폴더의 레포에서 since 뒤에 고친 파일이나 커밋이 있는지. */
 const touchedSince = (path: string, since: number) => stat(path).then((s) => s.mtimeMs > since, () => null);
 
@@ -137,9 +143,9 @@ async function didWork(paseo: PaseoApi, agentId: string, cwd: string, turnId: st
   const doing = commands.filter((c) => !looksOnly(c));
   if (!doing.length) return false;
   // 레포 밖 보고서처럼 git 에 남지 않는 파일. 확인한 것을 적어 두는 /tmp 는 뺀다.
-  const paths = doing.flatMap((c) => [...c.matchAll(/(?:~|\$HOME|\/Users)\/[^\s"';&|<>()]+/g)].map((m) => m[0].replace(/^(~|\$HOME)/, HOME)));
+  const paths = doing.flatMap((c) => [...c.matchAll(IN_HOME)].map((m) => fullPath(m[0].replace(/^(~|\$HOME)/, HOME))));
   if ((await Promise.all([...new Set(paths)].slice(0, 20).map((p) => stat(p).then((s) => s.isFile() && s.mtimeMs > since, () => false)))).includes(true)) return true;
-  const dirs = new Set([cwd, ...commands.flatMap((c) => [...c.matchAll(/(?:\bcd|\bgit -C)\s+["']?((?:~|\$HOME)?\/[^\s"';&|]+)/g)].map((m) => m[1].replace(/^(~|\$HOME)/, HOME)))]);
+  const dirs = new Set([cwd, ...commands.flatMap((c) => [...c.matchAll(WENT)].map((m) => fullPath(m[1].replace(/^(~|\$HOME)/, HOME))))]);
   return (await Promise.all([...dirs].slice(0, 6).map((dir) => changedIn(dir, since)))).includes(true);
 }
 

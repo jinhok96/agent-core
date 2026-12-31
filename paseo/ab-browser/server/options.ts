@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import type { ComponentOption } from "../shared/contracts";
-
-const run = promisify(execFile);
+import { run } from "./core/system";
 
 /** 이 플러그인의 typescript. 서버는 번들로 돌아 자기 폴더를 모르므로 데몬의 config.json(configFile)에 적힌 설치 경로에서 찾는다. */
 async function typescriptPath(configFile: string) {
@@ -46,8 +43,8 @@ const cache = new Map<string, { at: number; options: ComponentOption[] }>();
 
 /** dir 레포에서 그 이름의 컴포넌트를 찾아 옵션을 읽는다. 찾지 못하면 빈 목록. */
 export async function componentOptions(configFile: string, dir: string, name: string): Promise<ComponentOption[]> {
-  const found = await run("git", ["-C", dir, "grep", "--untracked", "-lwE", `(function|const) ${name}`, "--", "*.tsx"], { timeout: 10_000 }).catch(() => ({ stdout: "" }));
-  const files = found.stdout.split("\n").filter((f) => f && !/\.(test|stories|spec)\.tsx$/.test(f));
+  const found = await run("git", ["-C", dir, "grep", "--untracked", "-lwE", `(function|const) ${name}`, "--", "*.tsx"], { timeout: 10_000 }).catch(() => "");
+  const files = found.split("\n").filter((f) => f && !/\.(test|stories|spec)\.tsx$/.test(f));
   const file = files.find((f) => /(^|\/)(components|ui)\//.test(f)) ?? files[0];
   if (!file) return [];
   const path = join(dir, file);
@@ -55,7 +52,7 @@ export async function componentOptions(configFile: string, dir: string, name: st
   const key = `${path}#${name}`;
   const known = cache.get(key);
   if (known?.at === at) return known.options;
-  const { stdout } = await run(process.execPath, ["-e", SCRIPT, await typescriptPath(configFile), path, name], { timeout: 20_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
+  const stdout = await run(process.execPath, ["-e", SCRIPT, await typescriptPath(configFile), path, name], { timeout: 20_000, env: { ELECTRON_RUN_AS_NODE: "1" } });
   const options = JSON.parse(stdout) as ComponentOption[];
   cache.set(key, { at, options });
   return options;

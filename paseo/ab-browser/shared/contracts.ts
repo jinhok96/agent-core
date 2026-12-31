@@ -46,8 +46,8 @@ export const showRequests = defineSubscription({
 export const nativeInfo = defineRpc({
   name: "ab-browser.native",
   input: z.object({ workspaceId: z.string() }),
-  /** page 는 에이전트가 마지막으로 연 주소, tab 은 데몬 맥의 탭에 지금 떠 있는 주소. */
-  output: z.object({ available: z.boolean(), blankUrl: z.string().optional(), page: agentPage.optional(), tab: z.string().optional() }),
+  /** needsPort 는 Windows 데몬에서 앱이 디버깅 포트 없이 떠 있다는 뜻이다(Mac 은 가드가 포트를 붙여 다시 연다). page 는 에이전트가 마지막으로 연 주소, tab 은 데몬 맥의 탭에 지금 떠 있는 주소. */
+  output: z.object({ available: z.boolean(), needsPort: z.boolean().optional(), blankUrl: z.string().optional(), page: agentPage.optional(), tab: z.string().optional() }),
 });
 
 /** 데몬 맥의 localhost 포트가 열렸는지. 닫혀 있으면 열릴 때까지 최대 20초 기다렸다가 답한다(탭이 켜지는 개발 서버를 기다린다). */

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { HTML_FILE_KIND, htmlFileCard, readHtmlFile, type HtmlFileCard } from "../shared/html-file";
+import { fileName } from "../shared/paths";
 import { COMMENT_SCRIPT, CommentBar, useFrameComments } from "./frame-comments";
 import { ChatCard } from "./chat-card";
 import { FIT_WIDTH } from "./design-pick";
@@ -65,7 +66,7 @@ function HtmlFileCardView({ item, theme, agentId }: PluginTimelineItemProps<Html
     else if (m?.[SCROLL_TAG] === "ready" && scrolls.has(path)) frame.current?.postMessage({ [SCROLL_TAG]: "restore", saved: scrolls.get(path) });
   };
   const muted = theme.colors.foregroundMuted;
-  const name = path.split("/").pop() ?? path;
+  const name = fileName(path);
   return (
     <ChatCard
       theme={theme}

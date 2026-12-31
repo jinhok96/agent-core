@@ -1,8 +1,11 @@
 import { defineAgentTool } from "@getpaseo/plugin/server";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import { workspaceSession } from "../shared/contracts";
 import { AUDIT_JS, auditText } from "../shared/audit";
 import { WATCH_END_JS, WATCH_JS, watchText } from "../shared/watch";
+import { WINDOWS } from "./core/system";
 import { runText } from "./viewer-server";
 
 /*
@@ -10,11 +13,14 @@ import { runText } from "./viewer-server";
  * agent-browser 명령을 이 워크스페이스 세션으로 돌리고, 사용자가 같은 화면을 보도록 워크스페이스에 브라우저 탭을 띄운다.
  */
 
+/** 화면을 찍어 둘 자리의 예. Windows 에는 /tmp 가 없다. */
+const shotPath = (name: string) => (WINDOWS ? join(tmpdir(), name).replaceAll("\\", "/") : `/tmp/${name}`);
+
 export const BROWSER_PROMPT = [
-  "브라우저 조작은 `browser` 도구(agent-browser 명령, 예: [\"open\",\"https://…\"]·[\"snapshot\",\"-i\"]·[\"click\",\"@e3\"]·[\"screenshot\",\"/tmp/a.png\"])로 한다.",
+  `브라우저 조작은 \`browser\` 도구(agent-browser 명령, 예: ["open","https://…"]·["snapshot","-i"]·["click","@e3"]·["screenshot","${shotPath("a.png")}"])로 한다.`,
   "이 도구와 Bash 의 `agent-browser` 는 기본 세션이 이 워크스페이스 세션(환경변수 AGENT_BROWSER_SESSION)이라, 사용자가 워크스페이스 「브라우저(ab)」 탭에서 같은 화면을 실시간으로 본다.",
   "Paseo 내장 브라우저 도구(mcp__paseo__browser_*)와 앱 안 브라우저 탭은 쓰지 않는다.",
-  "사용자가 데몬 맥이 아닌 다른 기기의 앱에서 보면 그 탭은 여기서 연 주소만 따라가고, 클릭·입력으로 바뀐 화면 상태는 보이지 않는다.",
+  `사용자가 데몬 ${WINDOWS ? "컴퓨터가" : "맥이"} 아닌 다른 기기의 앱에서 보면 그 탭은 여기서 연 주소만 따라가고, 클릭·입력으로 바뀐 화면 상태는 보이지 않는다.`,
   "Paseo 앱 탭에 붙은 이 세션은 새 탭·창을 열 수 없고, target=_blank 링크·window.open 은 같은 탭에서 열린다.",
   "화면을 고친 뒤에는 [\"audit\"] 로 지금 화면과 390·844·1440px 폭에서 혼자 크기가 다른 단추·아이콘, 너비가 제각각인 칸, 잘리거나 넘치거나 겹친 글, 혼자 다른 간격, 올려도 반응이 없는 단추, 혼자 툴팁이 없는 아이콘 단추, 안 보이는 글(반대 테마까지), 옆으로 굴러가는 페이지, 이 탭에서 앞서 본 다른 화면과 크기가 다른 같은 단추·필터·제목을 찾아 고치고, 일부러 그런 것은 둔다. 간격·색 같은 값 하나만 바꿨으면 부르지 않는다(턴이 끝나면 플러그인이 훑는다).",
   "모달·메뉴·탭·펼치기·끌어 놓기·편집 전환처럼 누르면 바뀌는 것을 고친 뒤에는 조작 앞에 watch 를 붙여([\"watch\",\"click\",\"@e3\"]·[\"watch\",\"press\",\"Escape\"]·[\"watch\",\"drag\",\"@e1\",\"@e5\"]) 열 때·바꿀 때·닫을 때 화면이 튀거나 깜빡이거나 밀리는지, 움직임 없이 툭 뜨거나 사라지는지 보고 고친다.",
@@ -32,7 +38,8 @@ export function browserTool(onShow: (workspaceId: string) => void, envFor: (work
     title: "브라우저(agent-browser)",
     description:
       "Run an agent-browser command in this workspace's shared browser session, which the user watches live in the workspace 「브라우저(ab)」 tab. " +
-      'Pass the command as an argument array without the binary name, e.g. ["open","https://example.com"], ["snapshot","-i"], ["click","@e2"], ["fill","@e3","text"], ["screenshot","/tmp/shot.png"] (then Read the file to see it), ["get","url"]. ' +
+      'Pass the command as an argument array without the binary name, e.g. ["open","https://example.com"], ["snapshot","-i"], ["click","@e2"], ["fill","@e3","text"], ' +
+      `["screenshot","${shotPath("shot.png")}"] (then Read the file to see it), ["get","url"]. ` +
       "Prefer [\"snapshot\",\"-i\",\"-c\"] (add -s <selector> to scope, --delta for repeat snapshots); output over 20k chars is cut. " +
       '["audit"] lists what looks off in the current view and, on local dev pages, over the whole page at the current, 390, 844 and 1440px widths and in the opposite light/dark theme, leaving the shared view untouched (odd-sized controls and icons, uneven columns or gaps, cut, spilling or overlapping text, controls without the hover feedback or tooltip their peers have, painted rows with dead edges, unreadable text, sideways page scroll), plus same-named buttons, tabs, filters and titles sized differently from the other pages this tab visited recently (open a sibling page first to compare), with selectors. It takes about 5 seconds. ' +
       '["watch", ...command] runs one command (click, press, drag, select...) while sampling every painted frame until the page settles, and reports what a person would notice: things that jump and return, blink or flash, layout shifts, a scrollbar that comes and goes, dialogs and menus that open or close with no motion, long freezes. ' +

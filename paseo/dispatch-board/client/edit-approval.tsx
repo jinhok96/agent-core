@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { getEditApprovals, respondEditApproval, type EditApprovalItem } from "../shared/edit-approval";
+import { pathWithin } from "../shared/paths";
 import { PaneBar, PaneHead, type PaneProps } from "./ask-dock";
 import { useAskState } from "./ask-state";
 import { pendingRequestsOf } from "../shared/ask-dock";
@@ -22,7 +23,7 @@ const QUERY_KEY = ["edit-approval"];
 const FRAME = { min: 60, max: 560 };
 
 function shortPath(path: string, cwd: string | null) {
-  return cwd && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path;
+  return (cwd && pathWithin(path, cwd)) || path;
 }
 
 function useDiff(item: EditApprovalItem, theme: PluginTheme) {

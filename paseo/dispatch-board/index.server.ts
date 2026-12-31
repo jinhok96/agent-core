@@ -321,7 +321,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(listSchedulesRpc, (input, { paseo }) => listSchedules(paseo, input));
   server.handle(readTranscriptRpc, (input, { paseo }) => readTranscript(paseo, input));
   server.handle(inspectScheduleRpc, (input) => inspectSchedule(input));
-  server.handle(updateScheduleRpc, (input) => updateSchedule(input));
+  server.handle(updateScheduleRpc, (input, { paseo }) => updateSchedule(paseo, input));
   server.handle(controlScheduleRpc, (input) => controlSchedule(input));
   const stopFileWatch = watchBoardFiles();
   server.handle(fileChanges, async (_input, { push, signal }) => {

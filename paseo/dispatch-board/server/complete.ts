@@ -1,7 +1,8 @@
 import type { PaseoApi } from "./paseo-api";
 import { BOARD_COLUMNS, DELETED_COLUMN, isRoutineLabels } from "../shared/contracts";
 import { completeCard, getBoard } from "./board";
-import { cli, HOME } from "./exec";
+import { expandHome } from "./core/system";
+import { cli } from "./exec";
 import { archiveSession } from "./sessions";
 import { listAllAgents } from "./list-all";
 
@@ -44,7 +45,7 @@ export async function completeWork(paseo: PaseoApi, input: { cardId?: string; ag
         .ref(workspaceId)
         .refresh()
         .catch(() => null);
-      if (ws && ws.workspaceKind === "worktree" && ws.workspaceDirectory) workspace = { kind: ws.workspaceKind, dir: ws.workspaceDirectory.replace(/^~/, HOME) };
+      if (ws && ws.workspaceKind === "worktree" && ws.workspaceDirectory) workspace = { kind: ws.workspaceKind, dir: expandHome(ws.workspaceDirectory) };
     }
     // 같은 워크스페이스에 다른 살아 있는 세션이 있으면 워크스페이스는 두고 세션만 보관한다.
     let shared = false;

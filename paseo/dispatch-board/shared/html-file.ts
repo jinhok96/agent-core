@@ -20,8 +20,8 @@ export const readHtmlFile = defineRpc({
   output: z.object({ html: z.string(), missing: z.number() }),
 });
 
-/** 절대경로(`/…`, `~/…`)로 적힌 .html·.htm 파일. 인라인 코드·링크·맨 글 어디에 있든 찾는다. */
-const HTML_PATH = /(?:^|[\s`'"(<[])((?:~\/|\/)[^\s`'"()<>[\]]*?\.html?)(?=$|[\s`'")>\].,:;!?#])/gim;
+/** 절대경로(`/…`, `~/…`, Windows 의 `C:\…`)로 적힌 .html·.htm 파일. 인라인 코드·링크·맨 글 어디에 있든 찾는다. */
+const HTML_PATH = /(?:^|[\s`'"(<[])((?:~[\\/]|[A-Za-z]:[\\/]|\/)[^\s`'"()<>[\]]*?\.html?)(?=$|[\s`'")>\].,:;!?#])/gim;
 
 export function htmlPathsIn(text: string) {
   return [...new Set([...text.matchAll(HTML_PATH)].map((m) => m[1]))];

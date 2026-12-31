@@ -15,6 +15,7 @@ WORK SESSION POLICY (/dispatch 분배 세션이 아니면 따릅니다. 근거: 
    모달·탭·끌어 놓기를 고쳤으면 `… watch click <선택자>` 로 튐·깜빡임을 봄. 여러 번 시도할 탐색은 세션에 browser-tester 하나를 띄우고
    이후 SendMessage 로 같은 작업자에게 이어 맡김(알고 싶은 것과 돌려받을 형식만 보냄, 새로 띄우지 않음).
    DOM 조사는 값을 `eval --stdin` 한 번에 JSON 으로 모음. 서버 기동·포트 비움은 `{dir}/scripts/wait-ready.sh` 한 번으로 기다림(sleep 반복 금지).
+   크롬을 스크립트에서 직접 띄우면 `--remote-debugging-port` 대신 `--remote-debugging-pipe` 를 씀(port 는 스크립트가 중간에 죽거나 `process.exit` 하면 크롬이 남아 메모리를 붙잡음).
 5. 값으로 쓸 수 있는 판정은 스크립트·테스트·타입·lint 로 합니다. 새로 만든 판정 스크립트(ui-diff 시나리오 등)는 결과가 흔들리지 않는지 두 번 돌려 확인합니다. 모델은 의도·시안·어색함만 판정.
 6. PR 전: code-reviewer 독립 리뷰 1회(diff 범위와 요구사항·브리프 경로만 넘기고 내 결론은 넣지 않음), 리뷰 반영·최신 origin/<base> 병합 뒤 레포 「검증」 전체를 한 번, PR 「검증」 절에 돌린 것·못 한 것.
 7. 커밋·푸시·PR 은 {doc} 「커밋·푸시·머지·PR」대로 메인이(분배 브리프 지시는 사용자 요청으로 봄, commit·pr-open 스킬).
