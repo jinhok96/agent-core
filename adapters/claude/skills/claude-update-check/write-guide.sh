@@ -4,7 +4,9 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 docs=$1 dest=$2
-cp "$HOME/.claude/model-guide/work-environment.md" "$docs/"
+env="$HOME/.claude/model-guide/work-environment.md"
+[ -f "$env" ] || { echo "$env 가 없습니다. 작업 환경(사실만)을 프로필의 providers/claude/model-guide/work-environment.md 에 적고 apply 합니다"; exit 1; }
+cat "$env" "$HOME/.claude/state/model-facts.md" > "$docs/work-environment.md"
 cd "$docs"
 rm -f guide.md
 claude -p --safe-mode --model opus --effort high --tools "Read,Write,Grep" --permission-mode acceptEdits \
