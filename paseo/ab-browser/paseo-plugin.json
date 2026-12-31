@@ -1,0 +1,16 @@
+{
+  "id": "ab-browser",
+  "name": "브라우저(agent-browser)",
+  "description": "워크스페이스 탭 안 브라우저를 사용자와 에이전트(agent-browser)가 같이 쓰는 패널. Paseo 앱이 디버깅 포트로 떠 있으면 진짜 webview, 아니면 헤드리스 스트림",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.18.0"
+  },
+  "build": [
+    [
+      "npm",
+      "ci",
+      "--omit=dev"
+    ]
+  ]
+}

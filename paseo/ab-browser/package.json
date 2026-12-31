@@ -1,0 +1,8 @@
+{
+  "name": "ab-browser",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "typescript": "^5.9.3"
+  }
+}
