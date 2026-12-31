@@ -1,7 +1,7 @@
-# 쓰던 환경을 agent-core 로 바꾸기(초안)
+# 쓰던 환경을 agent-core 로 바꾸기
 
 직접 관리하던 `~/.claude` 와 Paseo 플러그인이 있는 컴퓨터를 agent-core 설치본으로 바꾸고, 문제가 있으면 되돌리는 절차입니다.
-옛 레포를 복제한 임시 폴더에서 덮기, 옛 파일 정리, 되돌리기까지 시험했고, 쓰고 있는 환경에서는 아직 돌리지 않았습니다. 이 컴퓨터에만 있는 값은 프로필의 문서에 적습니다.
+쓰고 있는 환경 한 대를 이 순서로 바꿨습니다. 되돌리기는 옛 레포를 복제한 임시 폴더에서만 시험했습니다. 이 컴퓨터에만 있는 값은 프로필의 문서에 적습니다.
 
 아래에서 `ac` 는 `node ~/repos/agent-core/bin/agent-core.mjs`, `P` 는 프로필 폴더, `T` 는 빈 임시 폴더, `B` 는 사본을 둘 새 폴더입니다. `B` 에는 지침과 설정이 그대로 들어가므로 레포 밖에 둡니다.
 
@@ -45,8 +45,11 @@
    git config --unset core.hooksPath                                       # 지운 폴더의 훅을 쓰고 있었을 때만
    printf '%s\n' '# 지침·스킬·훅은 agent-core 설치본이라 추적하지 않는다.' '/*' '!/.gitignore' '!/dispatch/' '!/retro/' '/retro/runs/*/excerpts/' '.DS_Store' > .gitignore
    git rm -rq --cached -- . ':!dispatch' ':!retro' ':!.gitignore'          # 파일은 그대로 둡니다. 남길 기록 폴더를 더 적습니다
+   git status --short | grep -v '^D '                                     # 무시하던 파일이 새로 드러나면 그것을 무시하는 줄을 .gitignore 에 더합니다
    git add .gitignore && git commit -m "설치본을 추적에서 뺌"                # 다른 세션이 스테이징한 것이 없을 때
    ```
+
+   에이전트 세션에서 하면 `git-guard` 가 경로 없는 커밋을 막습니다. 스테이지에 이 변경만 있는지 보고, 사용자가 전환을 승인했으면 명령 맨 앞에 `GIT_GUARD_OK=1` 을 붙입니다.
 
 5. 새 세션 하나를 열어 지침·스킬·훅을 확인합니다. 문제가 있으면 여기서 되돌립니다.
 6. 플러그인을 바꿉니다. 같은 이름은 다시 등록할 수 없어 먼저 뺍니다. 데이터(`~/.paseo/plugin-data`)는 남고 `required` 표시는 풀립니다.
@@ -57,8 +60,8 @@
    paseo plugin require <id>         # 전에 required 였던 것만
    ```
 
-7. launchd 작업은 옛 라벨을 내리고 새 plist 를 올립니다([README 「예약 작업」](../README.md#예약-작업)). 루틴 예약은 프롬프트의 경로가 같으면 그대로 둡니다.
-8. 옛 플러그인 레포를 가리키는 것을 core 로 돌립니다: 작업 보드의 프로젝트(메인 레포 core, 서브 레포 프로필), 그 폴더에서 도는 루틴(`paseo schedule update <id> --cwd <core>`). 옛 레포의 `AGENTS.md` 첫 줄에 「더 쓰지 않는다」와 새 자리를 적습니다.
+7. launchd 작업은 옛 라벨을 내리고 새 plist 를 올립니다([README 「예약 작업」](../README.md#예약-작업)). 샌드박스 안의 세션에서는 `launchctl bootout` 만 되고 `bootstrap` 은 `Bootstrap failed: 5` 로 실패해 작업이 내려간 채 남으므로, 둘 다 샌드박스 밖 터미널에서 합니다. 루틴 예약은 프롬프트의 경로가 같으면 그대로 둡니다.
+8. 옛 플러그인 레포를 가리키는 것을 core 로 돌립니다: 작업 보드의 프로젝트(「프로젝트」 화면에서 메인 레포 core, 서브 레포 프로필), 그 폴더에서 도는 루틴(`paseo schedule update <id> --cwd <core>`). 옛 레포의 `AGENTS.md` 첫 줄에 「더 쓰지 않는다」와 새 자리를 적습니다.
 
 ## 3. 확인
 
@@ -76,8 +79,8 @@
 전환한 순서의 반대로 합니다. 전환 전에 한 번 시험합니다.
 
 1. `paseo plugin remove <id>` 뒤 옛 폴더로 `paseo plugin install <옛 폴더>`, 전에 required 였던 것은 `paseo plugin require <id>`.
-2. launchd 는 새 라벨을 내리고 복사해 둔 plist 를 올립니다.
-3. `ac restore B`. 덮거나 지운 파일과 훅 바이너리가 설치 전으로 돌아가고, 되돌리기 직전 모습은 `B/after` 에 남습니다. 사본을 여러 번 만들었으면 최근 것부터 되돌립니다. 전환한 뒤 서비스가 `settings.json` 에 더한 값도 거기 있습니다.
-4. 2-2 와 2-4 에서 지운 것과 추적에서 뺀 것은 옛 레포에서 되살립니다: `git -C ~/.claude restore --source before-agent-core --staged --worktree -- . ':!dispatch' ':!retro'`. 전환한 뒤 쌓인 기록은 그대로 남습니다. `git -C ~/.claude commit -m "설치본 추적을 되돌림"` 으로 커밋합니다. 2-4 에서 끈 `core.hooksPath` 와 2-8 의 프로젝트·루틴·`AGENTS.md` 안내도 되돌립니다.
-5. 계정 분리와 `gh` 래퍼는 둬도 됩니다. 빼려면 `~/.gitconfig` 의 `include` 한 줄과 셸 설정의 `agent-core` 구간을 지웁니다.
+2. launchd 는 새 라벨을 내리고 복사해 둔 plist 를 올립니다. 2-7 처럼 샌드박스 밖 터미널에서 합니다.
+3. `ac restore B`. 덮거나 지운 파일과 훅 바이너리가 설치 전으로 돌아가고, 되돌리기 직전 모습은 `B/after` 에 남습니다. 사본을 여러 번 만들었으면(2-6 의 `bootstrap` 도 하나 만듭니다) 최근 것부터 되돌립니다. 전환한 뒤 서비스가 `settings.json` 에 더한 값도 거기 있습니다.
+4. 2-2 와 2-4 에서 지운 것과 추적에서 뺀 것은 옛 레포에서 되살립니다: `git -C ~/.claude restore --source before-agent-core --staged --worktree -- . ':!dispatch' ':!retro'`. 전환한 뒤 쌓인 기록은 그대로 남습니다. `git -C ~/.claude commit -m "설치본 추적을 되돌림"` 으로 커밋합니다(에이전트 세션이면 2-4 처럼 `GIT_GUARD_OK=1`). 2-4 에서 끈 `core.hooksPath` 와 2-8 의 프로젝트·루틴·`AGENTS.md` 안내도 되돌립니다.
+5. 계정 분리와 `gh` 래퍼는 둬도 됩니다. 빼려면 `~/.gitconfig` 의 `include` 한 줄과 셸 설정의 `agent-core` 구간을 지웁니다. 전환하면서 손으로 넣은 계정 설정을 지웠으면 그것도 함께 되살립니다. 빠뜨리면 전역 기본 작성자로 커밋됩니다.
 6. `git -C ~/.claude diff before-agent-core -- . ':!dispatch' ':!retro'` 가 비었는지 봅니다. `hooks/src`·`hooks/target` 의 빈 폴더와 빌드 결과는 지워도 됩니다.
