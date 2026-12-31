@@ -133,7 +133,8 @@ async function emptyRemoving() {
 async function removeWindowsWorktree(dir: string, forget: () => Promise<unknown>) {
   if ((await cli("git", ["-C", dir, "status", "--porcelain", "--ignore-submodules=none"])).trim()) throw new Error("커밋 안 한 변경이 생겼습니다");
   const modules = (await cli("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-path", "modules"])).trim();
-  if (existsSync(modules) || /^160000 /m.test(await cli("git", ["-C", dir, "ls-files", "--stage"]))) throw new Error("서브모듈이 있습니다");
+  const links = (await cli("git", ["-C", dir, "ls-files", "--stage", "-z"])).split("\0").filter((line) => line.startsWith("160000 "));
+  if (existsSync(modules) || links.some((line) => existsSync(join(dir, line.slice(line.indexOf("\t") + 1), ".git")))) throw new Error("서브모듈이 있습니다");
   // 기록을 지우기 전에는 되돌릴 수 있게 옆에 둔다. removing 에 든 것은 묻지 않고 지운다.
   const aside = `${dir}.removing`;
   await rename(dir, aside);

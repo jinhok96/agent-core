@@ -81,7 +81,7 @@ test("홈 폴더 아래에서 띄운 서버의 포트·폴더·명령줄·환경
   const inside = await serve(cwd, { PASEO_TERMINAL_ID: "t-1" }, "storybook");
   const outside = await serve(REPO);
   const { servers } = await listDevServers();
-  assert.deepEqual(servers.find((s) => s.port === inside.port), { port: inside.port, pid: inside.child.pid, command: "node", cwd });
+  assert.deepEqual(servers.find((s) => s.port === inside.port), { port: inside.port, pid: inside.child.pid, command: LINUX ? "MainThread" : "node", cwd }); // Linux 의 lsof 는 스레드 이름을 낸다.
   assert.ok(!servers.some((s) => s.port === outside.port));
   if (!NO_PS) assert.match(await commandOf(inside.child.pid), /storybook/);
   if (!NO_PS && !LINUX) assert.deepEqual(await readEnv(inside.child.pid, "PASEO_TERMINAL_ID", "PASEO_NONE"), ["t-1", null]);
@@ -185,8 +185,9 @@ test("끝난 하위 세션의 워크트리만 치우고, 쓰는 중이거나 커
   git(ahead, "add", "b.txt");
   git(ahead, "commit", "-qm", "푸시 안 함");
   // 서브모듈 안의 커밋이 푸시됐는지는 알 수 없다.
-  mkdirSync(join(sub, "lib"));
-  git(sub, "update-index", "--add", "--cacheinfo", `160000,${git(sub, "rev-parse", "HEAD")},lib`);
+  git(sub, "init", "-q", "lib");
+  git(join(sub, "lib"), "commit", "-q", "--allow-empty", "-m", "안");
+  git(sub, "-c", "advice.addEmbeddedRepo=false", "add", "lib");
   git(sub, "commit", "-qm", "서브모듈");
   git(sub, "push", "-q", "origin", "sub");
   // 앞선 점검이 지우다 만 것.
