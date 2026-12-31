@@ -5,7 +5,7 @@ description: 머지된 워크트리·오래된 빌드 캐시·패키지 캐시 �
 
 로컬 디스크 정리 스크립트를 실행하고 이번 실행 결과를 보고한다. 보고는 한국어 "~습니다"체로 짧게 쓴다.
 
-스크립트: ~/.claude/scripts/disk-cleanup.sh — 머지된 워크트리, 에이전트와 그 상위 세션이 모두 보관된 paseo 워크트리, 4일 넘게 안 쓴 .turbo·.next·Docker 빌드 캐시·이미지, dev 서버가 꺼진 2GB 넘는 Turbopack dev 캐시, 하루 넘은 Chrome 복제본(code_sign_clone), 쓰지 않는 익명 Docker 볼륨, Docker 업데이트 잔여물, 14일 넘은 ui-diff 결과물, npm·yarn·pnpm 캐시를 지운다. 띄운 스크립트가 끝났는데 하루 넘게 남은 헤드리스 크롬도 끈다(macOS). 출력은 전부 로그 파일 `~/Library/Logs/disk-cleanup.log`(Windows 는 `~/.claude/state/disk-cleanup.log`)에 덧붙고 화면에는 나오지 않는다. 아래 절차의 `<로그>` 는 이 파일이다.
+스크립트: ~/.claude/scripts/disk-cleanup.sh — 머지된 워크트리, 에이전트와 그 상위 세션이 모두 보관된 paseo 워크트리, 4일 넘게 안 쓴 .turbo·.next·Docker 빌드 캐시·이미지, dev 서버가 꺼진 2GB 넘는 Turbopack dev 캐시, 하루 넘은 Chrome 복제본(code_sign_clone), 쓰지 않는 익명 Docker 볼륨, Docker 업데이트 잔여물, 14일 넘은 ui-diff 결과물, npm·yarn·pnpm 캐시를 지운다. 띄운 스크립트가 끝났는데 하루 넘게 남은 헤드리스 크롬도 끈다. 출력은 전부 로그 파일 `~/Library/Logs/disk-cleanup.log`(Windows 는 `~/.claude/state/disk-cleanup.log`)에 덧붙고 화면에는 나오지 않는다. 아래 절차의 `<로그>` 는 이 파일이다.
 
 절차(순서대로):
 1. Bash: `bash ~/.claude/scripts/disk-cleanup.sh` 를 timeout 600000 으로 실행한다(2분 넘게 걸리므로 기본 timeout 으로 돌리지 않는다). 종료 코드를 기억한다.
@@ -17,7 +17,7 @@ description: 머지된 워크트리·오래된 빌드 캐시·패키지 캐시 �
 - 첫 줄: `정리 완료: <확보 용량> 확보, 워크트리 <n>개 삭제, 여유 <m>GB`. 마지막 줄에 "완료" 가 없으면 `정리 실패: <이유 한 마디>`.
 - 삭제한 워크트리: 레포별 워크트리 이름 목록(없으면 "없음").
 - 건너뛴 워크트리: 이유(미커밋·미푸시·사용 중)별 워크트리 이름(없으면 생략).
-- 종료한 헤드리스 크롬: 「헤드리스 크롬 종료」 줄의 수와 폴더별 개수(없으면 생략).
+- 종료한 헤드리스 크롬: 「헤드리스 크롬 종료」 줄의 수와 폴더별 개수(폴더는 띄운 작업 폴더, Windows 는 크롬의 프로필 폴더다. 없으면 생략).
 - 실패·경고: "gh 실패", "Docker 꺼짐", 0 이 아닌 종료 코드 등 로그에 나온 그대로 한 줄씩. npm `--force` 경고와 node DeprecationWarning 은 뺀다.
 
 하지 말 것:

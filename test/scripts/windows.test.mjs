@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { BASH, HOME, SCRIPTS, SHARE, WINDOWS, environment, fake, git, py, run } from "./home.mjs";
@@ -29,6 +30,11 @@ test("win-procs 는 포트·작업 폴더·명령줄을 내고 환경 변수는 
   assert.ok(found.command.includes("한글"), found.command);
   assert.ok(Math.abs(found.started - before) < 10_000, `${found.started} ${before}`);
   assert.deepEqual(found.ports.map(({ address, port }) => [address, port]).sort(), [["127.0.0.1", ports[0]], ["::1", ports[1]]].sort());
+  assert.equal(found.connections, 0);
+  const sockets = [connect(ports[0], "127.0.0.1"), connect(ports[1], "::1")];
+  await Promise.all(sockets.map((socket) => once(socket, "connect")));
+  assert.equal(procs("--pid", `${child.pid}`)[0].connections, 2);
+  for (const socket of sockets) socket.on("error", () => {}); // 상대가 꺼지면 끊긴다
   const [plain] = procs("--pid", `${child.pid}`);
   assert.ok(!("env" in plain));
   assert.ok(!JSON.stringify(procs()).includes("숨김"));

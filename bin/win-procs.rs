@@ -9,8 +9,9 @@
 //!
 //! 출력: 한 줄짜리 배열. 순서는 pid 순이다.
 //!   [{"pid":1234,"ppid":1,"name":"node.exe","started":1767139200000,"cwd":"C:\\repo\\app","command":"node server.js",
-//!     "ports":[{"address":"127.0.0.1","port":3000}],"env":{"PORT":"3000"}}]
+//!     "ports":[{"address":"127.0.0.1","port":3000}],"connections":0,"env":{"PORT":"3000"}}]
 //!   started 는 시작한 때(epoch 밀리초), cwd 는 끝에 \ 가 없는 지금 작업 폴더다.
+//!   connections 는 이어져 있는(ESTABLISHED) TCP 연결의 수다. 받은 것과 건 것을 모두 센다.
 //!   started·cwd·command·env 는 읽을 권한이 없으면(관리자 권한으로 돌거나 시스템 것) null 이다. env 에는 그 프로세스에 있는 이름만 있다.
 //! 종료 코드: 0 성공(맞는 것이 없어도), 1 조회 실패, 2 쓰는 법이 틀림
 use std::collections::BTreeMap;
@@ -176,16 +177,23 @@ fn processes() -> Option<BTreeMap<u32, (u32, String)>> {
     Some(found)
 }
 
-/** 번호마다 듣고 있는 (주소, 포트). */
-fn listeners() -> Option<BTreeMap<u32, Vec<(String, u16)>>> {
-    let mut found: BTreeMap<u32, Vec<(String, u16)>> = BTreeMap::new();
-    // (주소 종류, 한 줄의 크기, 주소·포트·pid 의 자리). 표의 앞 4바이트는 줄 수다.
-    for (family, row, address, port, owner) in [(2, 24, 4, 8, 20), (23, 56, 0, 20, 52)] {
+#[derive(Default)]
+struct Sockets {
+    /** 듣고 있는 (주소, 포트). */
+    listening: Vec<(String, u16)>,
+    connections: usize,
+}
+
+/** 번호마다 TCP 소켓. */
+fn sockets() -> Option<BTreeMap<u32, Sockets>> {
+    let mut found: BTreeMap<u32, Sockets> = BTreeMap::new();
+    // (주소 종류, 한 줄의 크기, 상태·주소·포트·pid 의 자리). 표의 앞 4바이트는 줄 수다.
+    for (family, row, state, address, port, owner) in [(2, 24, 0, 4, 8, 20), (23, 56, 48, 0, 20, 52)] {
         let mut size = 0;
         let mut table: Vec<u32> = Vec::new();
-        // 묻는 사이에 표가 커지면 다시 묻는다. 3 은 TCP_TABLE_OWNER_PID_LISTENER, 122 는 ERROR_INSUFFICIENT_BUFFER 다.
+        // 묻는 사이에 표가 커지면 다시 묻는다. 5 는 TCP_TABLE_OWNER_PID_ALL, 122 는 ERROR_INSUFFICIENT_BUFFER 다.
         loop {
-            let status = unsafe { GetExtendedTcpTable(table.as_mut_ptr().cast(), &mut size, 0, family, 3, 0) };
+            let status = unsafe { GetExtendedTcpTable(table.as_mut_ptr().cast(), &mut size, 0, family, 5, 0) };
             if status == 0 {
                 break;
             }
@@ -198,13 +206,22 @@ fn listeners() -> Option<BTreeMap<u32, Vec<(String, u16)>>> {
         let bytes: Vec<u8> = table.iter().flat_map(|word| word.to_le_bytes()).collect();
         let rows = table.first().map_or(0, |count| *count as usize);
         for line in bytes.get(4..).unwrap_or_default().chunks_exact(row).take(rows) {
+            let pid = u32::from_le_bytes(line[owner..owner + 4].try_into().unwrap());
+            // 2 는 MIB_TCP_STATE_LISTEN, 5 는 MIB_TCP_STATE_ESTAB 다.
+            match line[state] {
+                2 => {}
+                5 => {
+                    found.entry(pid).or_default().connections += 1;
+                    continue;
+                }
+                _ => continue,
+            }
             let host = if family == 2 {
                 Ipv4Addr::new(line[address], line[address + 1], line[address + 2], line[address + 3]).to_string()
             } else {
                 Ipv6Addr::from(<[u8; 16]>::try_from(&line[address..address + 16]).unwrap()).to_string()
             };
-            let pid = u32::from_le_bytes(line[owner..owner + 4].try_into().unwrap());
-            found.entry(pid).or_default().push((host, u16::from_be_bytes([line[port], line[port + 1]])));
+            found.entry(pid).or_default().listening.push((host, u16::from_be_bytes([line[port], line[port + 1]])));
         }
     }
     Some(found)
@@ -254,16 +271,16 @@ fn main() {
     let stem = |name: &str| name.to_lowercase().trim_end_matches(".exe").to_string();
     let names: Option<Vec<String>> = names.map(|list| list.iter().map(|name| stem(name)).collect());
 
-    let (Some(all), Some(ports)) = (processes(), listeners()) else {
+    let (Some(all), Some(mut tcp)) = (processes(), sockets()) else {
         eprintln!("프로세스나 포트를 조회하지 못했습니다: {}", std::io::Error::last_os_error());
         exit(1);
     };
     let mut rows = Vec::new();
     for (pid, (parent, name)) in all {
-        let open = ports.get(&pid);
+        let open = tcp.remove(&pid).unwrap_or_default();
         // 0 은 프로세스가 아니라 시스템의 유휴 시간이다.
         if pid == 0
-            || (listening && open.is_none())
+            || (listening && open.listening.is_empty())
             || pids.as_ref().is_some_and(|list| !list.contains(&pid))
             || names.as_ref().is_some_and(|list| !list.contains(&stem(&name)))
         {
@@ -271,14 +288,15 @@ fn main() {
         }
         let info = Process::open(pid, QUERY_LIMITED);
         let memory = Process::open(pid, QUERY_LIMITED | VM_READ);
-        let sockets: Vec<_> = open.into_iter().flatten().map(|(host, port)| format!("{{\"address\":{},\"port\":{port}}}", quote(host))).collect();
+        let ports: Vec<_> = open.listening.iter().map(|(host, port)| format!("{{\"address\":{},\"port\":{port}}}", quote(host))).collect();
         let mut row = format!(
-            "{{\"pid\":{pid},\"ppid\":{parent},\"name\":{},\"started\":{},\"cwd\":{},\"command\":{},\"ports\":[{}]",
+            "{{\"pid\":{pid},\"ppid\":{parent},\"name\":{},\"started\":{},\"cwd\":{},\"command\":{},\"ports\":[{}],\"connections\":{}",
             quote(&name),
             or_null(info.as_ref().and_then(Process::started), |time| time.to_string()),
             or_null(memory.as_ref().and_then(Process::cwd), |path| quote(&path)),
             or_null(info.as_ref().and_then(Process::command), |line| quote(&line)),
-            sockets.join(","),
+            ports.join(","),
+            open.connections,
         );
         if let Some(wanted) = &variables {
             let pair = |(name, value): &(String, String)| format!("{}:{}", quote(name), quote(value));
