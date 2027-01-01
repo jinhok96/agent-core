@@ -3,7 +3,7 @@ import { mkdirSync, watch } from "node:fs";
 import { wantsTools } from "./server/core/assistant";
 import type { PaseoApi } from "./server/paseo-api";
 import { addCard, addSessionCard, setCardsDoneListener, attachFile, detachFile, moveCard, slimBoard, viewBoard, PARENT_METADATA_KEY, readAttachment, removeCard, setCardProject, setScheduledStart, updateCard } from "./server/board";
-import { ensureOtherDir, listRepoCandidates, loadProjects, otherProject, resolveProject, saveProjects, withProjectPrompt } from "./server/projects";
+import { editRepoList, ensureOtherDir, listRepos, loadProjects, otherProject, resolveProject, saveProjects, withProjectPrompt } from "./server/projects";
 import { forgetRead, markRead, noteTurnEnd, noteTurnStart, passQuietTurn } from "./server/compact-attention";
 import { approveUiDiff, listUiDiffRuns, readUiDiff, readUiDiffImage, readUiDiffReport } from "./server/ui-diff";
 import { approveUiDiff as approveUiDiffRpc, listUiDiffRuns as listUiDiffRunsRpc, readUiDiff as readUiDiffRpc, readUiDiffImage as readUiDiffImageRpc, readUiDiffReport as readUiDiffReportRpc } from "./shared/ui-diff";
@@ -134,6 +134,7 @@ import {
   removeCard as removeCardRpc,
   listUserProjects,
   openRepoProject,
+  editRepoList as editRepoListRpc,
   prepareOtherDir,
   saveUserProjects,
   setCardProject as setCardProjectRpc,
@@ -419,7 +420,12 @@ export default function contribute(server: PluginServerContext) {
   server.handle(setKeepGoingRpc, (input, { paseo }) => (attach(), setKeepGoing(paseo, input)));
   server.handle(stopAutoResumeRpc, (input, { paseo }) => stopAutoResume(paseo, input));
   server.handle(listActivity, async () => ({ items: getActivity(), subagents: getSubagents() }));
-  server.handle(listUserProjects, async (_input, { paseo }) => ({ projects: await loadProjects(), repos: await listRepoCandidates(paseo), other: settings.otherProjectName, otherDir: otherProject().main }));
+  server.handle(listUserProjects, async (_input, { paseo }) => ({ projects: await loadProjects(), ...(await listRepos(paseo)), other: settings.otherProjectName, otherDir: otherProject().main }));
+  server.handle(editRepoListRpc, async (input, { paseo }) => {
+    await editRepoList(input);
+    notifyChange("projects");
+    return listRepos(paseo);
+  });
   server.handle(openRepoProject, async (input, { paseo }) => ({ workspaceId: (await paseo.workspaces.open(input.path)).id }));
   server.handle(prepareOtherDir, async () => ({ path: await ensureOtherDir() }));
   server.handle(saveUserProjects, async (input) => {

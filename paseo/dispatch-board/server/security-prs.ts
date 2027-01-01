@@ -5,7 +5,7 @@ import type { PaseoApi } from "./paseo-api";
 import { addSecurityPrCards, finishSecurityPrCards, getBoard, securityPrCards } from "./board";
 import { rename } from "./core/system";
 import { cli, groupByOwner } from "./exec";
-import { listRepoCandidates, loadProjects, resolveProject } from "./projects";
+import { listRepos, loadProjects, resolveProject } from "./projects";
 import { prStatus } from "./prs";
 import { dataFile } from "./paths";
 
@@ -50,7 +50,9 @@ interface FoundPr {
 
 export async function syncSecurityPrs(paseo: PaseoApi) {
   const paths = new Map<string, string>();
-  for (const path of await listRepoCandidates(paseo)) {
+  // 고르는 목록에서 뺀 레포도 보안 PR 은 계속 본다.
+  const { repos, hidden } = await listRepos(paseo);
+  for (const path of [...repos, ...hidden]) {
     const slug = await githubSlug(path);
     // GitHub 응답의 owner/repo 와 원격 주소의 대소문자가 다를 수 있어 소문자로 맞춘다.
     if (slug && !paths.has(slug.toLowerCase())) paths.set(slug.toLowerCase(), path);

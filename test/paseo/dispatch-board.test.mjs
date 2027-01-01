@@ -370,6 +370,41 @@ test("「기타」로 정한 카드는 기타 폴더에서 워크트리 없이 �
   assert.deepEqual([linked.sessionId, linked.project, linked.projectManual], ["other-2", null, true]);
 });
 
+test("레포 목록에 폴더를 더하고 빼며, 프로젝트가 쓰는 레포는 빼지 않는다", async () => {
+  const { editRepoList, listRepos, saveProjects } = await server("projects");
+  makeRepo();
+  const paseo = daemon({});
+  const far = join(HOME, "먼 곳", "blog");
+  mkdirSync(join(far, "src"), { recursive: true });
+  execFileSync("git", ["init", "-q", far]);
+  const lists = async () => listRepos(paseo);
+  assert.deepEqual(await lists(), { repos: [repo], hidden: [] });
+  // 따옴표가 붙은 경로나 레포 안의 폴더를 줘도 레포 하나로 적는다.
+  await Promise.all([editRepoList({ path: `"${far}"`, action: "add" }), editRepoList({ path: join(far, "src"), action: "add" })]);
+  const added = (await lists()).repos.find((p) => samePath(p, far));
+  assert.ok(added);
+  assert.equal((await lists()).repos.length, 2);
+  await assert.rejects(editRepoList({ path: join(HOME, "먼 곳"), action: "add" }), /git 레포가 아닙니다/);
+  // 뺀 뒤 폴더가 지워졌어도 다시 넣어 뺀 목록에서 없앤다.
+  const gone = join(HOME, "먼 곳", "지워진 것");
+  await editRepoList({ path: gone, action: "remove" });
+  assert.deepEqual((await lists()).hidden, [gone]);
+  await editRepoList({ path: gone, action: "add" });
+  assert.deepEqual([(await lists()).hidden, (await lists()).repos.length], [[], 2]);
+  // 저절로 찾은 레포도 뺄 수 있고, 다시 넣을 수 있다.
+  await editRepoList({ path: repo, action: "remove" });
+  assert.deepEqual((await lists()).hidden, [repo]);
+  assert.deepEqual((await lists()).repos, [added]);
+  await editRepoList({ path: repo, action: "add" });
+  assert.deepEqual((await lists()).hidden, []);
+  await saveProjects([{ id: "blog", name: "블로그", main: added, subs: [] }]);
+  await assert.rejects(editRepoList({ path: added, action: "remove" }), /「블로그」/);
+  await saveProjects([]);
+  await editRepoList({ path: added, action: "remove" });
+  assert.deepEqual((await lists()).repos, [repo]);
+  rmSync(fullPath("~/.paseo/plugin-data/dispatch-board/board-repos.json"));
+});
+
 test("도구로 프로젝트를 만들고 고치고 지운다", async () => {
   const { agentTools } = await server("agent-tools");
   const { loadProjects, saveProjects } = await server("projects");

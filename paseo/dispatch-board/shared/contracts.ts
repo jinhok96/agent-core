@@ -829,8 +829,8 @@ export type UserProject = z.infer<typeof userProject>;
 export const listUserProjects = defineRpc({
   name: "projects.list",
   input: z.object({}),
-  /** other: 「기타」의 표시 이름(설정 otherProjectName). otherDir: 「기타」 세션을 여는 폴더(설정 otherDir). */
-  output: z.object({ projects: z.array(userProject), repos: z.array(z.string()), other: z.string(), otherDir: z.string() }),
+  /** hidden: 목록에서 뺀 레포. other: 「기타」의 표시 이름(설정 otherProjectName). otherDir: 「기타」 세션을 여는 폴더(설정 otherDir). */
+  output: z.object({ projects: z.array(userProject), repos: z.array(z.string()), hidden: z.array(z.string()), other: z.string(), otherDir: z.string() }),
 });
 
 /** 프로젝트 목록 전체를 이 순서로 저장한다. 저장 뒤 세션 카드의 자동 프로젝트를 다시 맞춘다. */
@@ -838,6 +838,13 @@ export const saveUserProjects = defineRpc({
   name: "projects.save",
   input: z.object({ projects: z.array(userProject) }),
   output: z.object({ projects: z.array(userProject) }),
+});
+
+/** 프로젝트에 고를 레포 목록에 폴더를 더하거나(add) 목록에서 뺀다(remove). 폴더와 Paseo 워크스페이스는 그대로다. 프로젝트가 쓰는 레포는 뺄 수 없다. */
+export const editRepoList = defineRpc({
+  name: "projects.edit-repos",
+  input: z.object({ path: z.string().min(1), action: z.enum(["add", "remove"]) }),
+  output: z.object({ repos: z.array(z.string()), hidden: z.array(z.string()) }),
 });
 
 /** 레포 폴더를 Paseo 프로젝트로 연다(없으면 등록). 「새 세션」 팝오버가 Paseo 에 아직 없는 프로젝트 메인 레포에 쓴다. */
