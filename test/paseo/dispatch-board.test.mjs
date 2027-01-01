@@ -333,6 +333,43 @@ test("워크트리에서 연 세션도 원본 레포의 프로젝트로 본다",
   assert.equal(await resolveProject(projects, join(worktrees, "지워진 것", "src")), "app");
 });
 
+test("「기타」로 정한 카드는 기타 폴더에서 워크트리 없이 연다", async () => {
+  const { agentTools } = await server("agent-tools");
+  const { getBoard } = await server("board");
+  const { startCardSession } = await server("sessions");
+  const dir = join(HOME, "scratch");
+  const opened = [];
+  const agents = { create: async (options) => (opened.push(options), { id: `other-${opened.length}` }) };
+  const paseo = daemon({});
+  paseo.workspaces.create = async (options) => (opened.push(options.source), { agents });
+  const tools = agentTools([]);
+  const call = async (name, input) => (await tools.find((tool) => tool.name === name).execute(input, { paseo, agent: { id: "me" } })).text;
+  const card = async (title) => (await getBoard(paseo)).cards.find((c) => c.title === title);
+  assert.match(await call("board_list", {}), /other\(미분류\)/);
+  await call("board_add", { title: "레포 없는 일", body: "", column: "todo", project: "other" });
+  const added = await card("레포 없는 일");
+  assert.deepEqual([added.project, added.projectManual], [null, true]);
+  assert.match(await call("board_list", { project: "other" }), /레포 없는 일 .*프로젝트: other/);
+  // 예약은 기타 폴더를 적어 둔다.
+  await call("board_update", { id: added.id, startAt: new Date(Date.now() + 3_600_000).toISOString(), isolation: "worktree" });
+  const { at: _at, ...scheduled } = (await card("레포 없는 일")).scheduledStart;
+  assert.deepEqual(scheduled, { cwd: dir, isolation: "directory", project: null });
+  // 없던 폴더를 만들고, 워크트리로 달라고 해도 폴더 그대로 연다.
+  assert.equal(existsSync(dir), false);
+  const { board } = await startCardSession(paseo, { cardId: added.id, cwd: repo, isolation: "worktree", base: { kind: "pr", number: 1 }, prompt: "해 줘", project: null });
+  assert.equal(existsSync(dir), true);
+  assert.deepEqual(opened[0], { kind: "directory", path: dir, projectId: undefined });
+  // 폴더가 어느 프로젝트의 레포여도 그 프로젝트 안내가 붙지 않는다.
+  const { saveProjects, withProjectPrompt } = await server("projects");
+  await saveProjects([{ id: "app", name: "앱", main: dir, subs: [] }]);
+  const request = { agentId: "first", cwd: dir };
+  assert.match((await withProjectPrompt(paseo, request)).appendSystemPrompt[0], /「앱」/);
+  assert.equal(await withProjectPrompt(paseo, { ...request, metadata: opened[1].metadata }), undefined);
+  await saveProjects([]);
+  const linked = board.cards.find((c) => c.id === added.id);
+  assert.deepEqual([linked.sessionId, linked.project, linked.projectManual], ["other-2", null, true]);
+});
+
 test("도구로 프로젝트를 만들고 고치고 지운다", async () => {
   const { agentTools } = await server("agent-tools");
   const { loadProjects, saveProjects } = await server("projects");

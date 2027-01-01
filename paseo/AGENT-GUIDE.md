@@ -52,6 +52,7 @@ Paseo 플러그인이 사이드바와 세션에 넣은 기능을, 세션 에이�
 
 작업 보드의 프로젝트(메인 레포 하나와 서브 레포 여럿) 정의입니다. 데이터는 `dispatch-board/board-projects.json` 이고, 사용자가 「프로젝트」 화면에서 고칩니다.
 세션을 열 때 그 프로젝트의 레포 목록과 「서브 레포는 워크트리를 따서 고친다」는 지침이 시스템 프롬프트에 붙습니다. 에이전트는 이 파일을 직접 고치지 않고 `projects_list`·`projects_save`·`projects_delete` 로 다룹니다(사용자가 요청했을 때만).
+레포 없는 일은 `board_add`·`board_update`·`board_start` 의 `project` 에 `other` 를 줍니다. 「기타」로 적히고, 세션은 기타 폴더(설정 `otherDir`, 기본 `~/scratch`)에서 열립니다.
 
 ### 배포 (dispatch-board)
 

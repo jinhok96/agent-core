@@ -13,7 +13,7 @@ import type { KanbanColumn } from "./kanban";
 import { DetailBlock, Facts, StateText, useAutosave } from "./list-detail";
 import { pasteMarkdown } from "./markdown-paste";
 import { PrBlock } from "./pr";
-import { cardProjectName, useUserProjects } from "./projects";
+import { cardProjectName, chosenProject, useUserProjects } from "./projects";
 import { formatAt } from "./schedule-start";
 import { openInBrowser, useSession, useSessionServers, type Navigation } from "./session";
 import { ArchivedPicker, cardPrNumber, StartSession, type StartInput } from "./start-session";
@@ -165,7 +165,7 @@ function SessionPicker({
   startOpen: boolean;
   navigation: Navigation;
   onPatch(patch: CardPatch): void;
-  onPickProject(id: string): void;
+  onPickProject(id: string | null): void;
   onStart(patch: CardPatch, input: StartInput): void;
   onSchedule(patch: CardPatch, start: ScheduledStart | null): void;
 }) {
@@ -204,7 +204,7 @@ function SessionPicker({
           theme={theme}
           compact={compact}
           prompt={prompt}
-          project={card.project}
+          project={chosenProject(card)}
           prOf={(project) => cardPrNumber(card, project)}
           attachmentCount={card.attachments?.length ?? 0}
           pending={starting}
@@ -298,7 +298,7 @@ export function CardDetail({
   onPatch(patch: CardPatch): void;
   onDiscard(): void;
   onMove(column: string): void;
-  onPickProject(id: string): void;
+  onPickProject(id: string | null): void;
   /** 카드의 세션을 연다(보관된·숨은 세션 포함). */
   onOpen(session: { id: string; hostId: string } | null): void;
   onReopen(agentId: string): void;

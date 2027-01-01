@@ -1,7 +1,7 @@
 import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/server";
 import { join } from "node:path";
 import { z } from "zod";
-import { BOARD_COLUMNS, DELETED_COLUMN, PROGRESS_KEY, type Board, type BoardCard, type UserProject } from "../shared/contracts";
+import { BOARD_COLUMNS, DELETED_COLUMN, OTHER_PROJECT_ID, PROGRESS_KEY, type Board, type BoardCard, type UserProject } from "../shared/contracts";
 import type { LiveVersion, StageRun } from "../shared/deploy-status";
 import { REVIEW_DECISIONS } from "../shared/review";
 import { listAutomations } from "./automations";
@@ -11,7 +11,7 @@ import { addCard, attachmentsDir, boardPath, getBoard, moveCard, resumeAutoMove,
 import { usageReview, type ReviewStore } from "./review";
 import { usageLogFile } from "./paths";
 import { settings } from "./settings";
-import { listRepoCandidates, loadProjects, putProject, removeProject } from "./projects";
+import { listRepoCandidates, loadProjects, otherProject, putProject, removeProject } from "./projects";
 import { listSchedules, readTranscript } from "./schedules";
 import { setScheduledResume } from "./scheduled-resume";
 import { setKeepGoing } from "./keep-going";
@@ -63,7 +63,7 @@ const LIST_LIMIT = 100;
 function cardLine(card: BoardCard) {
   const facts = [
     `id: ${card.id}`,
-    card.project ? `프로젝트: ${card.project}` : null,
+    chosenProject(card) ? `프로젝트: ${chosenProject(card)}` : null,
     card.sessionId ? `세션: ${card.sessionId}` : null,
     card.prUrls?.length ? `PR: ${card.prUrls.join(" ")}` : null,
   ].filter(Boolean);
@@ -108,14 +108,14 @@ const boardList = defineAgentTool({
     if (input.id) return { text: cardDetail(findCard(board, input.id)) };
     const q = input.query?.trim().toLowerCase();
     const order = new Map(COLUMN_IDS.map((id, i) => [id, i]));
+    const projects = await loadProjects();
     const cards = board.cards
       .filter((c) => c.column !== DELETED_COLUMN)
       .filter((c) => (input.column ? c.column === input.column : c.column !== "done"))
-      .filter((c) => !input.project || c.project === input.project)
+      .filter((c) => !input.project || (input.project === OTHER_PROJECT_ID ? isOther(c, projects) : c.project === input.project))
       .filter((c) => !q || `${c.title}\n${c.body}`.toLowerCase().includes(q))
       .sort((a, b) => (order.get(a.column) ?? 99) - (order.get(b.column) ?? 99));
-    const projects = await loadProjects();
-    const head = `프로젝트: ${projects.map((p) => `${p.id}(${p.name})`).join(", ") || "없음"}`;
+    const head = `프로젝트: ${[...projects, otherProject()].map((p) => `${p.id}(${p.name})`).join(", ")}`;
     if (cards.length === 0) return { text: `${head}\n맞는 카드가 없습니다.` };
     const shown = cards.slice(0, LIST_LIMIT).map(cardLine);
     const more = cards.length > LIST_LIMIT ? [`… 외 ${cards.length - LIST_LIMIT}개. column·project·query 로 좁히세요.`] : [];
@@ -135,14 +135,14 @@ const boardAdd = defineAgentTool({
     project: z.string().optional(),
   }),
   async execute(input, { paseo }) {
-    if (input.project && !(await loadProjects()).some((p) => p.id === input.project)) {
+    if (input.project && input.project !== OTHER_PROJECT_ID && !(await loadProjects()).some((p) => p.id === input.project)) {
       return { isError: true, text: `프로젝트 ${input.project} 가 없습니다. board_list 첫 줄에서 id 를 고르세요.` };
     }
     const before = new Set((await getBoard(paseo)).cards.map((c) => c.id));
     let board = await addCard(paseo, { title: input.title, column: input.column, body: input.body });
     const card = board.cards.find((c) => !before.has(c.id));
     if (!card) return { isError: true, text: "카드를 추가했지만 찾지 못했습니다. board_list 로 확인하세요." };
-    if (input.project) board = await setCardProject(paseo, { cardId: card.id, projectId: input.project });
+    if (input.project) board = await setCardProject(paseo, { cardId: card.id, projectId: cardValue(input.project) });
     return { text: `추가했습니다.\n${cardLine(findCard(board, card.id))}` };
   },
 });
@@ -192,10 +192,18 @@ const projectsDelete = defineAgentTool({
   },
 });
 
+/** 화면이 「기타」로 묶는 카드: 「기타」로 정했거나, 맞는 프로젝트가 없거나 지워진 카드. 아직 정하지 않은 메모 카드는 뺀다. */
+const isOther = (card: BoardCard, projects: readonly UserProject[]) =>
+  Boolean(card.sessionId || card.projectManual || card.project) && !projects.some((p) => p.id === card.project);
+/** 카드에 적는 프로젝트 값. 「기타」는 null 이다. */
+const cardValue = (projectId: string) => (projectId === OTHER_PROJECT_ID ? null : projectId);
+/** 카드에 정해 둔 프로젝트 id. 「기타」로 정한 카드도 id 로 돌려준다. */
+const chosenProject = (card: BoardCard) => card.project ?? (card.projectManual ? OTHER_PROJECT_ID : null);
+
 /** 카드 프로젝트의 메인 레포. 「새 세션 시작」이 고르는 폴더와 같다. */
 async function projectRepo(projectId: string | null | undefined) {
   if (!projectId) throw new Error("카드에 프로젝트가 없습니다. project 를 주세요(board_list 첫 줄의 id).");
-  const project = (await loadProjects()).find((p) => p.id === projectId);
+  const project = projectId === OTHER_PROJECT_ID ? otherProject() : (await loadProjects()).find((p) => p.id === projectId);
   if (!project) throw new Error(`프로젝트 ${projectId} 가 없습니다. board_list 첫 줄에서 id 를 고르세요.`);
   return project;
 }
@@ -234,9 +242,9 @@ const boardUpdate = defineAgentTool({
     // 예약해 둔 카드의 글을 바꾸는 것도 그 글로 세션을 여는 일이다.
     const risk = at !== null || (card.scheduledStart && input.startAt !== null) ? riskOf(agent, cardPrompt({ ...card, title: input.title ?? card.title, body: input.body ?? card.body }), input.risk) : null;
     if (risk) return { isError: true, text: risk };
-    if (input.project !== undefined && input.project !== card.project) {
+    if (input.project !== undefined && input.project !== chosenProject(card)) {
       await projectRepo(input.project);
-      board = await setCardProject(paseo, { cardId: card.id, projectId: input.project });
+      board = await setCardProject(paseo, { cardId: card.id, projectId: cardValue(input.project) });
     }
     if (input.title !== undefined || input.body !== undefined) board = await updateCard(paseo, { id: card.id, title: input.title, body: input.body });
     if (input.column && input.column !== card.column) {
@@ -245,10 +253,10 @@ const boardUpdate = defineAgentTool({
     if (input.autoMove) board = await resumeAutoMove(paseo, card.id);
     if (input.startAt === null) board = await setScheduledStart(paseo, { cardId: card.id, start: null });
     else if (at !== null) {
-      const project = await projectRepo(findCard(board, card.id).project);
+      const project = await projectRepo(chosenProject(findCard(board, card.id)));
       board = await setScheduledStart(paseo, {
         cardId: card.id,
-        start: { at: new Date(at).toISOString(), cwd: project.main, isolation: input.isolation, project: project.id },
+        start: { at: new Date(at).toISOString(), cwd: project.main, isolation: project.id === OTHER_PROJECT_ID ? "directory" : input.isolation, project: cardValue(project.id) },
       });
     }
     const after = findCard(board, card.id);
@@ -267,18 +275,19 @@ const boardStart = defineAgentTool({
   title: "카드로 새 세션 열기",
   description: [
     "세션 없는 카드로 새 최상위 세션을 연다(화면의 「새 세션 시작」과 같다). 첫 메시지는 카드 제목·메모, 첨부는 함께 보낸다.",
-    "카드 프로젝트(없으면 project)의 메인 레포에서 열고, 세션이 카드에 연결돼 카드는 「진행 중」으로 간다. 하위 세션이 필요하면 이 도구 대신 create_agent 를 쓴다.",
+    "project(없으면 카드 프로젝트)의 메인 레포에서 열고(other 는 레포 없는 일을 여는 기타 폴더, 늘 directory), 세션이 카드에 연결돼 카드는 「진행 중」으로 간다. 하위 세션이 필요하면 이 도구 대신 create_agent 를 쓴다.",
   ].join(" "),
   input: z.object({ id: z.string(), project: z.string().optional().describe("board_list 첫 줄의 프로젝트 id"), isolation: ISOLATION, risk: z.string().optional().describe("비워 둔다. 허락이 필요하다는 답을 받았을 때만 그 답이 준 글을 그대로 넣는다") }),
   async execute(input, { agent, paseo }) {
     const card = findCard(await getBoard(paseo), input.id);
     if (card.sessionId) return { isError: true, text: `이미 세션 ${card.sessionId} 에 연결된 카드입니다.` };
-    const project = await projectRepo(input.project ?? card.project);
+    const project = await projectRepo(input.project ?? chosenProject(card));
+    const isolation = project.id === OTHER_PROJECT_ID ? "directory" : input.isolation;
     const prompt = cardPrompt(card);
     const risk = riskOf(agent, prompt, input.risk);
     if (risk) return { isError: true, text: risk };
-    const { agentId } = await startCardSession(paseo, { cardId: card.id, cwd: project.main, isolation: input.isolation, prompt, project: project.id });
-    return { text: `세션 ${agentId} 를 열었습니다(${project.name}, ${input.isolation}).` };
+    const { agentId } = await startCardSession(paseo, { cardId: card.id, cwd: project.main, isolation, prompt, project: cardValue(project.id) });
+    return { text: `세션 ${agentId} 를 열었습니다(${project.name}, ${isolation}).` };
   },
 });
 

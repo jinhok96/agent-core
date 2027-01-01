@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useProjects } from "./core/hosts";
-import { listUserProjects, OTHER_PROJECT_LABEL, saveUserProjects, type BoardCard, type UserProject } from "../shared/contracts";
+import { listUserProjects, OTHER_PROJECT_ID, OTHER_PROJECT_LABEL, saveUserProjects, type BoardCard, type UserProject } from "../shared/contracts";
 import { Kanban } from "./kanban";
 import { Cell, DetailHead, ListDetail, ListRow, useAutosave, useSelection } from "./list-detail";
 import { Button, controlHeight, Empty, FieldInput, FieldLabel, font, Icon, RADIUS, repoName, SPACE, translucent, WEIGHT } from "./ui";
@@ -26,6 +26,17 @@ interface ProjectNames {
 
 /** 프로젝트 없는 세션 카드의 이름. */
 export const otherName = (projects: ProjectNames | undefined) => projects?.other ?? OTHER_PROJECT_LABEL;
+
+/** 새 세션을 열 곳으로 고를 수 있는 프로젝트. 끝에 「기타」가 붙는다. 아직 못 읽었으면 비어 있다. */
+export function startProjects(names: (ProjectNames & { otherDir: string }) | undefined): UserProject[] {
+  return names ? [...names.projects, { id: OTHER_PROJECT_ID, name: names.other, main: names.otherDir, subs: [] }] : [];
+}
+
+/** startProjects 에서 카드에 정해 둔 프로젝트의 id. 아직 정하지 않았으면 null. */
+export const chosenProject = (card: Pick<BoardCard, "project" | "projectManual">) => card.project ?? (card.projectManual ? OTHER_PROJECT_ID : null);
+
+/** 카드·세션 시작에 적는 프로젝트 값. 「기타」는 null 이다. */
+export const projectValue = (project: UserProject) => (project.id === OTHER_PROJECT_ID ? null : project.id);
 
 /** 카드의 프로젝트 이름. 세션 없는 메모 카드는 null, 프로젝트가 없거나 지워졌으면 「기타」. */
 export function cardProjectName(card: Pick<BoardCard, "sessionId" | "project" | "projectManual">, projects: ProjectNames | undefined) {

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
-import type { UserProject } from "../shared/contracts";
+import { OTHER_PROJECT_ID, type UserProject } from "../shared/contracts";
 import { getBoard } from "./board";
 import { rename } from "./core/system";
 import { cli } from "./exec";
@@ -32,6 +32,16 @@ export async function loadProjects(): Promise<UserProject[]> {
     console.error("[dispatch-board] board-projects.json 을 읽지 못함", error);
     return [];
   }
+}
+
+/** 「기타」: 레포 없는 일을 여는 폴더. 정의 파일에는 없고 고르는 곳에만 프로젝트처럼 나온다. */
+export const otherProject = (): UserProject => ({ id: OTHER_PROJECT_ID, name: settings.otherProjectName, main: fullPath(settings.otherDir), subs: [] });
+
+/** Paseo 는 없는 폴더를 열지 못하므로 「기타」 폴더를 열기 전에 만든다. */
+export async function ensureOtherDir() {
+  const { main } = otherProject();
+  await mkdir(main, { recursive: true });
+  return main;
 }
 
 async function writeProjects(projects: UserProject[]) {
