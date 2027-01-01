@@ -8,7 +8,7 @@ import { getUsageReset, scheduleCardStart, scheduleResume, startSettings, type B
 import { KEEP_GOING_MAX_MS, setKeepGoingRpc } from "../shared/keep-going";
 import { putBoard } from "./data";
 import type { MenuItem } from "./card-menu";
-import { useUserProjects } from "./projects";
+import { chosenProject, projectValue, startProjects, useUserProjects } from "./projects";
 import { cardPrNumber } from "./start-session";
 import { Button, FieldLabel, font, IconText, RADIUS, RUNNING_ICON, SPACE, WEIGHT } from "./ui";
 
@@ -112,7 +112,7 @@ export function useSchedule(notify = true) {
  */
 export function useScheduleItems(card: BoardCard, close: () => void, openEditor: () => void): MenuItem[] {
   const settings = useSettings(startSettings);
-  const projects = useUserProjects().data?.projects ?? [];
+  const projects = startProjects(useUserProjects().data);
   const save = useSchedule();
   const presets = usePresets();
   if (card.sessionId) return [];
@@ -123,9 +123,9 @@ export function useScheduleItems(card: BoardCard, close: () => void, openEditor:
   const scheduled = card.scheduledStart ?? null;
   const matched = matchPreset(presets, scheduled?.at ?? null);
   const saved = settings.status === "ready" ? settings.values : null;
-  const project = projects.find((p) => p.id === card.project) ?? projects.find((p) => p.main === saved?.projectPath) ?? null;
+  const project = projects.find((p) => p.id === chosenProject(card)) ?? projects.find((p) => p.main === saved?.projectPath) ?? null;
   const pr = cardPrNumber(card, project);
-  const base = scheduled ?? (project ? { cwd: project.main, isolation: saved?.isolation ?? "worktree", project: project.id, ...(pr ? { isolation: "worktree" as const, base: { kind: "pr" as const, number: pr } } : null) } : null);
+  const base = scheduled ?? (project ? { cwd: project.main, isolation: saved?.isolation ?? "worktree", project: projectValue(project), ...(pr ? { isolation: "worktree" as const, base: { kind: "pr" as const, number: pr } } : null) } : null);
   const items: MenuItem[] = [];
   if (base && card.title.trim()) {
     for (const p of presets) {

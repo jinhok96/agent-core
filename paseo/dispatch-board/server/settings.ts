@@ -56,6 +56,7 @@ export const settings = z
     launchdPrefix: z.string().default(""),
     usageReviewProject: z.string().optional(),
     otherProjectName: z.string().trim().min(1).default(OTHER_PROJECT_LABEL),
+    otherDir: path.prefault("~/scratch"),
     webhookRepos: z.array(z.string()).default([]),
     stories: z.object({ name: z.string(), repo: path, registry: z.string() }).optional(),
     deploy: z.object({ apps: appDeploy.optional(), targets: z.array(target).default([]) }).prefault({}),

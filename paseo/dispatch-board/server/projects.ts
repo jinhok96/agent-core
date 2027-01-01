@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import type { PaseoApi } from "./paseo-api";
-import type { UserProject } from "../shared/contracts";
+import { OTHER_PROJECT_ID, type UserProject } from "../shared/contracts";
 import { getBoard } from "./board";
 import { rename } from "./core/system";
 import { cli } from "./exec";
@@ -32,6 +32,16 @@ export async function loadProjects(): Promise<UserProject[]> {
     console.error("[dispatch-board] board-projects.json 을 읽지 못함", error);
     return [];
   }
+}
+
+/** 「기타」: 레포 없는 일을 여는 폴더. 정의 파일에는 없고 고르는 곳에만 프로젝트처럼 나온다. */
+export const otherProject = (): UserProject => ({ id: OTHER_PROJECT_ID, name: settings.otherProjectName, main: fullPath(settings.otherDir), subs: [] });
+
+/** Paseo 는 없는 폴더를 열지 못하므로 「기타」 폴더를 열기 전에 만든다. */
+export async function ensureOtherDir() {
+  const { main } = otherProject();
+  await mkdir(main, { recursive: true });
+  return main;
 }
 
 async function writeProjects(projects: UserProject[]) {
@@ -114,16 +124,73 @@ export async function removeProject(id: string) {
   return removed as UserProject;
 }
 
-/** 고를 수 있는 레포: ~/repos 바로 아래 git 레포와 Paseo 워크스페이스의 git 프로젝트. */
-export async function listRepoCandidates(paseo: PaseoApi) {
+/** 사용자가 레포 목록에 직접 더한 것과 뺀 것. 뺀 것은 저절로 찾은 레포도 숨긴다. */
+interface RepoEdits {
+  added: string[];
+  hidden: string[];
+}
+const reposPath = () => dataFile("board-repos.json");
+
+async function readRepoEdits(): Promise<RepoEdits> {
+  if (!existsSync(reposPath())) return { added: [], hidden: [] };
+  const data = JSON.parse(await readFile(reposPath(), "utf8")) as Partial<RepoEdits>;
+  return { added: data.added ?? [], hidden: data.hidden ?? [] };
+}
+
+const has = (paths: readonly string[], path: string) => paths.some((p) => samePath(p, path));
+
+let editingRepos: Promise<unknown> = Promise.resolve();
+/** 레포 목록에 더하거나 뺀다. 폴더와 프로젝트 정의는 건드리지 않는다. */
+export function editRepoList(input: { path: string; action: "add" | "remove" }) {
+  const next = editingRepos.then(async () => {
+    const edits = await readRepoEdits().catch((error) => {
+      throw new Error(`${reposPath()} 을 읽지 못해 저장하지 않았습니다: ${error instanceof Error ? error.message : error}`);
+    });
+    // 탐색기의 「경로로 복사」는 따옴표를 붙인다.
+    const given = input.path.trim().replace(/^"(.*)"$/, "$1");
+    // 뺀 것을 다시 넣을 때는 적어 둔 경로를 그대로 쓴다. 워크트리나 지워진 폴더는 git 으로 다시 풀면 다른 경로가 되거나 실패한다.
+    const path = input.action === "remove" ? input.path : has(edits.hidden, fullPath(given)) ? fullPath(given) : await repoPath(given);
+    const user = (await loadProjects()).find((p) => has([p.main, ...p.subs], path));
+    if (input.action === "remove" && user) throw new Error(`프로젝트 「${user.name}」 에서 쓰는 레포라 뺄 수 없습니다.`);
+    const without = (paths: string[]) => paths.filter((p) => !samePath(p, path));
+    const saved: RepoEdits =
+      input.action === "add"
+        ? { added: [...without(edits.added), path], hidden: without(edits.hidden) }
+        : { added: without(edits.added), hidden: [...without(edits.hidden), path] };
+    const tmp = `${reposPath()}.tmp`;
+    await mkdir(dirname(tmp), { recursive: true });
+    await writeFile(tmp, `${JSON.stringify(saved, null, 2)}\n`);
+    await rename(tmp, reposPath());
+  });
+  editingRepos = next.catch(() => {});
+  return next;
+}
+
+const byName = (a: string, b: string) => basename(a).localeCompare(basename(b));
+
+/** 고를 수 있는 레포: 설정 reposDir 바로 아래 git 레포, Paseo 워크스페이스의 git 프로젝트, 직접 더한 레포. 뺀 것은 hidden 으로 따로 준다. 프로젝트가 쓰는 레포는 늘 있다. */
+export async function listRepos(paseo: PaseoApi) {
+  const edits = await readRepoEdits().catch((error): RepoEdits => {
+    console.error("[dispatch-board] board-repos.json 을 읽지 못함", error);
+    return { added: [], hidden: [] };
+  });
+  const used = (await loadProjects()).flatMap((p) => [p.main, ...p.subs]);
+  const repos = [...used];
+  for (const path of [...(await foundRepos(paseo)), ...edits.added.filter((path) => existsSync(path))]) if (!has(repos, path) && !has(edits.hidden, path)) repos.push(path);
+  return { repos: [...new Set(repos)].sort(byName), hidden: edits.hidden.filter((path) => !has(used, path)).sort(byName) };
+}
+
+export const listRepoCandidates = async (paseo: PaseoApi) => (await listRepos(paseo)).repos;
+
+/** 저절로 찾은 레포. */
+async function foundRepos(paseo: PaseoApi) {
   const repos = new Set<string>();
   for (const entry of await readdir(settings.reposDir, { withFileTypes: true }).catch(() => [])) {
     if (entry.isDirectory() && existsSync(join(settings.reposDir, entry.name, ".git"))) repos.add(join(settings.reposDir, entry.name));
   }
   const workspaces = await listAllWorkspaces(paseo).catch(() => null);
   for (const w of workspaces?.entries ?? []) if (w.projectKind === "git" && w.projectRootPath) repos.add(w.projectRootPath);
-  for (const p of await loadProjects()) [p.main, ...p.subs].forEach((r) => repos.add(r));
-  return [...repos].sort((a, b) => basename(a).localeCompare(basename(b)));
+  return repos;
 }
 
 const roots = new Map<string, string | null>();

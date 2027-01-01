@@ -35,7 +35,7 @@ import { Kanban, type KanbanColumn } from "./kanban";
 import { ListDetail, ROOMY_MIN, StateText, useSelection, useSplit } from "./list-detail";
 import { markArchived, useActivity, useBoardQuery, useIsUnarchived, usePending, usePrs } from "./data";
 import { prCompactLabel, prOverall, prSummary, shownPrs } from "./pr";
-import { cardProjectName, otherName, useUserProjects } from "./projects";
+import { cardProjectName, chosenProject, otherName, projectValue, startProjects, useUserProjects } from "./projects";
 import { openInBrowser, useSession, useSessionServers, type Navigation } from "./session";
 import { agentState, Button, COLUMN_ICON, controlHeight, Empty, font, Icon, IconText, FieldInput, RADIUS, RUNNING_ICON, Segmented, SPACE, toneColor, TOUCH, useAgo, WEIGHT } from "./ui";
 import { scheduleLabel, useSchedule } from "./schedule-start";
@@ -191,7 +191,8 @@ function WorkCard({
   const title = card.autoTitle && session ? session.title : card.title;
   const names = useUserProjects().data;
   const project = cardProjectName(card, names);
-  const projectName = project === otherName(names) ? null : project;
+  // 저절로 「기타」가 된 카드에는 배지를 붙이지 않고, 직접 고른 것만 보인다.
+  const projectName = project === otherName(names) && !(names && card.projectManual && !card.project) ? null : project;
   const doing = useActivity(card.sessionId);
   const line = doing?.text ?? session?.progress ?? card.body;
   const prUrls = session?.prUrls ?? card.prUrls ?? [];
@@ -467,7 +468,7 @@ function WorkBoardScreen({ theme, layout, navigation, params }: PluginScreenProp
   const startSaved = useSettings(startSettings);
   /** 카드의 프로젝트로 바로 새 세션을 연다. 프로젝트·상위 세션·바꿔 연결할 세션처럼 정할 것이 남은 카드는 시작 칸을 편다. */
   const startNow = (card: BoardCard) => {
-    const target = userProjects?.find((p) => p.id === card.project);
+    const target = startProjects(names).find((p) => p.id === chosenProject(card));
     if (!target || card.sessionId || card.parentId || !card.title.trim()) return select(card, { startOpen: true });
     if (starting.isPending || preparing.isPending) return;
     select(card);
@@ -478,7 +479,7 @@ function WorkBoardScreen({ theme, layout, navigation, params }: PluginScreenProp
     starting.mutate({
       cardId: card.id,
       cwd: target.main,
-      project: target.id,
+      project: projectValue(target),
       isolation,
       base: pr ? { kind: "pr", number: pr } : undefined,
       prompt: [card.title.trim(), card.body.trim()].filter(Boolean).join("\n\n"),

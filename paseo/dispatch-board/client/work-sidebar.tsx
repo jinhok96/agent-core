@@ -21,6 +21,7 @@ import {
   isRoutineLabels,
   moveCard,
   openRepoProject,
+  prepareOtherDir,
   openSession,
   removeCard,
   sidebarSettings,
@@ -30,6 +31,7 @@ import {
   type PrInfo,
   formatResumeAt,
 } from "../shared/contracts";
+import { pathWithin } from "../shared/paths";
 import type { Subagent } from "../shared/activity";
 import { CardMenu, SectionsMenu, SessionMenu, type MenuAnchor } from "./card-menu";
 import { useHoverPreview } from "./hover-preview";
@@ -38,7 +40,7 @@ import { mountNavTiles } from "./nav-launch";
 import { NavTiles } from "./nav-tiles";
 import { openCardEditor, openScreen } from "./screens";
 import { PrBlock, prCompactLabel, prOverall, prSummary, shownPrs } from "./pr";
-import { cardProjectName, useUserProjects } from "./projects";
+import { cardProjectName, projectValue, startProjects, useUserProjects } from "./projects";
 import { formatAt, scheduleLabel } from "./schedule-start";
 import { openSubagentTab, ROUTINES_UNREAD_KEY, SUBAGENT_PANEL, useRoutineRuns, useSession, type SessionInfo } from "./session";
 import { groupItems, TURN_STATES, type AgentStates, type Hold, type LiveGroup, type SidebarItem, type StateKey } from "./sidebar-groups";
@@ -1191,19 +1193,21 @@ function WorkSidebarView({ theme, layout, navigation, activeId, dismiss }: Plugi
     if (!compact && session?.child && !hasMainSession(session.workspaceId)) openingChildSession(session.workspaceId);
   };
 
-  const projects = useUserProjects().data?.projects ?? [];
+  const names = useUserProjects().data;
+  const projects = startProjects(names);
   // 메인 레포의 Paseo 프로젝트에서 새 세션을 연다. Paseo 에 아직 없는 레포는 서버가 등록하고, 목록에 잡히면 그 프로젝트로 간다.
   const paseoProjects = useProjects({ groupBy: (p) => p.rootPath });
   const openRepo = useRpc(openRepoProject);
+  const prepareOther = useRpc(prepareOtherDir);
   const [registering, setRegistering] = useState<string | null>(null);
   useEffect(() => {
-    const reference = registering ? paseoProjects.find((g) => g.key === registering)?.items[0] : undefined;
+    const reference = registering ? paseoProjects.find((g) => pathWithin(g.key, registering) === "")?.items[0] : undefined;
     if (!reference) return;
     setRegistering(null);
     navigation.openProject(reference);
   }, [registering, paseoProjects]);
   const newSessionItems = projects.map((project) => {
-    const reference = paseoProjects.find((g) => g.key === project.main)?.items[0];
+    const reference = paseoProjects.find((g) => pathWithin(g.key, project.main) === "")?.items[0];
     return {
       key: project.id,
       icon: "FolderKanban",
@@ -1211,9 +1215,13 @@ function WorkSidebarView({ theme, layout, navigation, activeId, dismiss }: Plugi
       label: project.name,
       onPress: () => {
         setProjectMenu(null);
-        if (reference) return navigation.openProject(reference);
-        setRegistering(project.main);
-        openRepo({ path: project.main }).catch((error: unknown) => {
+        const open = async () => {
+          if (projectValue(project) === null) await prepareOther({});
+          if (reference) return navigation.openProject(reference);
+          setRegistering(project.main);
+          await openRepo({ path: project.main });
+        };
+        open().catch((error: unknown) => {
           setRegistering(null);
           fail(error);
         });
@@ -1682,9 +1690,9 @@ function WorkSidebarView({ theme, layout, navigation, activeId, dismiss }: Plugi
           sections={[
             {
               title: "프로젝트에서 새 세션",
-              items: newSessionItems.length
+              items: names?.projects.length
                 ? newSessionItems
-                : [{ key: "manage", icon: "FolderKanban", label: "프로젝트 만들기", onPress: () => { setProjectMenu(null); openScreen({ screenId: "projects" }); } }],
+                : [...newSessionItems, { key: "manage", icon: "FolderKanban", label: "프로젝트 만들기", onPress: () => { setProjectMenu(null); openScreen({ screenId: "projects" }); } }],
             },
           ]}
         />

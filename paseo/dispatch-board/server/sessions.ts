@@ -4,9 +4,10 @@ import type { PaseoApi } from "./paseo-api";
 import { addCardSession, cardAttachments, dropStartedCard, getBoard, PARENT_METADATA_KEY, setScheduleError, takeDueStarts } from "./board";
 import { PASEO } from "./core/system";
 import { cli } from "./exec";
+import { OTHER_PROJECT_ID } from "../shared/contracts";
 import { fileName } from "../shared/paths";
 import { notify, notifyAgent } from "./notify";
-import { PROJECT_METADATA_KEY } from "./projects";
+import { ensureOtherDir, PROJECT_METADATA_KEY } from "./projects";
 import { listAllAgents, listAllWorkspaces } from "./list-all";
 
 /** 카드에서 만든 세션 표시. 세션 자동 카드(addSessionCard)가 이 값을 보고 중복 카드를 만들지 않는다. */
@@ -103,8 +104,10 @@ function worktreeSource(input: { cwd: string; projectId?: string }, base: StartB
 
 export async function startCardSession(
   paseo: PaseoApi,
-  input: { cardId: string; cwd: string; projectId?: string; isolation: "worktree" | "directory"; base?: StartBase; prompt: string; project?: string },
+  input: { cardId: string; cwd: string; projectId?: string; isolation: "worktree" | "directory"; base?: StartBase; prompt: string; project?: string | null },
 ) {
+  // 「기타」 폴더는 git 레포가 아닐 수 있어 워크트리를 따지 않는다.
+  if (input.project === null) input = { ...input, cwd: await ensureOtherDir(), projectId: undefined, isolation: "directory", base: undefined };
   const title = input.prompt.split("\n")[0].slice(0, 80);
   // 같은 브랜치는 워크트리 두 곳에서 체크아웃할 수 없다. PR 브랜치가 이미 어느 워크트리에 있으면 그 폴더에서 연다.
   let existing: string | null = null;
@@ -140,7 +143,7 @@ export async function startCardSession(
     attachments: uploads.length ? uploads : undefined,
     metadata: {
       [CARD_METADATA_KEY]: input.cardId,
-      ...(input.project ? { [PROJECT_METADATA_KEY]: input.project } : {}),
+      ...(input.project === undefined ? {} : { [PROJECT_METADATA_KEY]: input.project ?? OTHER_PROJECT_ID }),
       ...(parent ? { [PARENT_METADATA_KEY]: parent.id } : {}),
     },
   });

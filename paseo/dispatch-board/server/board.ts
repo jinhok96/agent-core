@@ -421,14 +421,14 @@ export function setCardProject(paseo: PaseoApi, input: { cardId: string; project
  * 카드를 세션에 연결하고 「진행 중」 맨 아래로 옮긴다. 프로젝트를 골라 시작했으면 그 프로젝트로 직접 정한다.
  * 그 뒤로는 세션이 처음부터 연 카드처럼 제목이 세션 이름을 따라간다(세션 이름을 바꾸면 사이드바·보드도 바뀐다).
  */
-export function addCardSession(paseo: PaseoApi, input: { cardId: string; sessionId: string; project?: string }) {
+export function addCardSession(paseo: PaseoApi, input: { cardId: string; sessionId: string; project?: string | null }) {
   return mutate(paseo, (board) => {
     const card = find(board, input.cardId);
     card.sessionId = input.sessionId;
     card.autoTitle = true;
     card.scheduledStart = undefined;
     card.scheduleError = undefined;
-    if (input.project) {
+    if (input.project !== undefined) {
       card.project = input.project;
       card.projectManual = true;
     }

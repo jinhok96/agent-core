@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listArchivedSessions, listBaseOptions, startSettings, type BoardCard, type ScheduledStart, type UserProject } from "../shared/contracts";
 import { shortHome } from "../shared/paths";
-import { useUserProjects } from "./projects";
+import { projectValue, startProjects, useUserProjects } from "./projects";
 import { ScheduleRow } from "./schedule-start";
 import { ago, Button, controlHeight, Empty, FieldInput, font, IconText, RADIUS, repoName, RUNNING_ICON, Segmented, SPACE, WEIGHT } from "./ui";
 
@@ -21,8 +21,8 @@ export function cardPrNumber(card: Pick<BoardCard, "prUrls" | "repo" | "column">
 
 export interface StartInput {
   cwd: string;
-  /** 고른 사용자 프로젝트 id. */
-  project?: string;
+  /** 고른 사용자 프로젝트 id. null 은 「기타」. */
+  project?: string | null;
   isolation: "worktree" | "directory";
   base?: StartBase;
   prompt: string;
@@ -160,7 +160,7 @@ export function StartSession({
   compact: boolean;
   /** 보낼 첫 메시지(카드 제목·메모). 누르는 순간의 편집 내용을 쓴다. */
   prompt: string;
-  /** 카드의 사용자 프로젝트 id. 아직 고르지 않았으면 이 프로젝트를 먼저 고른다. */
+  /** 카드에 정해 둔 프로젝트 id(chosenProject). 아직 고르지 않았으면 이 프로젝트를 먼저 고른다. */
   project: string | null;
   /** 그 프로젝트로 열 때 이어 작업할 카드의 PR 번호. 있으면 기준을 그 PR 로 먼저 고른다. */
   prOf(project: UserProject | null): number | null;
@@ -174,14 +174,15 @@ export function StartSession({
   /** 지금 고른 설정으로 자동 시작을 예약한다. start 가 null 이면 취소. */
   onSchedule(start: ScheduledStart | null): void;
   /** 프로젝트를 고르면 알린다(카드 내용 칸이 저장할 때 카드 프로젝트로 쓴다). */
-  onPick?(projectId: string): void;
+  onPick?(projectId: string | null): void;
   /** 고른 상위 세션 제목. 있으면 그 세션의 하위 세션으로 연다. */
   parentTitle?: string;
 }) {
   const settings = useSettings(startSettings);
-  const projects = useUserProjects().data?.projects ?? [];
+  const names = useUserProjects().data;
+  const projects = startProjects(names);
   const [picked, setPicked] = useState<string | null>(null);
-  const [isolation, setIsolation] = useState<"worktree" | "directory">("worktree");
+  const [pickedIsolation, setIsolation] = useState<"worktree" | "directory">("worktree");
   const [pickedBase, setBase] = useState<StartBase | null>(null);
   const [showOptions, setShowOptions] = useState(false);
 
@@ -194,6 +195,9 @@ export function StartSession({
 
   // 직접 고른 것, 카드의 프로젝트 순. 카드에 프로젝트가 없으면 아무것도 고르지 않은 채로 둔다.
   const project = projects.find((p) => p.id === picked) ?? projects.find((p) => p.id === cardProject) ?? null;
+  // 「기타」 폴더는 레포가 아닐 수 있어 늘 폴더 그대로 연다. 기억해 둔 격리 방식은 바꾸지 않는다.
+  const other = project !== null && projectValue(project) === null;
+  const isolation = other ? "directory" : pickedIsolation;
   const pr = prOf(project);
   const base: StartBase = pickedBase ?? (pr ? { kind: "pr", number: pr } : { kind: "default" });
   const selectedPath = project?.main ?? null;
@@ -201,19 +205,19 @@ export function StartSession({
   const start = () => {
     if (!selectedPath || !prompt.trim() || pending) return;
     if (settings.status === "ready") {
-      settings.save({ projectPath: selectedPath, isolation }, settings.revision).catch(() => {}); // 마지막 선택 기억 실패는 시작을 막지 않는다
+      settings.save({ projectPath: selectedPath, isolation: pickedIsolation }, settings.revision).catch(() => {}); // 마지막 선택 기억 실패는 시작을 막지 않는다
     }
-    onStart({ cwd: selectedPath, project: project?.id, isolation, base: isolation === "worktree" ? base : undefined, prompt: prompt.trim() });
+    onStart({ cwd: selectedPath, project: project && projectValue(project), isolation, base: isolation === "worktree" ? base : undefined, prompt: prompt.trim() });
   };
   const schedule = (at: string | null) => {
     if (!at) return onSchedule(null);
     if (!selectedPath || !prompt.trim()) return;
     if (settings.status === "ready") {
-      settings.save({ projectPath: selectedPath, isolation }, settings.revision).catch(() => {});
+      settings.save({ projectPath: selectedPath, isolation: pickedIsolation }, settings.revision).catch(() => {});
     }
-    onSchedule({ at, cwd: selectedPath, project: project?.id, isolation, base: isolation === "worktree" ? base : undefined });
+    onSchedule({ at, cwd: selectedPath, project: project && projectValue(project), isolation, base: isolation === "worktree" ? base : undefined });
   };
-  const where = isolation === "directory" ? "프로젝트 폴더 그대로" : base.kind === "pr" ? `PR #${base.number} 이어 작업` : "새 워크트리";
+  const where = other ? "폴더 그대로" : isolation === "directory" ? "프로젝트 폴더 그대로" : base.kind === "pr" ? `PR #${base.number} 이어 작업` : "새 워크트리";
 
   return (
     <View style={{ gap: SPACE[3] }}>
@@ -237,14 +241,14 @@ export function StartSession({
             selected={p.id === project?.id}
             onPick={(next) => {
               setPicked(next.id);
-              onPick?.(next.id);
+              onPick?.(projectValue(next));
               setBase(null); // 프로젝트가 바뀌면 PR 목록도 바뀐다.
             }}
           />
         ))}
-        {projects.length === 0 ? (
+        {names?.projects.length === 0 ? (
           <Text style={{ paddingHorizontal: SPACE[3], paddingVertical: SPACE[1.5], color: theme.colors.foregroundMuted, fontSize: font(theme).body }}>
-            「프로젝트」 화면에서 프로젝트를 먼저 만드세요
+            「프로젝트」 화면에서 레포를 묶은 프로젝트를 만들 수 있습니다
           </Text>
         ) : null}
       </View>
@@ -280,16 +284,20 @@ export function StartSession({
       </View>
       {showOptions ? (
         <View style={{ gap: SPACE[3] }}>
-          <Segmented<"worktree" | "directory">
-            theme={theme}
-            compact={compact}
-            value={isolation}
-            options={[
-              { value: "worktree", label: "새 워크트리", icon: "GitBranchPlus" },
-              { value: "directory", label: "프로젝트 폴더 그대로", icon: "Folder" },
-            ]}
-            onChange={setIsolation}
-          />
+          {other ? (
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: font(theme).meta }}>{`「${project.name}」 세션은 늘 ${shortHome(project.main)} 폴더에서 엽니다`}</Text>
+          ) : (
+            <Segmented<"worktree" | "directory">
+              theme={theme}
+              compact={compact}
+              value={isolation}
+              options={[
+                { value: "worktree", label: "새 워크트리", icon: "GitBranchPlus" },
+                { value: "directory", label: "프로젝트 폴더 그대로", icon: "Folder" },
+              ]}
+              onChange={setIsolation}
+            />
+          )}
           {isolation === "worktree" && selectedPath ? (
             <BasePicker theme={theme} cwd={selectedPath} value={base} onChange={setBase} />
           ) : null}

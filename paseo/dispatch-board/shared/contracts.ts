@@ -126,7 +126,8 @@ const scheduledStart = z.object({
   cwd: z.string(),
   isolation: z.enum(["worktree", "directory"]),
   base: startBase.optional(),
-  project: z.string().optional(),
+  /** 사용자 프로젝트 id. null 은 「기타」. */
+  project: z.string().nullable().optional(),
 });
 export type ScheduledStart = z.infer<typeof scheduledStart>;
 
@@ -500,8 +501,8 @@ export const startCardSession = defineRpc({
     isolation: z.enum(["worktree", "directory"]),
     base: startBase.optional(),
     prompt: z.string().min(1),
-    /** 고른 사용자 프로젝트 id. 세션 카드에 직접 정한 프로젝트로 적는다. */
-    project: z.string().optional(),
+    /** 고른 사용자 프로젝트 id. 세션 카드에 직접 정한 프로젝트로 적는다. null 은 「기타」이고, cwd·격리 방식과 상관없이 기타 폴더에서 연다. */
+    project: z.string().nullable().optional(),
   }),
   output: z.object({ agentId: z.string(), board }),
 });
@@ -828,8 +829,8 @@ export type UserProject = z.infer<typeof userProject>;
 export const listUserProjects = defineRpc({
   name: "projects.list",
   input: z.object({}),
-  /** other: 프로젝트 없는 세션 카드의 표시 이름(설정 otherProjectName). */
-  output: z.object({ projects: z.array(userProject), repos: z.array(z.string()), other: z.string() }),
+  /** hidden: 목록에서 뺀 레포. other: 「기타」의 표시 이름(설정 otherProjectName). otherDir: 「기타」 세션을 여는 폴더(설정 otherDir). */
+  output: z.object({ projects: z.array(userProject), repos: z.array(z.string()), hidden: z.array(z.string()), other: z.string(), otherDir: z.string() }),
 });
 
 /** 프로젝트 목록 전체를 이 순서로 저장한다. 저장 뒤 세션 카드의 자동 프로젝트를 다시 맞춘다. */
@@ -839,11 +840,25 @@ export const saveUserProjects = defineRpc({
   output: z.object({ projects: z.array(userProject) }),
 });
 
+/** 프로젝트에 고를 레포 목록에 폴더를 더하거나(add) 목록에서 뺀다(remove). 폴더와 Paseo 워크스페이스는 그대로다. 프로젝트가 쓰는 레포는 뺄 수 없다. */
+export const editRepoList = defineRpc({
+  name: "projects.edit-repos",
+  input: z.object({ path: z.string().min(1), action: z.enum(["add", "remove"]) }),
+  output: z.object({ repos: z.array(z.string()), hidden: z.array(z.string()) }),
+});
+
 /** 레포 폴더를 Paseo 프로젝트로 연다(없으면 등록). 「새 세션」 팝오버가 Paseo 에 아직 없는 프로젝트 메인 레포에 쓴다. */
 export const openRepoProject = defineRpc({
   name: "projects.open-repo",
   input: z.object({ path: z.string() }),
   output: z.object({ workspaceId: z.string() }),
+});
+
+/** 「기타」 폴더를 만든다(있으면 그대로). Paseo 에 등록된 뒤 폴더가 지워져도 그 자리에서 세션을 열 수 있게 한다. */
+export const prepareOtherDir = defineRpc({
+  name: "projects.prepare-other",
+  input: z.object({}),
+  output: z.object({ path: z.string() }),
 });
 
 /** 카드(세션)의 프로젝트를 직접 정한다. auto 면 직접 정한 것을 지우고 자동 판정으로 되돌린다. projectId null 은 「기타」. */
@@ -855,3 +870,5 @@ export const setCardProject = defineRpc({
 
 /** 프로젝트 없는 세션 카드의 기본 표시 이름. 사용자 프로젝트 「기타」(~/scratch)와 겹치지 않게 「미분류」로 둔다. 설정 otherProjectName 으로 바꾼다. */
 export const OTHER_PROJECT_LABEL = "미분류";
+/** 고르는 목록과 에이전트 도구에서 「기타」를 가리키는 id. 카드에는 project null(직접 정함)로 적는다. */
+export const OTHER_PROJECT_ID = "other";
