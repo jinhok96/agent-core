@@ -82,6 +82,10 @@ def idle():
     return ((kernel32.GetTickCount() - last.time) & 0xFFFFFFFF) // 1000
 
 
+def installing():
+    return any(process["name"].lower().startswith("paseo-setup-") for process in host.win_procs())
+
+
 def main(command):
     if command == "version":
         print(installed()[1])
@@ -92,7 +96,7 @@ def main(command):
     elif command == "idle":
         print(idle())
     elif command == "installing":
-        print("yes" if any(process["name"].lower().startswith("paseo-setup-") for process in host.win_procs()) else "no")
+        print("yes" if installing() else "no")
     elif command in ("windows", "close"):
         found = windows()
         if command == "close":
@@ -104,4 +108,5 @@ def main(command):
         sys.exit(__doc__)
 
 
-main(*sys.argv[1:])
+if __name__ == "__main__":
+    main(*sys.argv[1:])

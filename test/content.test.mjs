@@ -168,7 +168,7 @@ test("Windows 는 launchd 대신 작업 스케줄러 정의를 만든다", { ski
   const share = join(dir, ".local/share/agent-core");
   assert.equal(run("apply").status, 0);
   assert.ok(!existsSync(join(share, "launchd")));
-  for (const [name, script] of [["paseo-auto-update", "paseo-auto-update/update.sh"], ["routine-catchup", "routine-gate/catchup.sh"]]) {
+  for (const [name, script] of [["paseo-auto-update", "paseo-auto-update/update.sh"], ["paseo-debug-guard", "paseo-debug-guard/guard.sh"], ["routine-catchup", "routine-gate/catchup.sh"]]) {
     const content = readFileSync(join(share, `task-scheduler/com.example.${name}.xml`));
     assert.deepEqual([...content.subarray(0, 2)], [0xff, 0xfe]);
     const text = content.toString("utf16le");

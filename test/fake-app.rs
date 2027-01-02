@@ -29,6 +29,8 @@ fn main() {
         std::thread::sleep(Duration::from_secs(4));
         return log(format!("설치 끝 {version}"));
     }
+    // 같은 폴더의 port 파일에 적힌 포트를 연다(디버깅 포트 대역).
+    let _port = std::fs::read_to_string(dir.join("port")).ok().map(|port| std::net::TcpListener::bind(("127.0.0.1", port.trim().parse().unwrap())));
     log(format!("열림 {}", std::env::var("UPDATE_ONLY").unwrap_or("깨끗함".into())));
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
     unsafe {
