@@ -29,7 +29,7 @@ const answer = (name, value) => writeFileSync(join(answers, `${name}.json`), JSO
 
 test("작업 정의를 등록하면 콘솔 창 없이 스크립트를 돌리고 로그와 종료 코드를 남긴다", only, async (t) => {
   const folder = join(SHARE, "task-scheduler");
-  const jobs = { "routine-catchup": "routine-gate/catchup.sh", "paseo-auto-update": "paseo-auto-update/update.sh" };
+  const jobs = { "routine-catchup": "routine-gate/catchup.sh", "paseo-auto-update": "paseo-auto-update/update.sh", "paseo-debug-guard": "paseo-debug-guard/guard.sh" };
   assert.deepEqual(readdirSync(folder).sort(), Object.keys(jobs).map((name) => `com.example.${name}.xml`).sort());
   await Promise.all(Object.entries(jobs).map(async ([name, path]) => {
     const script = join(SCRIPTS, path);
@@ -38,7 +38,10 @@ test("작업 정의를 등록하면 콘솔 창 없이 스크립트를 돌리고 
     // 이 컴퓨터에 진짜로 등록한 작업과 이름이 겹치지 않게 한다.
     const task = `agent-core-test-${process.pid}.${name}`;
     const schtasks = (...args) => execFileSync("schtasks", args, { encoding: "utf8" });
-    schtasks("/create", "/tn", task, "/xml", join(folder, `com.example.${name}.xml`));
+    // 시험하는 동안 제 시각이 되어 스스로 돌지 않게, 시작 시각만 먼 뒤로 미룬다.
+    const definition = join(HOME, `${name}.xml`);
+    writeFileSync(definition, readFileSync(join(folder, `com.example.${name}.xml`), "utf16le").replace("<StartBoundary>2026", "<StartBoundary>2099"), "utf16le");
+    schtasks("/create", "/tn", task, "/xml", definition);
     // 작업을 먼저 지운다. 남은 작업이 되돌린 스크립트를 돌리면 이 컴퓨터의 진짜 Paseo 를 본다.
     t.after(() => {
       schtasks("/delete", "/tn", task, "/f");

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Paseo 앱이 늘 디버깅 포트를 열고 뜨게 합니다(agent-core)</Description></RegistrationInfo>
+  <Triggers>
+    <!-- 계속 도는 작업이다. 로그인한 뒤와 죽었을 때 1분 안에 다시 뜬다(로그인 트리거는 등록할 때 관리자 권한이 든다) -->
+    <TimeTrigger><Repetition><Interval>PT1M</Interval></Repetition><StartBoundary>2026-01-01T00:00:00</StartBoundary></TimeTrigger>
+  </Triggers>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+  </Settings>
+  <Principals><Principal><LogonType>InteractiveToken</LogonType></Principal></Principals>
+  <Actions><Exec>
+    <Command>{{home}}\.local\share\agent-core\bin\agent-task.exe</Command>
+    <Arguments>"{{home}}\.local\share\agent-core\logs\paseo-debug-guard.log" "{{target}}\scripts\paseo-debug-guard\guard.sh"</Arguments>
+  </Exec></Actions>
+</Task>

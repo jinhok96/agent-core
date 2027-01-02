@@ -92,18 +92,18 @@ schtasks /run /tn "<라벨>"      # 한 번 바로 돌려 보기
 schtasks /query /tn "<라벨>" /v /fo list    # 마지막 실행 시간과 결과
 ```
 
-라벨은 `task-scheduler` 폴더의 파일 이름에서 `.xml` 을 뺀 것입니다(`<launchdPrefix>.routine-catchup`, `<launchdPrefix>.paseo-auto-update`).
+라벨은 `task-scheduler` 폴더의 파일 이름에서 `.xml` 을 뺀 것입니다(`<launchdPrefix>.routine-catchup`, `<launchdPrefix>.paseo-auto-update`, `<launchdPrefix>.paseo-debug-guard`).
 
-`paseo-debug-guard` 는 Windows 에 없습니다. 대신 아래를 한 번 돌리고 Paseo 를 다시 켜면, 어떻게 열어도 디버깅 포트가 붙습니다.
+`paseo-debug-guard` 는 계속 도는 작업이라 작업을 지워도 도는 것은 남습니다. 지운 뒤 Git Bash 에서 아래를 돌립니다. 사용자 환경 변수 `PASEO_ELECTRON_FLAGS` 는 남으므로, 포트를 닫으려면 그것도 지웁니다.
 
-```powershell
-setx PASEO_ELECTRON_FLAGS "--remote-debugging-port=9333 --remote-allow-origins=paseo://app"
+```bash
+~/.claude/scripts/paseo-debug-guard/guard.sh stop
 ```
 
 | 작업 | 하는 일 |
 |---|---|
 | `routine-catchup` | 잠자기·네트워크 끊김으로 밀리거나 실패한 루틴을 다시 돌립니다 |
-| `paseo-debug-guard`(macOS) | Paseo 앱이 디버깅 포트 없이 열리면 포트를 붙여 다시 엽니다. `ab-browser` 플러그인이 이 포트를 씁니다 |
+| `paseo-debug-guard` | Paseo 앱이 디버깅 포트 없이 열리면 포트를 붙여 다시 엽니다. `ab-browser` 플러그인이 이 포트를 씁니다. Windows 에서는 사용자 환경 변수 `PASEO_ELECTRON_FLAGS` 도 넣고, 끝난 앱의 포트를 다른 프로세스가 물려받아 잡고 있으면 풉니다. 켠 지 1분이 넘은 앱은 닫지 않습니다 |
 | `paseo-auto-update` | Claude Code 와, 쓰지 않는 동안의 Paseo 앱을 새 버전으로 올리고, 새 버전·새 모델을 점검하는 세션을 엽니다. Windows 에서 npm 으로 설치한 Claude Code 는 도는 세션이 없을 때만 올립니다. Paseo 를 모든 사용자용으로 설치했으면 관리자 승인이 필요해 올리지 않습니다 |
 
 ## GitHub 계정

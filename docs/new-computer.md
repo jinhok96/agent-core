@@ -68,7 +68,7 @@ git 의 기본 작성자(`user.name`·`user.email`)는 정하지 않습니다. �
 ### Windows 에서 설치한 뒤
 
 1. Paseo 를 완전히 종료했다가 다시 켭니다. 그래야 바뀐 `PATH` 를 받습니다.
-2. 같이 보는 브라우저 탭이 쓰는 디버깅 포트를 PowerShell 에서 한 번 열어 두고, Paseo 를 다시 켭니다. 사용자 환경 변수라 업데이트 뒤에도 남습니다. 포트가 열린 동안에는 이 컴퓨터의 다른 프로그램이 Paseo 앱을 조작할 수 있습니다.
+2. 같이 보는 브라우저 탭을 쓰려면 예약 작업 `paseo-debug-guard` 를 등록하고 Paseo 를 다시 켭니다. 앱이 늘 디버깅 포트를 열고 뜨게 합니다. 등록하지 않으면 아래를 한 번 돌립니다. 포트가 열린 동안에는 이 컴퓨터의 다른 프로그램이 Paseo 앱을 조작할 수 있습니다.
 
    ```powershell
    setx PASEO_ELECTRON_FLAGS "--remote-debugging-port=9333 --remote-allow-origins=paseo://app"
